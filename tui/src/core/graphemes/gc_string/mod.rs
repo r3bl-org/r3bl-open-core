@@ -26,6 +26,8 @@
 
 // Submodules
 pub mod owned;
+pub mod document;
 
 // Re-exports
 pub use owned::*;
+pub use document::*;
