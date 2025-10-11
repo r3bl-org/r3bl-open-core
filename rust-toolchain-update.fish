@@ -9,6 +9,7 @@
 # Strategy:
 # - Keep only: stable-* + nightly-YYYY-MM-DD (month-old)
 # - Remove: all other nightly toolchains, including generic "nightly"
+# - Installs rust-analyzer component (required by VSCode, RustRover, cargo, and serena MCP server)
 #
 # This script is designed to run weekly via systemd timer.
 
