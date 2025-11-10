@@ -14,81 +14,81 @@
 //! ## Comprehensive List of Supported Keyboard Shortcuts
 //!
 //! ### Basic Keys
-//! | Key           | Sequence      | Notes                          |
-//! |---------------|---------------|--------------------------------|
-//! | **Tab**       | `0x09`        | Fixed: was returning None      |
-//! | **Enter**     | `0x0D`/`0x0A` | CR or LF depending on terminal |
-//! | **Backspace** | `0x08`/`0x7F` | BS or DEL encoding             |
-//! | **Escape**    | `0x1B`        | Modal UI support               |
-//! | **Space**     | `0x20`        | Regular space character        |
+//! | Key | Sequence        | Notes                            |
+//! | --------------- | --------------- | -------------------------------- |
+//! | **Tab** | `0x09`          | Fixed: was returning None        |
+//! | **Enter** | `0x0D`/`0x0A`   | CR or LF depending on terminal   |
+//! | **Backspace** | `0x08`/`0x7F`   | BS or DEL encoding               |
+//! | **Escape** | `0x1B`          | Modal UI support                 |
+//! | **Space** | `0x20`          | Regular space character          |
 //!
 //! ### Control Key Combinations (Ctrl+Letter)
-//! | Key                           | Byte          | Notes                          |
-//! |-------------------------------|---------------|--------------------------------|
-//! | **Ctrl+Space**                | `0x00`        | Ctrl+@, treated as Ctrl+Space  |
-//! | **Ctrl+A** through **Ctrl+Z** | `0x01`-`0x1A` | Standard control chars         |
-//! | **Ctrl+\\**                   | `0x1C`        | FS (File Separator)            |
-//! | **Ctrl+]**                    | `0x1D`        | GS (Group Separator)           |
-//! | **Ctrl+^**                    | `0x1E`        | RS (Record Separator)          |
-//! | **Ctrl+_**                    | `0x1F`        | US (Unit Separator)            |
+//! | Key                             | Byte            | Notes                            |
+//! | ------------------------------- | --------------- | -------------------------------- |
+//! | **Ctrl+Space** | `0x00`          | Ctrl+@, treated as Ctrl+Space    |
+//! | **Ctrl+A** through **Ctrl+Z**   | `0x01`-`0x1A`   | Standard control chars           |
+//! | **Ctrl+\\**                     | `0x1C`          | FS (File Separator)              |
+//! | **Ctrl+]**                      | `0x1D`          | GS (Group Separator)             |
+//! | **Ctrl+^**                      | `0x1E`          | RS (Record Separator)            |
+//! | **Ctrl+_**                      | `0x1F`          | US (Unit Separator)              |
 //!
 //! ### Alt Key Combinations (Alt+Letter)
-//! | Key                       | Sequence        | Format              |
-//! |---------------------------|-----------------|---------------------|
-//! | **Alt+\[a-z\]**           | `ESC` + letter  | Lowercase letters   |
-//! | **Alt+\[A-Z\]**           | `ESC` + letter  | Uppercase letters   |
-//! | **Alt+\[0-9\]**           | `ESC` + digit   | Digits              |
-//! | **Alt+Space**             | `ESC` + space   | Space key           |
-//! | **Alt+Backspace**         | `ESC` + `0x7F`  | Delete word         |
-//! | **Alt+\[punctuation\]**   | `ESC` + char    | Any printable ASCII |
+//! | Key                         | Sequence          | Format                |
+//! | --------------------------- | ----------------- | --------------------- |
+//! | **Alt+\[a-z\]** | `ESC` + letter    | Lowercase letters     |
+//! | **Alt+\[A-Z\]**             | `ESC` + letter    | Uppercase letters     |
+//! | **Alt+\[0-9\]**             | `ESC` + digit     | Digits                |
+//! | **Alt+Space**               | `ESC` + space     | Space key             |
+//! | **Alt+Backspace**           | `ESC` + `0x7F`    | Delete word           |
+//! | **Alt+\[punctuation\]**     | `ESC` + char      | Any printable ASCII   |
 //!
 //! ### Arrow Keys
-//! | Key       | CSI Sequence | SS3 Sequence | Application Mode |
-//! |-----------|--------------|--------------|------------------|
-//! | **Up**    | `ESC[A`      | `ESC O A`    | vim/less/emacs   |
-//! | **Down**  | `ESC[B`      | `ESC O B`    | vim/less/emacs   |
-//! | **Right** | `ESC[C`      | `ESC O C`    | vim/less/emacs   |
-//! | **Left**  | `ESC[D`      | `ESC O D`    | vim/less/emacs   |
+//! | Key         | CSI Sequence   | SS3 Sequence   | Application Mode   |
+//! | ----------- | -------------- | -------------- | ------------------ |
+//! | **Up**      | `ESC[A`        | `ESC O A`      | vim/less/emacs     |
+//! | **Down**    | `ESC[B`        | `ESC O B`      | vim/less/emacs     |
+//! | **Right**   | `ESC[C`        | `ESC O C`      | vim/less/emacs     |
+//! | **Left**    | `ESC[D`        | `ESC O D`      | vim/less/emacs     |
 //!
 //! ### Arrow Keys with Modifiers
-//! | Key                          | Sequence          | Format             |
-//! |------------------------------|-------------------|--------------------|
-//! | **Ctrl+Up/Down/Left/Right**  | `ESC[1;5A/B/D/C`  | CSI with modifier  |
-//! | **Alt+Up/Down/Left/Right**   | `ESC[1;3A/B/D/C`  | CSI with modifier  |
-//! | **Shift+Up/Down/Left/Right** | `ESC[1;2A/B/D/C`  | CSI with modifier  |
-//! | **Ctrl+Alt+arrows**          | `ESC[1;7A/B/D/C`  | Combined modifiers |
+//! | Key                            | Sequence            | Format               |
+//! | ------------------------------ | ------------------- | -------------------- |
+//! | **Ctrl+Up/Down/Left/Right**    | `ESC[1;5A/B/D/C`    | CSI with modifier    |
+//! | **Alt+Up/Down/Left/Right**     | `ESC[1;3A/B/D/C`    | CSI with modifier    |
+//! | **Shift+Up/Down/Left/Right**   | `ESC[1;2A/B/D/C`    | CSI with modifier    |
+//! | **Ctrl+Alt+arrows**            | `ESC[1;7A/B/D/C`    | Combined modifiers   |
 //!
 //! ### Special Navigation Keys
-//! | Key           | Primary   | Alt 1     | Alt 2    | SS3       |
-//! |---------------|-----------|-----------|----------|-----------|
-//! | **Home**      | `ESC[H`   | `ESC[1~`  | `ESC[7~` | `ESC O H` |
-//! | **End**       | `ESC[F`   | `ESC[4~`  | `ESC[8~` | `ESC O F` |
-//! | **Insert**    | `ESC[2~`  | -         | -        | -         |
-//! | **Delete**    | `ESC[3~`  | -         | -        | -         |
-//! | **Page Up**   | `ESC[5~`  | -         | -        | -         |
-//! | **Page Down** | `ESC[6~`  | -         | -        | -         |
+//! | Key             | Primary     | Alt 1       | Alt 2      | SS3         |
+//! | --------------- | ----------- | ----------- | ---------- | ----------- |
+//! | **Home**  | `ESC[H`     | `ESC[1~`    | `ESC[7~`   | `ESC O H`   |
+//! | **End**         | `ESC[F`     | `ESC[4~`    | `ESC[8~`   | `ESC O F`   |
+//! | **Insert**      | `ESC[2~`    | -           | -          | -           |
+//! | **Delete**      | `ESC[3~`    | -           | -          | -           |
+//! | **Page Up**     | `ESC[5~`    | -           | -          | -           |
+//! | **Page Down**   | `ESC[6~`    | -           | -          | -           |
 //!
 //! ### Tab Navigation
-//! | Key                        | Sequence | Notes               |
-//! |----------------------------|----------|---------------------|
-//! | **Tab**                    | `0x09`   | Forward navigation  |
-//! | **Shift+Tab (`BackTab`)**  | `ESC[Z`  | Backward navigation |
+//! | Key                          | Sequence   | Notes                 |
+//! | ---------------------------- | ---------- | --------------------- |
+//! | **Tab**                      | `0x09`     | Forward navigation    |
+//! | **Shift+Tab (`BackTab`)**    | `ESC[Z`    | Backward navigation   |
 //!
 //! ### Function Keys F1-F12
-//! | Key     | CSI Code   | SS3 Sequence | Notes           |
-//! |---------|------------|--------------|-----------------|
-//! | **F1**  | `ESC[11~`  | `ESC O P`    | SS3 in app mode |
-//! | **F2**  | `ESC[12~`  | `ESC O Q`    | SS3 in app mode |
-//! | **F3**  | `ESC[13~`  | `ESC O R`    | SS3 in app mode |
-//! | **F4**  | `ESC[14~`  | `ESC O S`    | SS3 in app mode |
-//! | **F5**  | `ESC[15~`  | -            | CSI only        |
-//! | **F6**  | `ESC[17~`  | -            | Note: gap at 16 |
-//! | **F7**  | `ESC[18~`  | -            | CSI only        |
-//! | **F8**  | `ESC[19~`  | -            | CSI only        |
-//! | **F9**  | `ESC[20~`  | -            | CSI only        |
-//! | **F10** | `ESC[21~`  | -            | CSI only        |
-//! | **F11** | `ESC[23~`  | -            | Note: gap at 22 |
-//! | **F12** | `ESC[24~`  | -            | CSI only        |
+//! | Key       | CSI Code     | SS3 Sequence   | Notes             |
+//! | --------- | ------------ | -------------- | ----------------- |
+//! | **F1**    | `ESC[11~`    | `ESC O P`      | SS3 in app mode   |
+//! | **F2**    | `ESC[12~`    | `ESC O Q`      | SS3 in app mode   |
+//! | **F3**    | `ESC[13~`    | `ESC O R`      | SS3 in app mode   |
+//! | **F4**    | `ESC[14~`    | `ESC O S`      | SS3 in app mode   |
+//! | **F5**    | `ESC[15~`    | -              | CSI only          |
+//! | **F6**    | `ESC[17~`    | -              | Note: gap at 16   |
+//! | **F7**    | `ESC[18~`    | -              | CSI only          |
+//! | **F8**    | `ESC[19~`    | -              | CSI only          |
+//! | **F9**    | `ESC[20~`    | -              | CSI only          |
+//! | **F10**   | `ESC[21~`    | -              | CSI only          |
+//! | **F11**   | `ESC[23~`    | -              | Note: gap at 22   |
+//! | **F12** | `ESC[24~`    | -      | CSI only          |
 //!
 //! ### Function Keys with Modifiers
 //! Function keys support all modifier combinations using CSI format:
@@ -117,25 +117,25 @@
 //! number keys.
 //!
 //! **Numpad Key Mappings**:
-//! | Numpad Key | Normal Mode | Application Mode | SS3 Char |
-//! |------------|-------------|------------------|----------|
-//! | **0**      | `'0'`       | `ESC O p`        | p        |
-//! | **1**      | `'1'`       | `ESC O q`        | q        |
-//! | **2**      | `'2'`       | `ESC O r`        | r        |
-//! | **3**      | `'3'`       | `ESC O s`        | s        |
-//! | **4**      | `'4'`       | `ESC O t`        | t        |
-//! | **5**      | `'5'`       | `ESC O u`        | u        |
-//! | **6**      | `'6'`       | `ESC O v`        | v        |
-//! | **7**      | `'7'`       | `ESC O w`        | w        |
-//! | **8**      | `'8'`       | `ESC O x`        | x        |
-//! | **9**      | `'9'`       | `ESC O y`        | y        |
-//! | **Enter**  | `CR`        | `ESC O M`        | M        |
-//! | **+**      | `'+'`       | `ESC O k`        | k        |
-//! | **-**      | `'-'`       | `ESC O m`        | m        |
-//! | **\***     | `'*'`       | `ESC O j`        | j        |
-//! | **/**      | `'/'`       | `ESC O o`        | o        |
-//! | **.**      | `'.'`       | `ESC O n`        | n        |
-//! | **,**      | `','`       | `ESC O l`        | l        |
+//! | Numpad Key   | Normal Mode   | Application Mode   | SS3 Char   |
+//! | ------------ | ------------- | ------------------ | ---------- |
+//! | **0**   | `'0'`         | `ESC O p`          | p          |
+//! | **1**   | `'1'`         | `ESC O q`          | q          |
+//! | **2**   | `'2'`         | `ESC O r`          | r          |
+//! | **3**   | `'3'`         | `ESC O s`          | s          |
+//! | **4**   | `'4'`         | `ESC O t`          | t          |
+//! | **5**   | `'5'`         | `ESC O u`          | u          |
+//! | **6**   | `'6'`         | `ESC O v`          | v          |
+//! | **7**   | `'7'`         | `ESC O w`          | w          |
+//! | **8**   | `'8'`         | `ESC O x`          | x          |
+//! | **9**   | `'9'`         | `ESC O y`          | y          |
+//! | **Enter**    | `CR`          | `ESC O M`          | M          |
+//! | **+**        | `'+'`         | `ESC O k`          | k          |
+//! | **-**        | `'-'`         | `ESC O m`          | m          |
+//! | **\***       | `'*'`         | `ESC O j`          | j          |
+//! | **/**        | `'/'`         | `ESC O o`          | o          |
+//! | **.**        | `'.'`         | `ESC O n`          | n          |
+//! | **,**        | `','`         | `ESC O l`          | l          |
 //!
 //! **Use cases**:
 //! - Calculator applications (distinguish numpad for calculations)
@@ -165,12 +165,12 @@
 //!
 //! ### Why Each Modifier Uses Different Encoding
 //!
-//! | Modifier   | Encoding               | Reason                         |
-//! |------------|------------------------|--------------------------------|
-//! | **Ctrl**   | Single byte (0x00-0x1F)| Fits in ASCII control codes    |
-//! | **Alt**    | ESC prefix (2 bytes)   | No room in ASCII, prepend ESC  |
-//! | **Shift**  | Implicit in case       | 'a' vs 'A' already encodes it  |
-//! | **Combos** | CSI parameters         | Need bitmask encoding          |
+//! | Modifier     | Encoding                 | Reason                           |
+//! | ------------ | ------------------------ | -------------------------------- |
+//! | **Ctrl**     | Single byte (0x00-0x1F)  | Fits in ASCII control codes      |
+//! | **Alt**      | ESC prefix (2 bytes)     | No room in ASCII, prepend ESC    |
+//! | **Shift**    | Implicit in case         | 'a' vs 'A' already encodes it    |
+//! | **Combos**   | CSI parameters           | Need bitmask encoding            |
 //!
 //! **Why ESC prefix for Alt?**
 //! - **Historical**: Used since VT52 (1975), proven for 50+ years
@@ -266,13 +266,13 @@
 //!
 //! ### Ambiguous Mappings (Identical Bytes)
 //!
-//! | Bytes   | Key Combination          | Parser Interpretation | Rationale                         |
-//! |---------|--------------------------|-----------------------|-----------------------------------|
-//! | `0x09`  | Tab **OR** Ctrl+I        | **Tab**               | Tab key is far more commonly used |
-//! | `0x0A`  | Enter (LF) **OR** Ctrl+J | **Enter**             | Enter key is essential for apps   |
-//! | `0x0D`  | Enter (CR) **OR** Ctrl+M | **Enter**             | Enter key is essential for apps   |
-//! | `0x08`  | Backspace **OR** Ctrl+H  | **Backspace**         | Backspace is critical for editing |
-//! | `0x1B`  | ESC **OR** Ctrl+[        | **ESC**               | Standard for vi-mode, modals      |
+//! | Bytes     | Key Combination            | Parser Interpretation   | Rationale                           |
+//! | --------- | -------------------------- | ----------------------- | ----------------------------------- |
+//! | `0x09`    | Tab **OR** Ctrl+I          | **Tab**                 | Tab key is far more commonly used   |
+//! | `0x0A`    | Enter (LF) **OR** Ctrl+J   | **Enter**               | Enter key is essential for apps     |
+//! | `0x0D`    | Enter (CR) **OR** Ctrl+M   | **Enter**               | Enter key is essential for apps     |
+//! | `0x08`    | Backspace **OR** Ctrl+H    | **Backspace**           | Backspace is critical for editing   |
+//! | `0x1B`    | ESC **OR** Ctrl+[          | **ESC**                 | Standard for vi-mode, modals        |
 //!
 //! ### Why This Matters
 //!
@@ -334,49 +334,22 @@ use crate::{ASCII_DEL, KeyState,
 
 /// Parse a control character (bytes 0x00-0x1F) and convert to Ctrl+key event.
 ///
-/// This is the **3rd parser in the non-ESC dispatch priority**. See module docs
-/// [`Parser Dispatch Priority Pipeline`] for more information.
-/// Control characters must be parsed before UTF-8 text because bytes 0x00-0x1F are valid
-/// UTF-8 but represent Ctrl+letter combinations.
+/// **Dispatch position**: 3rd parser in non-ESC priority. Must be tried before UTF-8 text
+/// because control bytes are valid UTF-8 but represent Ctrl+letter combinations.
 ///
-/// Control characters are generated when Ctrl is held while typing a letter:
-/// - Ctrl+A → 0x01 (A is ASCII 0x41, 0x41 & 0x1F = 0x01)
-/// - Ctrl+D → 0x04 (D is ASCII 0x44, 0x44 & 0x1F = 0x04)
-/// - Ctrl+W → 0x17 (W is ASCII 0x57, 0x57 & 0x1F = 0x17)
-///
-/// ## Control Character Mapping
-///
-/// ```text
-/// Byte  | Ctrl+Key  | Letter | Notes
-/// ------|-----------|--------|---------------------------
-/// 0x00  | Ctrl+@    | @      | NUL (also Ctrl+Space)
-/// 0x01  | Ctrl+A    | A      | SOH (Start of Heading)
-/// 0x02  | Ctrl+B    | B      | STX (Start of Text)
-/// ...
-/// 0x08  | Ctrl+H    | H      | BS (Backspace, handled specially)
-/// 0x09  | Ctrl+I    | I      | HT (Tab, handled by CSI parser)
-/// 0x0A  | Ctrl+J    | J      | LF (Enter, handled by CSI parser)
-/// 0x0D  | Ctrl+M    | M      | CR (Enter, handled by CSI parser)
-/// ...
-/// 0x1B  | Ctrl+[    | [      | ESC (Escape, handled separately)
-/// 0x1F  | Ctrl+_    | _      | US (Unit Separator)
-/// ```
-///
-/// ## Special Cases
-///
-/// Some control characters are treated as dedicated keys (not Ctrl+letter):
-/// - **0x7F (DEL)**: Backspace key
-/// - **0x0D (CR), 0x0A (LF)**: Enter key
-/// - **0x08 (BS)**: Backspace key (alternative encoding)
-/// - **0x09 (Tab)**: Handled by CSI parser for Ctrl+I vs Tab distinction
-/// - **0x1B (Escape)**: Handled in `try_parse()` main routing
+/// See module docs [`Parser Dispatch Priority Pipeline`] for dispatch order and
+/// [`Control Key Combinations`] for complete byte mappings. Note: some bytes are treated
+/// as dedicated keys (Tab, Enter, Backspace, Escape) - see
+/// [`Ambiguous Control Character Handling`] for details.
 ///
 /// ## Returns
 ///
-/// `Some((event, 1))` if the first byte is a control character (0x00-0x1F),
-/// `None` otherwise (not a control character, or special case handled elsewhere).
+/// `Some((event, 1))` if successful, `None` otherwise.
 ///
 /// [`Parser Dispatch Priority Pipeline`](mod@self#parser-dispatch-priority-pipeline)
+/// [`Control Key Combinations`](mod@self#control-key-combinations-ctrlletter)
+/// [`Ambiguous Control Character
+/// Handling`](mod@self#ambiguous-control-character-handling)
 #[must_use]
 pub fn parse_control_character(buffer: &[u8]) -> Option<(VT100InputEvent, usize)> {
     // Check minimum length
@@ -474,37 +447,22 @@ pub fn parse_control_character(buffer: &[u8]) -> Option<(VT100InputEvent, usize)
 
 /// Parse Alt+key combination (ESC followed by printable ASCII or DEL).
 ///
-/// This is the **only parser for ESC + unknown byte**. See module docs
-/// [`Parser Dispatch Priority Pipeline`] for more information.
-/// Terminals send Alt+key as a two-byte sequence: ESC (0x1B) + key byte. This function
-/// recognizes this pattern and converts it to a single keyboard event with Alt modifier.
+/// **Dispatch position**: Only parser for ESC + unknown byte. See module docs
+/// [`Parser Dispatch Priority Pipeline`] for dispatch order.
 ///
-/// ## Examples
+/// Terminals send Alt+key as ESC (0x1B) + key byte. This parses two-byte sequences like
+/// Alt+B → (0x1B, 0x62) or Alt+Backspace → (0x1B, 0x7F).
 ///
-/// Sequence      | Bytes          | Result                       |
-/// --------------|----------------|------------------------------|
-/// Alt+B         | `[0x1B, 0x62]` | Alt+b (single event)         |
-/// Alt+F         | `[0x1B, 0x66]` | Alt+f (single event)         |
-/// Alt+D         | `[0x1B, 0x64]` | Alt+d (single event)         |
-/// Alt+Backspace | `[0x1B, 0x7F]` | Alt+Backspace (single event) |
-///
-/// ## Design: Why Alt+key is ESC + key
-///
-/// Unlike Ctrl+letter (which uses control codes 0x00-0x1F), Alt modifier
-/// cannot be encoded in a single byte. Terminals use the ESC prefix pattern:
-///
-/// - **Ctrl+A**: Single byte `0x01` (letter & 0x1F)
-/// - **Alt+A**: Two bytes `0x1B 0x61` (ESC + 'a')
-/// - **Alt+Backspace**: Two bytes `0x1B 0x7F` (ESC + DEL)
-///
-/// This is why we need separate handling for Alt+key.
+/// For design rationale on why Alt uses ESC prefix vs CSI sequences, see module docs
+/// [`Why Alt Uses ESC Prefix`].
 ///
 /// ## Returns
 ///
 /// `Some((event, 2))` if buffer starts with ESC + (printable ASCII or DEL),
-/// `None` otherwise (not Alt+key pattern, or incomplete sequence).
+/// `None` otherwise.
 ///
 /// [`Parser Dispatch Priority Pipeline`](mod@self#parser-dispatch-priority-pipeline)
+/// [`Why Alt Uses ESC Prefix`](mod@self#why-alt-uses-esc-prefix-not-csi)
 #[must_use]
 pub fn parse_alt_letter(buffer: &[u8]) -> Option<(VT100InputEvent, usize)> {
     // Need at least 2 bytes: ESC + key
@@ -556,33 +514,21 @@ pub fn parse_alt_letter(buffer: &[u8]) -> Option<(VT100InputEvent, usize)> {
     ))
 }
 
-/// Parse a CSI keyboard sequence and return an [`InputEvent`] with bytes consumed.
+/// Parse a CSI keyboard sequence and return the parsed event with bytes consumed.
 ///
-/// This is the **1st parser for CSI sequences**. See module docs
-/// [`Parser Dispatch Priority Pipeline`] for more information.
-/// When the input buffer starts with `ESC[`, this parser is tried first because keyboard
-/// sequences are more common than mouse or terminal events.
+/// **Dispatch position**: 1st parser for CSI sequences (ESC[). See module docs
+/// [`Parser Dispatch Priority Pipeline`] for dispatch order. Keyboard sequences are tried
+/// first because they're more common than mouse or terminal events.
 ///
-/// Returns `Some((event, bytes_consumed))` if a complete sequence was parsed,
-/// or `None` if the sequence is incomplete or invalid.
+/// Handles arrow keys, function keys, and modified keys like Alt+Right, Ctrl+Up, etc.
 ///
-/// Handles sequences like:
-/// - `CSI A` → (Up arrow, 3 bytes)
-/// - `CSI 5~` → (Page Up, 4 bytes)
-/// - `CSI 1;3C` → (Alt+Right, 6 bytes)
+/// ## Returns
 ///
-/// ## Sequence Format
+/// `Some((event, bytes_consumed))` if a complete sequence was parsed,
+/// `None` if the sequence is incomplete or invalid.
 ///
-/// CSI sequences start with ESC [ (0x1B 0x5B), followed by optional numeric
-/// parameters separated by semicolons, and a final command byte.
-///
-/// Examples:
-/// - `ESC [ A` - Arrow up (no parameters, 3 bytes)
-/// - `ESC [ 5 ~` - Page up (parameter: 5, final: ~, 4 bytes)
-/// - `ESC [ 1 ; 3 C` - Alt+Right (base: 1, modifier: 3, final: C, 6 bytes)
-///
-/// [`InputEvent`]: crate::core::terminal_io::InputEvent
 /// [`Parser Dispatch Priority Pipeline`](mod@self#parser-dispatch-priority-pipeline)
+/// [`CSI Sequences`](mod@self#csi-sequences-esc)
 #[must_use]
 pub fn parse_keyboard_sequence(buffer: &[u8]) -> Option<(VT100InputEvent, usize)> {
     // Check minimum length: ESC [ + final byte
@@ -604,34 +550,24 @@ pub fn parse_keyboard_sequence(buffer: &[u8]) -> Option<(VT100InputEvent, usize)
     parse_csi_parameters(buffer)
 }
 
-/// Parse an SS3 keyboard sequence and return an [`InputEvent`] with bytes consumed.
+/// Parse an SS3 keyboard sequence and return the parsed event with bytes consumed.
 ///
-/// This is the **only parser for SS3 sequences** (see module docs for
-/// [`Parser Dispatch Priority Pipeline`](mod@self#parser-dispatch-priority-pipeline)).
-/// SS3 sequences are used in terminal application mode (vim, less, emacs, etc.) to send
-/// arrow keys, function keys, and numpad keys. They have a simpler format than CSI.
+/// **Dispatch position**: Only parser for SS3 sequences (ESC O). See module docs
+/// [`Parser Dispatch Priority Pipeline`] for dispatch order.
 ///
-/// Returns `Some((event, bytes_consumed))` if a complete sequence was parsed,
-/// or `None` if the sequence is incomplete or invalid.
+/// SS3 sequences (ESC O + single char) are used in terminal application mode (vim, less,
+/// emacs) for arrow keys, function keys (F1-F4), Home, End, and numpad keys. Always 3
+/// bytes.
 ///
-/// Handles sequences like:
-/// - `SS3 A` → (Up arrow, 3 bytes)
-/// - `SS3 P` → (F1, 3 bytes)
-/// - `SS3 w` → (Numpad 7 in application mode, 3 bytes)
+/// **Note**: SS3 sequences do NOT support modifiers. Modified arrow keys use CSI format.
 ///
-/// ## Sequence Format
+/// ## Returns
 ///
-/// SS3 sequences start with ESC O (0x1B 0x4F), followed by a single character command.
-/// Total length is always 3 bytes.
+/// `Some((event, 3))` if a valid SS3 sequence was parsed,
+/// `None` if the sequence is incomplete or invalid.
 ///
-/// Examples:
-/// - `ESC O A` - Arrow up (3 bytes)
-/// - `ESC O P` - F1 (3 bytes)
-///
-/// **Note**: SS3 sequences do NOT support modifiers like Shift/Ctrl/Alt.
-/// Those combinations are still sent as CSI sequences with modifiers.
-///
-/// [`InputEvent`]: crate::core::terminal_io::InputEvent
+/// [`Parser Dispatch Priority Pipeline`](mod@self#parser-dispatch-priority-pipeline)
+/// [`SS3 Sequences`](mod@self#ss3-sequences-esc-o)
 #[must_use]
 pub fn parse_ss3_sequence(buffer: &[u8]) -> Option<(VT100InputEvent, usize)> {
     // SS3 sequences must be exactly 3 bytes: ESC O + command_char
@@ -821,13 +757,10 @@ fn parse_csi_parameters(buffer: &[u8]) -> Option<(VT100InputEvent, usize)> {
     Some((event, total_consumed))
 }
 
-/// Parse function keys (CSI n~) and special keys (Insert, Delete, Home, End, `PageUp`,
-/// `PageDown`)
+/// Parse function keys (F1-F12) and special keys (Insert, Delete, Home, End, PageUp,
+/// PageDown).
 ///
-/// Function key codes in ANSI (with gaps):
-/// - F1: 11, F2: 12, F3: 13, F4: 14, F5: 15
-/// - F6: 17, F7: 18, F8: 19, F9: 20, F10: 21
-/// - F11: 23, F12: 24
+/// Maps ANSI codes to VT100KeyCode. Called by CSI parameter parser.
 fn parse_function_or_special_key(
     code: u16,
     modifiers: VT100KeyModifiers,
@@ -864,34 +797,21 @@ fn parse_function_or_special_key(
     })
 }
 
-/// Extract and validate a modifier parameter from a CSI sequence parameter.
+/// Extract modifier parameter from CSI with type safety.
 ///
-/// CSI sequences parse parameters as u16 (allowing 0-999+), but modifier parameters
-/// are only 1-8. This function semantically extracts the modifier value with proper
-/// type safety, making the intent clear and documenting why the truncation is safe.
-///
-/// # Safety
-/// Safe to cast u16→u8 because VT-100 modifier parameters are always 1-8.
-/// Values >255 are technically possible in CSI but impossible for modifiers.
+/// Safe to cast u16→u8 because VT-100 modifiers are always 1-8.
 #[allow(clippy::cast_possible_truncation)]
 fn extract_modifier_parameter(param: u16) -> u8 {
     debug_assert!(param <= 255, "Modifier parameter out of range: {}", param);
     param as u8
 }
 
-/// Decode modifier mask to [`VT100KeyModifiers`].
+/// Decode CSI modifier parameter (1-8) to VT100KeyModifiers.
 ///
-/// Modifier encoding (from CSI 1;m format):
-/// Parameter value = 1 + bitfield, where bitfield = Shift(1) | Alt(2) | Ctrl(4)
+/// CSI encoding: param = 1 + bitfield, where bitfield = Shift(1)|Alt(2)|Ctrl(4).
+/// See module docs [`Modifier Encoding`] for full table.
 ///
-/// - 1 = no modifiers (usually omitted)
-/// - 2 = Shift (1 + 1)
-/// - 3 = Alt (1 + 2)
-/// - 4 = Shift+Alt (1 + 3)
-/// - 5 = Ctrl (1 + 4)
-/// - 6 = Shift+Ctrl (1 + 5)
-/// - 7 = Alt+Ctrl (1 + 6)
-/// - 8 = Shift+Alt+Ctrl (1 + 7)
+/// [`Modifier Encoding`](mod@self#why-each-modifier-uses-different-encoding)
 fn decode_modifiers(modifier_mask: u8) -> VT100KeyModifiers {
     // Subtract offset to get the bitfield (CSI parameter = 1 + bitfield)
     let bits = modifier_mask.saturating_sub(MODIFIER_PARAMETER_OFFSET);
@@ -922,11 +842,10 @@ fn decode_modifiers(modifier_mask: u8) -> VT100KeyModifiers {
 
 /// Unit tests for keyboard input parsing.
 ///
-/// These tests use generator functions instead of hardcoded magic strings to ensure
-/// consistency between sequence generation and parsing. For testing strategy details,
-/// see the [testing strategy] documentation.
+/// Uses generator functions for round-trip testing consistency between
+/// sequence generation and parsing. See module docs [`Testing Strategy`] for details.
 ///
-/// [testing strategy]: mod@super#testing-strategy
+/// [`Testing Strategy`](mod@super#testing-strategy)
 #[cfg(test)]
 mod tests {
     use super::*;
