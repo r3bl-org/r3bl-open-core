@@ -12,20 +12,21 @@
 //!
 //! ## Why Linux-Only?
 //!
-//! This module uses [`mio`] for async I/O multiplexing, which relies on:
-//! - **Linux**: `epoll(7)` - works correctly with PTY/tty file descriptors
-//! - **macOS**: `kqueue(2)` - **broken for PTY/tty polling**
+//! This module uses [`mio`] for async I/O multiplexing. [`mio`] provides a clean
+//! platform abstraction over OS-specific polling mechanisms:
+//! - **Linux**: [`epoll(7)`] - works correctly with PTY/tty file descriptors
+//! - **macOS**: [`kqueue(2)`] - **broken for PTY/tty polling**
 //!
-//! macOS's `kqueue` returns `EINVAL` when attempting to monitor `/dev/tty` or PTY
-//! file descriptors. This is a [known Darwin limitation] with no planned fix.
-//! The `mio` maintainers have [declined to work around this] since it would require
-//! mixing `kqueue` with `select(2)`.
+//! macOS's [`kqueue(2)`] returns [`EINVAL`] when attempting to monitor `/dev/tty` or
+//! PTY file descriptors. This is a [known Darwin limitation] with no planned fix.
+//! The [`mio`] maintainers have [declined to work around this] since it would require
+//! mixing [`kqueue(2)`] with [`select(2)`].
 //!
 //! ## How Crossterm Solves This
 //!
 //! Crossterm uses the [`filedescriptor`] crate which provides a [`poll()`] wrapper:
-//! - On Linux: uses `poll(2)` directly
-//! - On macOS: uses `select(2)` instead (which works with PTY/tty)
+//! - On Linux: uses [`poll(2)`] directly
+//! - On macOS: uses [`select(2)`] instead (which works with PTY/tty)
 //!
 //! ```rust,ignore
 //! // From filedescriptor crate (simplified)
@@ -37,35 +38,44 @@
 //!
 //! ## Future macOS Support
 //!
-//! To enable `DirectToAnsi` on macOS, we would need to:
+//! To enable [`DirectToAnsi`] on macOS, we would need to:
 //! 1. Replace [`mio`] polling with [`filedescriptor::poll()`]
-//! 2. Handle `SIGWINCH` via `signal-hook` with the self-pipe trick (since
-//!    `signal-hook-mio` requires `mio`)
+//! 2. Handle [`SIGWINCH`] via [`signal-hook`] with the self-pipe trick (since
+//!    [`signal-hook-mio`] requires [`mio`])
 //!
 //! This is tracked as a potential future enhancement.
 //!
 //! ## References
 //!
-//! - [mio issue #1377] - "Polling from /dev/tty on macOS"
-//! - [crossterm issue #500] - "/dev/tty does not work on macOS with kqueue"
+//! - [mio issue] - "Polling from /dev/tty on macOS"
+//! - [crossterm issue] - "/dev/tty does not work on macOS with kqueue"
 //! - [macOS /dev/tty polling blog post] - Detailed technical explanation
-//!
-//! [known Darwin limitation]: https://nathancraddock.com/blog/macos-dev-tty-polling/
-//! [declined to work around this]: https://github.com/tokio-rs/mio/issues/1377
-//! [`filedescriptor`]: https://docs.rs/filedescriptor
-//! [`poll()`]: https://docs.rs/filedescriptor/latest/filedescriptor/fn.poll.html
-//! [mio issue #1377]: https://github.com/tokio-rs/mio/issues/1377
-//! [crossterm issue #500]: https://github.com/crossterm-rs/crossterm/issues/500
-//! [macOS /dev/tty polling blog post]: https://nathancraddock.com/blog/macos-dev-tty-polling/
-//! [`TERMINAL_LIB_BACKEND`]: crate::TERMINAL_LIB_BACKEND
-//! [`mio`]: https://docs.rs/mio
 //!
 //! # Entry Point
 //!
 //! [`DirectToAnsiInputDevice::try_read_event`] is the main async method for reading
 //! terminal input with zero-latency `ESC` key detection.
 //!
+//! [`DirectToAnsiInputDevice::try_read_event`]: DirectToAnsiInputDevice::try_read_event
 //! [`DirectToAnsi`]: mod@super
+//! [`EINVAL`]: https://man7.org/linux/man-pages/man3/errno.3.html
+//! [`SIGWINCH`]: https://man7.org/linux/man-pages/man7/signal.7.html
+//! [`TERMINAL_LIB_BACKEND`]: crate::TERMINAL_LIB_BACKEND
+//! [`epoll(7)`]: https://man7.org/linux/man-pages/man7/epoll.7.html
+//! [`filedescriptor::poll()`]: https://docs.rs/filedescriptor/latest/filedescriptor/fn.poll.html
+//! [`filedescriptor`]: https://docs.rs/filedescriptor
+//! [`kqueue(2)`]: https://man.freebsd.org/cgi/man.cgi?query=kqueue&sektion=2
+//! [`mio`]: https://docs.rs/mio
+//! [`poll()`]: https://docs.rs/filedescriptor/latest/filedescriptor/fn.poll.html
+//! [`poll(2)`]: https://man7.org/linux/man-pages/man2/poll.2.html
+//! [`select(2)`]: https://man7.org/linux/man-pages/man2/select.2.html
+//! [`signal-hook-mio`]: https://docs.rs/signal-hook-mio
+//! [`signal-hook`]: https://docs.rs/signal-hook
+//! [crossterm issue]: https://github.com/crossterm-rs/crossterm/issues/500
+//! [declined to work around this]: https://github.com/tokio-rs/mio/issues/1377
+//! [known Darwin limitation]: https://nathancraddock.com/blog/macos-dev-tty-polling/
+//! [macOS /dev/tty polling blog post]: https://nathancraddock.com/blog/macos-dev-tty-polling/
+//! [mio issue]: https://github.com/tokio-rs/mio/issues/1377
 
 // Private submodules - organized by functional concern.
 mod input_device;
