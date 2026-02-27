@@ -7,8 +7,7 @@
 use super::{BroadcastSender, LivenessState, RRTEvent, RRTWorker, RestartPolicy,
             SharedWakerSlot, ShutdownReason, SubscribeError, SubscriberGuard,
             TerminationGuard, WakerSlotWriter};
-use crate::{core::common::{AtomicU8Ext, Continuation},
-            ok};
+use crate::core::common::{AtomicU8Ext, Continuation};
 use std::{panic::{AssertUnwindSafe, catch_unwind},
           sync::{Arc, LazyLock, Mutex, atomic::AtomicU8},
           time::Duration};
@@ -268,62 +267,62 @@ use tokio::sync::broadcast;
 /// why the traits [`RRTWorker`], [`RRTWaker`], and the associated [`Event`] type all
 /// require `'static`.
 ///
-/// [Drop Behavior]: super::SubscriberGuard#drop-behavior
-/// [What Is the RRT Pattern?]: super#what-is-the-rrt-pattern
 /// [`Arc<Mutex<Option<W::Waker>>>`]: std::sync::Arc
 /// [`AtomicU8`]: std::sync::atomic::AtomicU8
+/// [`block_until_ready_then_dispatch()`]:
+///     super::RRTWorker::block_until_ready_then_dispatch
+/// [`catch_unwind`]: std::panic::catch_unwind
 /// [`Continuation::Continue`]: crate::Continuation::Continue
 /// [`Continuation::Restart`]: crate::Continuation::Restart
 /// [`Continuation::Stop`]: crate::Continuation::Stop
+/// [`create_and_register_os_sources()`]: super::RRTWorker::create_and_register_os_sources
+/// [`epoll`]: https://man7.org/linux/man-pages/man7/epoll.7.html
 /// [`Event`]: super::RRTWorker::Event
+/// [`fd`]: https://en.wikipedia.org/wiki/File_descriptor
+/// [`generation`]: field@Self::thread_generation
+/// [`global_input_resource::SINGLETON`]:
+///     crate::terminal_lib_backends::global_input_resource::SINGLETON
+/// [`io_uring`]: https://kernel.dk/io_uring.pdf
+/// [`kqueue`]: https://man.freebsd.org/cgi/man.cgi?query=kqueue&sektion=2
 /// [`LazyLock`]: std::sync::LazyLock
+/// [`mio::Poll`]: mio::Poll
 /// [`MioPollWorker::block_until_ready_then_dispatch_impl()`]:
 ///     crate::terminal_lib_backends::MioPollWorker::block_until_ready_then_dispatch_impl
 /// [`RAII`]: https://en.wikipedia.org/wiki/Resource_acquisition_is_initialization
+/// [`receiver_count()`]: tokio::sync::broadcast::Sender::receiver_count
+/// [`receiver`]: super::SubscriberGuard::receiver
 /// [`RRTWaker::wake_and_unblock_dedicated_thread()`]:
 ///     super::RRTWaker::wake_and_unblock_dedicated_thread
 /// [`RRTWaker`]: super::RRTWaker
 /// [`RRTWorker::create_and_register_os_sources()`]:
 ///     super::RRTWorker::create_and_register_os_sources
 /// [`RRTWorker`]: super::RRTWorker
+/// [`run_worker_loop(worker, ...)`]: run_worker_loop
+/// [`sender`]: field@Self::sender
+/// [`shared_waker_slot`]: field@Self::shared_waker_slot
 /// [`Shutdown(Panic)`]: super::ShutdownReason::Panic
 /// [`String`]: std::string::String
+/// [`subscribe()`]: Self::subscribe
 /// [`SubscriberGuard`]: super::SubscriberGuard
 /// [`TerminationGuard::drop()`]: TerminationGuard#impl-Drop-for-TerminationGuard
 /// [`TerminationGuard`]: TerminationGuard
 /// [`Vec<u8>`]: std::vec::Vec
 /// [`WakeOnDrop`]: super::rrt_subscriber_guard::WakeOnDrop
-/// [`block_until_ready_then_dispatch()`]:
-///     super::RRTWorker::block_until_ready_then_dispatch
-/// [`catch_unwind`]: std::panic::catch_unwind
-/// [`create_and_register_os_sources()`]: super::RRTWorker::create_and_register_os_sources
-/// [`epoll`]: https://man7.org/linux/man-pages/man7/epoll.7.html
-/// [`fd`]: https://man7.org/linux/man-pages/man2/open.2.html
-/// [`generation`]: field@Self::thread_generation
-/// [`global_input_resource::SINGLETON`]:
-///     crate::terminal_lib_backends::global_input_resource::SINGLETON
-/// [`io_uring`]: https://kernel.dk/io_uring.pdf
-/// [`kqueue`]: https://man.freebsd.org/cgi/man.cgi?query=kqueue
-/// [`mio::Poll`]: mio::Poll
-/// [`receiver_count()`]: tokio::sync::broadcast::Sender::receiver_count
-/// [`receiver`]: super::SubscriberGuard::receiver
-/// [`run_worker_loop(worker, ...)`]: run_worker_loop
-/// [`sender`]: field@Self::sender
-/// [`shared_waker_slot`]: field@Self::shared_waker_slot
-/// [`subscribe()`]: Self::subscribe
 /// [architecture overview]: super#architecture-overview
 /// [broadcast channel]: tokio::sync::broadcast
 /// [const]: #const-expression-vs-const-declaration-vs-static-declaration
+/// [Drop Behavior]: super::SubscriberGuard#drop-behavior
 /// [events]: super::RRTEvent
 /// [generation]: Self::get_thread_generation
 /// [inherent race condition]: super#the-inherent-race-condition
 /// [running]: LivenessState::Running
 /// [self-healing restart details]: super#self-healing-restart-details
 /// [terminated or not started]: LivenessState::TerminatedOrNotStarted
-/// [thread]: https://en.wikipedia.org/wiki/Thread_(computing)
 /// [thread termination paths]: super#thread-termination-paths
+/// [thread]: https://en.wikipedia.org/wiki/Thread_(computing)
 /// [two-phase setup]: #two-phase-setup
 /// [waker]: super::RRTWaker
+/// [What Is the RRT Pattern?]: super#what-is-the-rrt-pattern
 /// [worker]: super::RRTWorker
 #[allow(missing_debug_implementations)]
 pub struct RRT<W: RRTWorker> {
@@ -347,12 +346,12 @@ pub struct RRT<W: RRTWorker> {
     /// [`LazyLock`] defers creation to first access, and the actual channel is created
     /// transparently via [`Deref`].
     ///
+    /// [`broadcast::channel()`]: tokio::sync::broadcast::channel()
     /// [`Deref`]: std::ops::Deref
     /// [`LazyLock`]: std::sync::LazyLock
-    /// [`TUI`]: crate::tui::TerminalWindow::main_event_loop
-    /// [`broadcast::channel()`]: tokio::sync::broadcast::channel()
     /// [`readline_async`]: crate::readline_async::ReadlineAsyncContext::try_new
     /// [`sender.subscribe()`]: tokio::sync::broadcast::Sender::subscribe()
+    /// [`TUI`]: crate::tui::TerminalWindow::main_event_loop
     /// [broadcast channel]: tokio::sync::broadcast
     /// [const expression]: #const-expression-vs-const-declaration-vs-static-declaration
     /// [receiver]: tokio::sync::broadcast::Receiver
@@ -384,9 +383,9 @@ pub struct RRT<W: RRTWorker> {
     /// [`Arc`]: std::sync::Arc
     /// [`Deref`]: std::ops::Deref
     /// [`LazyLock`]: std::sync::LazyLock
+    /// [`mio::Poll`]: mio::Poll
     /// [`SubscriberGuard`]: super::SubscriberGuard
     /// [`TerminationGuard`]: TerminationGuard
-    /// [`mio::Poll`]: mio::Poll
     /// [const expression]: #const-expression-vs-const-declaration-vs-static-declaration
     /// [running]: LivenessState::Running
     /// [terminated or not started]: LivenessState::TerminatedOrNotStarted
@@ -473,11 +472,11 @@ impl<W: RRTWorker> RRT<W> {
     /// Returns [`SubscribeError`] - see its variants for the three failure modes: mutex
     /// poisoning, worker creation failure, and thread spawn failure.
     ///
-    /// [Two-Phase Setup]: #two-phase-setup
+    /// [`receiver_count()`]: tokio::sync::broadcast::Sender::receiver_count
     /// [`RRTWorker::create_and_register_os_sources()`]: RRTWorker::create_and_register_os_sources
     /// [`TerminationGuard`]: TerminationGuard
-    /// [`receiver_count()`]: tokio::sync::broadcast::Sender::receiver_count
     /// [race condition]: super#the-inherent-race-condition
+    /// [Two-Phase Setup]: #two-phase-setup
     pub fn subscribe(&self) -> Result<SubscriberGuard<W>, SubscribeError> {
         let sender = &*self.sender;
         let shared_waker_slot = &*self.shared_waker_slot;
@@ -624,28 +623,29 @@ impl<W: RRTWorker> RRT<W> {
 /// is attempted - a panic signals a logic bug, not a transient resource issue.
 /// Subscribers can call [`subscribe()`] to relaunch a fresh thread if appropriate.
 ///
-/// See [`rrt_restart_pty_tests`] for a PTY integration test that exercises restart cycles
-/// with production [`MioPollWorker::create_and_register_os_sources()`] calls.
+/// See [`rrt_restart_pty_tests`] for a [`PTY`] integration test that exercises restart
+/// cycles with production [`MioPollWorker::create_and_register_os_sources()`] calls.
 ///
 /// When the loop exits, [`TerminationGuard`] clears the waker to [`None`] so the next
 /// [`subscribe()`] call detects termination and spawns a new thread.
 ///
-/// [Thread Lifecycle]: RRT#thread-lifecycle
+/// [`block_until_ready_then_dispatch()`]: super::RRTWorker::block_until_ready_then_dispatch
+/// [`catch_unwind`]: std::panic::catch_unwind
 /// [`Continue`]: Continuation::Continue
 /// [`MioPollWorker::create_and_register_os_sources()`]:
 ///     crate::terminal_lib_backends::direct_to_ansi::input::mio_poller::MioPollWorker::create_and_register_os_sources
+/// [`PTY`]: https://en.wikipedia.org/wiki/Pseudoterminal
 /// [`RAII`]: https://en.wikipedia.org/wiki/Resource_acquisition_is_initialization
+/// [`Restart`]: Continuation::Restart
+/// [`rrt_restart_pty_tests`]: super::tests::rrt_restart_pty_tests
 /// [`RRTEvent::Shutdown(Panic)`]: ShutdownReason::Panic
 /// [`RRTWaker`]: super::RRTWaker
-/// [`Restart`]: Continuation::Restart
-/// [`Stop`]: Continuation::Stop
-/// [`W::create_and_register_os_sources()`]: RRTWorker::create_and_register_os_sources
-/// [`block_until_ready_then_dispatch()`]: super::RRTWorker::block_until_ready_then_dispatch
-/// [`catch_unwind`]: std::panic::catch_unwind
-/// [`rrt_restart_pty_tests`]: super::tests::rrt_restart_pty_tests
 /// [`shared_waker_slot`]: field@RRT::shared_waker_slot
+/// [`Stop`]: Continuation::Stop
 /// [`subscribe()`]: RRT::subscribe
+/// [`W::create_and_register_os_sources()`]: RRTWorker::create_and_register_os_sources
 /// [self-healing restart details]: super#self-healing-restart-details
+/// [Thread Lifecycle]: RRT#thread-lifecycle
 pub fn run_worker_loop<W: RRTWorker>(
     mut worker: W,
     sender: BroadcastSender<W::Event>,
