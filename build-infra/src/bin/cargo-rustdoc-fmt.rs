@@ -5,15 +5,20 @@ use r3bl_build_infra::{cargo_rustdoc_fmt::{CLIArg, FileProcessor, FormatStatus,
                                            PassPolicy, RUST_FILE_EXTENSION,
                                            TechnicalTermDictionary, ui_str},
                        common::{run_cargo_fmt, workspace_utils}};
+use r3bl_cmdr::R3BL_OPEN_CORE_ISSUES_URL;
 use r3bl_tui::{core::script::{try_get_changed_files_by_ext, try_is_git_repo},
-               ok};
-use std::process;
+               ok, report_unrecoverable_error};
+use std::process::{self, ExitCode};
 
 #[tokio::main]
-async fn main() {
-    if let Err(e) = try_run().await {
-        eprintln!("Error: {e:?}");
-        process::exit(1);
+async fn main() -> ExitCode {
+    match try_run().await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => report_unrecoverable_error(
+            env!("CARGO_BIN_NAME"),
+            Some(R3BL_OPEN_CORE_ISSUES_URL),
+            error,
+        ),
     }
 }
 

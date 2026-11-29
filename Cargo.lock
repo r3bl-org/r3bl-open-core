@@ -2381,6 +2381,7 @@ dependencies = [
  "clap",
  "json5",
  "miette",
+ "r3bl-cmdr",
  "r3bl_tui",
  "similar",
  "tempfile",
@@ -2434,6 +2435,7 @@ version = "1.1.4"
 dependencies = [
  "clap",
  "miette",
+ "r3bl-cmdr",
  "r3bl_tui",
  "serde",
  "serde_json",

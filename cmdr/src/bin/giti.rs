@@ -8,18 +8,16 @@
 //! [Video]: https://youtu.be/lzMYDA6St0s
 
 use clap::Parser;
-use r3bl_cmdr::{AnalyticsAction,
-                giti::{CLIArg, CLICommand, CommandRunDetails, branch, ui_str},
-                report_analytics,
-                upgrade_check::{self, ExitContext}};
+use r3bl_cmdr::{AnalyticsAction, R3BL_OPEN_CORE_ISSUES_URL,
+                giti::{CLIArg, CLICommand, CommandRunDetails, branch},
+                report_analytics, upgrade_check};
 use r3bl_tui::{CommandRunReport, log::try_initialize_logging_global,
-               run_in_main_with_safe_stack};
+               report_unrecoverable_error, run_in_main_with_safe_stack};
+use std::process::ExitCode;
 
-fn main() {
-    run_in_main_with_safe_stack!(async => main_impl());
-}
+fn main() -> ExitCode { run_in_main_with_safe_stack!(async => main_impl()) }
 
-async fn main_impl() {
+async fn main_impl() -> ExitCode {
     // If no args are passed, the following line will fail, and help will be printed
     // thanks to `arg_required_else_help(true)` in the `CliArgs` struct.
     let cli_arg = CLIArg::parse();
@@ -44,14 +42,16 @@ async fn main_impl() {
         AnalyticsAction::GitiAppStart,
     );
 
-    launch_giti(cli_arg).await;
+    let exit_code = launch_giti(cli_arg).await;
 
     should_log.then(|| {
         tracing::debug!(message = "Stop logging...");
     });
+
+    exit_code
 }
 
-pub async fn launch_giti(cli_arg: CLIArg) {
+pub async fn launch_giti(cli_arg: CLIArg) -> ExitCode {
     // Figure out which control path to take. Then execute the command for that path.
     let res = match cli_arg.command {
         CLICommand::Branch {
@@ -69,33 +69,25 @@ pub async fn launch_giti(cli_arg: CLIArg) {
         // successfully, it may have failed gracefully.
         Ok(report) => {
             display_command_run_report(report).await;
+            ExitCode::SUCCESS
         }
         // This branch is for strange errors like terminal not interactive.
         Err(error) => {
-            report_unrecoverable_errors(error.into()).await;
+            report_analytics::start_task_to_generate_event(
+                String::new(),
+                AnalyticsAction::GitiFailedToRun,
+            );
+            report_unrecoverable_error(
+                env!("CARGO_BIN_NAME"),
+                Some(R3BL_OPEN_CORE_ISSUES_URL),
+                error,
+            )
         }
     }
-}
-
-/// Unknown and unrecoverable errors: `readline_async` or choose not working.
-pub async fn report_unrecoverable_errors(report: miette::Report) {
-    report_analytics::start_task_to_generate_event(
-        String::new(),
-        AnalyticsAction::GitiFailedToRun,
-    );
-
-    // % is Display, ? is Debug.
-    tracing::error!(
-        message = "Could not run giti due to the following problem",
-        error = ?report
-    );
-
-    println!("{}", ui_str::unrecoverable_error_msg(report));
-    upgrade_check::show_exit_message(ExitContext::Error).await;
 }
 
 /// Command ran and produced report: success, not success, fail, no-op.
 pub async fn display_command_run_report(report: CommandRunReport<CommandRunDetails>) {
     println!("{report}");
-    upgrade_check::show_exit_message(ExitContext::Normal).await;
+    upgrade_check::show_exit_message().await;
 }

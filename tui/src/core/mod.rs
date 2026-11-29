@@ -24,7 +24,7 @@ mod misc;
 #[macro_use]
 mod heap_alloc_types;
 
-// Attach.
+// Attach. Public (Inter-crate).
 pub mod ansi;
 pub mod log;
 pub mod script;
@@ -36,6 +36,9 @@ pub mod pty;
 pub mod resilient_reactor_thread;
 pub mod storage;
 
+// Attach. Folder-local (Intra-module).
+mod report_unrecoverable_error;
+
 // Re-export.
 pub use color_wheel::*;
 pub use coordinates::*;
@@ -46,6 +49,7 @@ pub use log::*;
 pub use misc::*;
 pub use notification::*;
 pub use pty::*;
+pub use report_unrecoverable_error::*;
 pub use script::*;
 pub use stack_alloc_types::*;
 pub use storage::*;
