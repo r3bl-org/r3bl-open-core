@@ -74,16 +74,6 @@ use std::{env::current_exe,
 use tokio::signal;
 
 pub static UPGRADE_REQUIRED: AtomicBool = AtomicBool::new(false);
-/// Context for the exit message to determine what to display.
-#[derive(Debug, Clone, Copy)]
-pub enum ExitContext {
-    /// Normal exit - show simple goodbye message
-    Normal,
-    /// Error exit - show full message with GitHub link
-    Error,
-    /// Help command - show full message with GitHub link
-    Help,
-}
 
 /// Checks if a newer version of the crate is available on crates.io.
 ///
@@ -154,7 +144,7 @@ pub fn is_upgrade_required() -> bool {
 
 /// Prints any pending upgrade message, then asks the user if they'd like to install
 /// the new version now.
-pub async fn show_exit_message(context: ExitContext) {
+pub async fn show_exit_message() {
     if is_upgrade_required() {
         // Show the "upgrade available" text.
         println!("{}", ui_str::upgrade_check_msgs::upgrade_is_required_msg());
@@ -205,15 +195,8 @@ pub async fn show_exit_message(context: ExitContext) {
         }
     }
 
-    // Print goodbye message based on context.
-    match context {
-        ExitContext::Normal => {
-            println!("{}", ui_str::goodbye_greetings::thanks_msg_simple());
-        }
-        ExitContext::Error | ExitContext::Help => {
-            println!("{}", ui_str::goodbye_greetings::thanks_msg_with_github());
-        }
-    }
+    // Print goodbye message.
+    println!("{}", ui_str::goodbye_greetings::thanks_msg_simple());
 }
 
 // XMARK: how to use long running potentially blocking synchronous code in Tokio, with

@@ -8,11 +8,12 @@
 //! [`rust-analyzer`]: https://rust-analyzer.github.io/
 
 use clap::Parser;
-use miette::Result;
+use r3bl_cmdr::R3BL_OPEN_CORE_ISSUES_URL;
 use r3bl_rust_analyzer_mcp_server::{CLIArg, RustAnalyzerMCPServer};
-use r3bl_tui::{log::try_initialize_logging_global, ok};
+use r3bl_tui::{log::try_initialize_logging_global, report_unrecoverable_error};
+use std::process::ExitCode;
 
-fn main() -> Result<()> {
+fn main() -> ExitCode {
     // Parse command line arguments.
     let cli_arg = CLIArg::parse();
 
@@ -25,7 +26,12 @@ fn main() -> Result<()> {
     let workspace_path = cli_arg.resolve_workspace_path();
 
     // Create and run the MCP server over stdio.
-    RustAnalyzerMCPServer::try_start(workspace_path)?;
-
-    ok!()
+    match RustAnalyzerMCPServer::try_start(workspace_path) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => report_unrecoverable_error(
+            env!("CARGO_BIN_NAME"),
+            Some(R3BL_OPEN_CORE_ISSUES_URL),
+            error,
+        ),
+    }
 }

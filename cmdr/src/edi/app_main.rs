@@ -1,6 +1,6 @@
 // Copyright (c) 2023-2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use crate::edi::State;
+use crate::{common::R3BL_OPEN_CORE_ISSUES_URL, edi::State};
 use r3bl_tui::{Ansi256GradientIndex, App, BoxedSafeApp, ColorWheel, ColorWheelConfig,
                ColorWheelSpeed, ComponentRegistry, ComponentRegistryMap, DEBUG_TUI,
                DialogBuffer, DialogChoice, DialogComponent, DialogEngineConfig,
@@ -131,8 +131,7 @@ mod app_main_impl_app_trait {
                 key: Key::Character('k'),
                 mask: ModifierKeysMask::new().with_ctrl(),
             }) {
-                let link_url =
-                    "https://github.com/r3bl-org/r3bl-open-core/issues/new/choose";
+                let link_url = R3BL_OPEN_CORE_ISSUES_URL;
                 let result_open = open::that(link_url);
                 match result_open {
                     Ok(()) => {

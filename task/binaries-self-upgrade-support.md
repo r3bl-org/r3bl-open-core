@@ -446,8 +446,7 @@ external R3BL binary crates) depend on both `r3bl_tui` and `r3bl-cmdr`:
       `UpgradeActionOnExit::Auto` as the default (with
       `UpgradeActionOnExit::PromptToUpgrade` available via
       `--upgrade-behavior prompt-to-upgrade`) and `UserFeedbackChannel::Stdout`.
-- [ ] Preserve `cmdr`-specific interactive prompts, `ExitContext` handling, emojis, and
-      lolcat greetings.
+- [ ] Preserve `cmdr`-specific interactive prompts, emojis, and lolcat greetings.
 - [ ] Release archive for `r3bl-cmdr` on `github.com/r3bl-org/r3bl-binaries` bundles all 3
       binaries: `giti`, `edi`, and `env-source`. When any one of the 3 binaries upgrades,
       it uses `self_replace` on itself and updates the other 2 sibling binaries in the
@@ -457,7 +456,7 @@ external R3BL binary crates) depend on both `r3bl_tui` and `r3bl-cmdr`:
 
 **Build Infrastructure & Documentation Tools (`cargo-rustdoc-fmt`)**:
 
-- [ ] Add `r3bl-cmdr` dependency to `build-infra/Cargo.toml` alongside `r3bl_tui`.
+- [x] Add `r3bl-cmdr` dependency to `build-infra/Cargo.toml` alongside `r3bl_tui`.
 - [ ] Flatten `UpgradeCLIArgs` (`--upgrade` and `--upgrade-behavior`) into `CLIArg` in
       `build-infra/src/cargo_rustdoc_fmt/cli_arg.rs` (compatible with both
       `cargo-rustdoc-fmt --upgrade` and `cargo rustdoc-fmt --upgrade` via
@@ -474,7 +473,7 @@ external R3BL binary crates) depend on both `r3bl_tui` and `r3bl-cmdr`:
 
 **Model Context Protocol Semantic Analysis Server (`rust-analyzer-mcp-server`)**:
 
-- [ ] Add `r3bl-cmdr` dependency to `rust-analyzer-mcp-server/Cargo.toml` alongside
+- [x] Add `r3bl-cmdr` dependency to `rust-analyzer-mcp-server/Cargo.toml` alongside
       `r3bl_tui`.
 - [ ] **Pure `std::thread` Compatibility**: `rust-analyzer-mcp-server` intentionally runs
       without a global `#[tokio::main]` async runtime on its MCP/LSP bridge threads. It
@@ -2063,7 +2062,7 @@ pub(in crate::self_upgrade) fn spawn_deferred_check_thread(
 
 **Integration into `r3bl-build-infra` (`cargo-rustdoc-fmt`)**:
 
-- [ ] Add `r3bl-cmdr` dependency to `build-infra/Cargo.toml`.
+- [x] Add `r3bl-cmdr` dependency to `build-infra/Cargo.toml`.
 - [ ] Flatten `UpgradeCLIArgs` (`--upgrade` and `--upgrade-behavior`) into `CLIArg` in
       `build-infra/src/cargo_rustdoc_fmt/cli_arg.rs`.
 - [ ] Start `upgrade_journey!(UserFeedbackChannel::Stdout, cli_arg.upgrade_args).start()`
@@ -2082,7 +2081,7 @@ pub(in crate::self_upgrade) fn spawn_deferred_check_thread(
 
 **Integration into `r3bl-rust-analyzer-mcp-server`**:
 
-- [ ] Add `r3bl-cmdr` dependency to `rust-analyzer-mcp-server/Cargo.toml`.
+- [x] Add `r3bl-cmdr` dependency to `rust-analyzer-mcp-server/Cargo.toml`.
 - [ ] Flatten `UpgradeCLIArgs` (`--upgrade` and `--upgrade-behavior`) into `CLIArg` in
       `rust-analyzer-mcp-server/src/cli_arg.rs`.
 - [ ] Start `upgrade_journey!(UserFeedbackChannel::Stderr, cli_arg.upgrade_args).start()`

@@ -49,7 +49,7 @@
     - [Phase 12: Eliminate Remaining Premature `miette::Result` / `miette::Report` (`TuiAvailability`, `giti`, `edi`)](#phase-12-eliminate-remaining-premature-mietteresult--miettereport-tuiavailability-giti-edi)
         - [Sub-phase 12.1: Replace `TuiAvailability<T>` & `IntoErr` with Typed `Result<T, E>` in `r3bl_tui`](#sub-phase-121-replace-tuiavailabilityt--intoerr-with-typed-resultt-e-in-r3bl_tui)
         - [Sub-phase 12.2: Pure Typed Errors Across `cmdr` (`giti` & `edi`) Up to `src/bin/*.rs`](#sub-phase-122-pure-typed-errors-across-cmdr-giti--edi-up-to-srcbinrs)
-    - [Phase 13: Promote Crate-Wide `report_unrecoverable_error` in `r3bl-cmdr` (`ExitCode`, Fancy `miette`, `stderr`)](#phase-13-promote-crate-wide-report_unrecoverable_error-in-r3bl-cmdr-exitcode-fancy-miette-stderr)
+    - [Phase 13: Promote Workspace-Wide `report_unrecoverable_error` in `r3bl_tui` (`ExitCode`, Fancy `miette`, `stderr`)](#phase-13-promote-workspace-wide-report_unrecoverable_error-in-r3bl_tui-exitcode-fancy-miette-stderr)
         - [Architectural Boundaries](#architectural-boundaries)
         - [Rendered Terminal Output (Before vs. After)](#rendered-terminal-output-before-vs-after)
         - [Target Signatures & Definitions](#target-signatures--definitions)
@@ -106,11 +106,11 @@ Per `.agents/skills/design-philosophy/SKILL.md` (Principle #3 and Principle #5):
 
 `miette::Result<T>` and `miette::Report` remain strictly at these intentional boundaries:
 
-1. **Binary process entry points, CLI error presenters, examples, and tests:**
-   `cmdr/src/bin/env-source.rs`, `cmdr/src/common/error_reporting.rs` (shared
-   `miette::Report` terminal/tracing presenter returning `ExitCode` for interactive
-   `cmdr/src/bin/{edi,giti}.rs`), `build-infra/src/bin/cargo-rustdoc-fmt.rs`,
-   `rust-analyzer-mcp-server/src/main.rs`, `tui/examples/**/*.rs`, and `#[test]`
+1. **Binary process entry points, CLI error presenter, examples, and tests:**
+   `tui/src/core/report_unrecoverable_error.rs` (shared `miette::Report` terminal/tracing
+   presenter returning `ExitCode` used by all workspace binaries:
+   `cmdr/src/bin/{giti,edi,env-source}.rs`, `build-infra/src/bin/cargo-rustdoc-fmt.rs`,
+   and `rust-analyzer-mcp-server/src/main.rs`), `tui/examples/**/*.rs`, and `#[test]`
    functions.
 2. **Dyn-compatible heterogeneous TUI plugin traits:** `App` (`app.rs`),
    `Component<S, AS>` and `SurfaceRender<S, AS>` (`component.rs`),
@@ -1608,37 +1608,49 @@ pub async fn try_run_app(
       `SurfaceRender` trait impls) or `tui/src/` (outside `dyn App` / `Component` /
       `SurfaceRender` traits, doctests, and `#[test]`s).
 
-### Phase 13: Promote Crate-Wide `report_unrecoverable_error` in `r3bl-cmdr` (`ExitCode`, Fancy `miette`, `stderr`)
+### Phase 13: Promote Workspace-Wide `report_unrecoverable_error` in `r3bl_tui` (`ExitCode`, Fancy `miette`, `stderr`)
 
-Promote `giti`'s ad-hoc `report_unrecoverable_errors` into a pure, synchronous, crate-wide
-CLI error presenter in `cmdr/src/common/error_reporting.rs` shared by interactive
-`r3bl-cmdr` binaries (`giti`, `edi`, and future interactive apps), while closing four gaps
-in the existing binary exit behavior:
+Promote `giti`'s ad-hoc `report_unrecoverable_errors` into a pure, synchronous,
+workspace-wide CLI error presenter in `tui/src/core/report_unrecoverable_error.rs` shared
+by all 5 binaries across `r3bl-cmdr` (`giti`, `edi`, `env-source`), `r3bl-build-infra`
+(`cargo-rustdoc-fmt`), and `r3bl-rust-analyzer-mcp-server` (`rust-analyzer-mcp-server`),
+while closing five gaps in the existing binary exit behavior:
 
 1. **Non-zero exit code (`ExitCode::FAILURE` instead of `0`):** `cmdr/src/bin/giti.rs`
    previously returned `()` from `main()` and swallowed `Err` inside `launch_giti`,
    exiting with status `0` on unrecoverable errors. Returning `std::process::ExitCode`
-   from `main()` / `main_impl()` produces exit status `1` on failure without triggering
-   Rust's default `Termination` handler to double-print `Error: ...`, and runs _before_
-   `_log_guard` drops so `tracing::error!` flushes cleanly to the log file.
+   from `main()` across all 5 binaries produces exit status `1` on failure without
+   triggering Rust's default `Termination` handler to double-print `Error: ...`, and runs
+   _before_ `_log_guard` drops so `tracing::error!` flushes cleanly to the log file (also
+   fixing `rust-analyzer-mcp-server`, which previously dropped `_log_guard` before
+   reporting fatal errors).
 2. **Full `miette` graphical diagnostics (`{report:?}` instead of `{report}`):**
    `ui_str::unrecoverable_error_msg` formatted `miette::Report` via `Display` (`{}`)
    inside `fmt::error(...)`, stripping `#[diagnostic(code(...))]`,
    `#[diagnostic(url(...))]`, `#[source]` / `#[diagnostic_source]` cause chains (`├─▶` /
-   `╰─▶`), `#[diagnostic(help(...))]`, and `#[source_code]` / `#[label]` line spans
-   (hiding underlying OS errors whenever outer `#[error("...")]` messages omitted
-   `{src_err}`). Rendering `{report:?}` directly invokes `miette`'s `fancy`
-   `GraphicalReportHandler` without `InlineString` stack-buffer truncation or overriding
-   `miette`'s ANSI palette.
+   `╰─▶`), `#[diagnostic(help(...))]`, and `#[source_code]` / `#[label]` line spans.
+   Rendering `{report:?}` directly invokes `miette`'s `fancy` `GraphicalReportHandler`
+   without `InlineString` stack-buffer truncation or overriding `miette`'s ANSI palette.
 3. **`stderr` (`eprintln!`) instead of `stdout` (`println!`):** Fatal error output and the
-   issue-tracker footer are written exclusively to `stderr` so `stdout` stays clean.
-4. **Decouple core error reporting from `upgrade_check` & `analytics_client`:**
-   `cmdr/src/common/` is `r3bl-cmdr`'s bottom layer (zero dependencies on
-   `analytics_client` or `upgrade_check`). Removing the historical
-   `upgrade_check::show_exit_message(ExitContext::Error).await` call eliminates the
-   inverted dependency on the legacy upgrade subsystem and makes
-   `report_unrecoverable_error` synchronous (`pub fn`), usable from both sync and async
-   binaries. Binary entry points (`giti.rs`, `edi.rs`) fire their own telemetry events
+   optional issue-tracker footer are written exclusively to `stderr` so `stdout` stays
+   clean for shell pipes (`env-source`) and JSON-RPC (`rust-analyzer-mcp-server`).
+4. **Zero magic & clean tier separation:**
+   `report_unrecoverable_error(bin_name, maybe_issue_url, error)` lives in `r3bl_tui`
+   (re-exported at crate root, 100% brand-agnostic) and takes `bin_name: &str` (passed
+   explicitly via `env!("CARGO_BIN_NAME")` at each binary entry point),
+   `maybe_issue_url: Option<&str>` (so external `r3bl_tui` and proprietary `r3bl-base`
+   apps pass their own URL or `None`, while all `r3bl-open-core` binaries pass
+   `Some(R3BL_OPEN_CORE_ISSUES_URL)` from `r3bl-cmdr`), and
+   `error: impl Into<miette::Report>` (supporting both concrete typed `miette::Diagnostic`
+   errors and `miette::Report`). `r3bl-build-infra` and `r3bl-rust-analyzer-mcp-server`
+   declare `r3bl-cmdr` in `[dependencies]`, closing the dependency gap ahead of
+   `self_upgrade` integration.
+5. **Decouple error reporting from `upgrade_check` & delete dead `ExitContext`:** Removing
+   `upgrade_check::show_exit_message(ExitContext::Error)` from fatal error paths left
+   `ExitContext::Error`, `ExitContext::Help`, and `thanks_msg_with_github()` with zero
+   callers. Delete `ExitContext` and `thanks_msg_with_github()`, simplifying
+   `upgrade_check::show_exit_message()` to take no arguments. Binary entry points
+   (`giti.rs`, `edi.rs`) fire their own telemetry events
    (`AnalyticsAction::GitiFailedToRun`, `AnalyticsAction::EdiFailedToRun`) before
    delegating to `report_unrecoverable_error`.
 
@@ -1646,16 +1658,19 @@ in the existing binary exit behavior:
 
 - **`r3bl_tui::run_in_main_with_safe_stack!` stays unopinionated:** It remains pure
   OS/runtime plumbing (`mimalloc`, 8 MiB Windows stack, optional Tokio runtime)
-  polymorphic over any `std::process::Termination` return type (`miette::Result<()>` for
-  `tui/examples/*.rs` and `env-source`, `ExitCode` for interactive `cmdr` binaries, `()`
-  for infallible binaries).
-- **Zero hardcoded URLs or binary names:** Derive `ISSUE_TRACKER_URL` at compile time from
-  `Cargo.toml`'s `repository` metadata in `cmdr/src/common/constants.rs` (reusing it in
-  `error_reporting.rs`, `edi/app_main.rs`, and `analytics_client/ui_str.rs`), and pass
-  `bin_names::GITI` / `bin_names::EDI` from `cmdr/src/common/constants.rs`.
-- **`cmdr/src/bin/env-source.rs` stays untouched on `miette::Result<()>`:** As a
-  non-interactive shell-eval pipe tool (`env-source ... | source`), it intentionally emits
-  no R3BL banners, analytics, or custom footers.
+  polymorphic over any `std::process::Termination` return type (`ExitCode` across all
+  `r3bl-cmdr` binaries, `miette::Result<()>` for `tui/examples/*.rs`, `()` for infallible
+  binaries).
+- **Single repo-wide issue URL constant in `r3bl-cmdr`:**
+  `R3BL_OPEN_CORE_ISSUES_URL = "https://github.com/r3bl-org/r3bl-open-core/issues"` in
+  `cmdr/src/common/constants.rs` keeps `r3bl_tui` completely brand-agnostic while sharing
+  one constant across all 5 workspace binaries (`giti`, `edi`, `env-source`,
+  `cargo-rustdoc-fmt`, `rust-analyzer-mcp-server`) and `cmdr/src/edi/app_main.rs`
+  (`Ctrl+K` feedback shortcut), with `build-infra` and `rust-analyzer-mcp-server`
+  depending on `r3bl-cmdr`.
+- **Explicit binary names via `env!("CARGO_BIN_NAME")`:** Every `src/bin/*.rs` and
+  `src/main.rs` passes `env!("CARGO_BIN_NAME")` directly from Cargo's `[[bin]].name`
+  metadata rather than hand-maintained string constants.
 
 #### Rendered Terminal Output (Before vs. After)
 
@@ -1675,46 +1690,37 @@ r3bl_tui::terminal_raw_mode::get_fd_failed
   ╰─▶ No such device or address (os error 6)
   help: Ensure the application is running in an interactive terminal environment.
 
-Please report issues: https://github.com/r3bl-org/r3bl-open-core/issues/new/choose
+Please report issues: https://github.com/r3bl-org/r3bl-open-core/issues
 ```
 
 #### Target Signatures & Definitions
 
 ```rust
-// cmdr/src/common/constants.rs
-pub const ISSUE_TRACKER_URL: &str =
-    const_format::concatcp!(env!("CARGO_PKG_REPOSITORY"), "/issues/new/choose");
-
-// cmdr/src/common/error_reporting.rs (attached & re-exported via cmdr/src/common/mod.rs)
-use crate::common::{ISSUE_TRACKER_URL, fmt};
-use r3bl_tui::inline_string;
+// tui/src/core/report_unrecoverable_error.rs (attached & re-exported via tui/src/core/mod.rs)
+use crate::{InlineString, fg_slate_gray, fg_soft_pink};
 use std::process::ExitCode;
 
 #[must_use]
 pub fn report_unrecoverable_error(
     bin_name: &str,
-    error: impl miette::Diagnostic + Send + Sync + 'static,
+    maybe_issue_url: Option<&str>,
+    error: impl Into<miette::Report>,
 ) -> ExitCode {
-    let report = miette::Report::new(error);
-    let headline = inline_string!(
-        "Could not run {bin_name} due to the following problem"
-    );
+    let report: miette::Report = error.into();
+    let (headline, stderr_body) =
+        format_unrecoverable_error(bin_name, maybe_issue_url, &report);
 
     // % is Display, ? is Debug.
     tracing::error!(message = %headline, error = ?report);
 
-    eprintln!(
-        "{a}{b}\n{report:?}",
-        a = fmt::error(headline),
-        b = fmt::colon(),
-    );
-    eprintln!(
-        "{}",
-        fmt::dim(inline_string!("Please report issues: {ISSUE_TRACKER_URL}"))
-    );
+    eprint!("{stderr_body}");
 
     ExitCode::FAILURE
 }
+
+// cmdr/src/common/constants.rs
+pub const R3BL_OPEN_CORE_ISSUES_URL: &str =
+    "https://github.com/r3bl-org/r3bl-open-core/issues";
 
 // cmdr/src/analytics_client/analytics_action.rs
 pub enum AnalyticsAction {
@@ -1722,35 +1728,40 @@ pub enum AnalyticsAction {
     EdiFailedToRun, // Display -> "edi failed to run"
 }
 
-// cmdr/src/bin/giti.rs
-fn main() -> ExitCode { run_in_main_with_safe_stack!(async => main_impl()) }
-async fn main_impl() -> ExitCode;
-pub async fn launch_giti(cli_arg: CLIArg) -> ExitCode;
+// cmdr/src/analytics_client/upgrade_check.rs
+pub async fn show_exit_message(); // ExitContext removed
 
-// cmdr/src/bin/edi.rs
-fn main() -> ExitCode { run_in_main_with_safe_stack!(async => main_impl()) }
-async fn main_impl() -> ExitCode;
+// Uniform ExitCode entry points across all 5 workspace binaries:
+// - cmdr/src/bin/giti.rs
+// - cmdr/src/bin/edi.rs
+// - cmdr/src/bin/env-source.rs
+// - build-infra/src/bin/cargo-rustdoc-fmt.rs
+// - rust-analyzer-mcp-server/src/main.rs
 ```
 
 #### Implementation Checklist
 
-- [ ] Add `ISSUE_TRACKER_URL` to `cmdr/src/common/constants.rs` and replace duplicate
-      `"https://github.com/r3bl-org/r3bl-open-core/issues/new/choose"` string literals in
-      `cmdr/src/edi/app_main.rs` and `cmdr/src/analytics_client/ui_str.rs`.
-- [ ] Create `cmdr/src/common/error_reporting.rs` with synchronous
-      `report_unrecoverable_error(bin_name, error) -> ExitCode`, attach it as
-      `mod error_reporting;` + `pub use error_reporting::*;` in `cmdr/src/common/mod.rs`,
-      and delete the superseded `unrecoverable_error_msg` helper from
-      `cmdr/src/giti/ui_str.rs`.
-- [ ] Add `AnalyticsAction::EdiFailedToRun` (`"edi failed to run"`) to
+- [x] Create `tui/src/core/report_unrecoverable_error.rs` with synchronous
+      `report_unrecoverable_error(bin_name, maybe_issue_url, error) -> ExitCode` and unit
+      tests covering `Some(url)` and `None`, and attach + re-export it in
+      `tui/src/core/mod.rs`.
+- [x] Define `R3BL_OPEN_CORE_ISSUES_URL` in `cmdr/src/common/constants.rs`, add `r3bl-cmdr`
+      dependency to `build-infra/Cargo.toml` and `rust-analyzer-mcp-server/Cargo.toml`,
+      replace hardcoded issue URL in `cmdr/src/edi/app_main.rs` with
+      `R3BL_OPEN_CORE_ISSUES_URL`, delete superseded `unrecoverable_error_msg` from
+      `cmdr/src/giti/ui_str.rs`, and delete dead `ExitContext` +
+      `thanks_msg_with_github()` from `cmdr/src/analytics_client/`.
+- [x] Add `AnalyticsAction::EdiFailedToRun` (`"edi failed to run"`) to
       `cmdr/src/analytics_client/analytics_action.rs`.
-- [ ] Update `cmdr/src/bin/giti.rs` and `cmdr/src/bin/edi.rs` to return `ExitCode`, fire
-      `GitiFailedToRun` / `EdiFailedToRun` on unrecoverable errors, and return
-      `report_unrecoverable_error(bin_names::{GITI, EDI}, error)` while `_log_guard` is
-      still in scope (leaving `cmdr/src/bin/env-source.rs` on `miette::Result<()>`).
-- [ ] Run `./check.fish --check` and verify zero `miette::Result` / `miette::Report`
-      usages exist in `cmdr/src/` outside `cmdr/src/bin/`,
-      `cmdr/src/common/error_reporting.rs`, and `dyn App` / `SurfaceRender` trait impls.
+- [x] Update all 5 workspace binaries (`cmdr/src/bin/{giti,edi,env-source}.rs`,
+      `build-infra/src/bin/cargo-rustdoc-fmt.rs`, and
+      `rust-analyzer-mcp-server/src/main.rs`) to return `ExitCode` and call
+      `report_unrecoverable_error(env!("CARGO_BIN_NAME"), Some(R3BL_OPEN_CORE_ISSUES_URL), error)`
+      while `_log_guard` is still in scope.
+- [x] Run `./check.fish --check`, targeted `report_unrecoverable_error` unit tests,
+      reinstall `build-infra` and `rust-analyzer-mcp-server` CLI binaries per crate
+      `AGENTS.md`, and verify zero unexpected `miette::Result` / `miette::Report` usages
+      remain in library code.
 
 ### Mandatory Manual Review
 
@@ -2164,15 +2175,24 @@ preserved rustdoc comments, and zero regressions.
 
 #### Batch 5
 
-- [ ] **Phase 13 (Crate-wide `report_unrecoverable_error` in `r3bl-cmdr`):** Synchronous
-      `stderr` / fancy `miette` / `ExitCode::FAILURE` CLI error presenter, compile-time
-      `ISSUE_TRACKER_URL` constant, and `giti` + `edi` binary integration (9 files).
+- [ ] **Phase 13 (Brand-agnostic `report_unrecoverable_error` in `r3bl_tui` +
+      `R3BL_OPEN_CORE_ISSUES_URL` & `r3bl-cmdr` deps + dead `ExitContext` cleanup):**
+      Synchronous `stderr` / fancy `miette` / `ExitCode::FAILURE` CLI error presenter in
+      `r3bl_tui`, `R3BL_OPEN_CORE_ISSUES_URL` in `r3bl-cmdr`, `r3bl-cmdr` dependency in
+      `build-infra` and `rust-analyzer-mcp-server`, dead `ExitContext` removal, and
+      uniform `ExitCode` integration across all 5 workspace binaries (15 files).
+    - [ ] `build-infra/Cargo.toml`
+    - [ ] `build-infra/src/bin/cargo-rustdoc-fmt.rs`
     - [ ] `cmdr/src/analytics_client/analytics_action.rs`
     - [ ] `cmdr/src/analytics_client/ui_str.rs`
+    - [ ] `cmdr/src/analytics_client/upgrade_check.rs`
     - [ ] `cmdr/src/bin/edi.rs`
+    - [ ] `cmdr/src/bin/env-source.rs`
     - [ ] `cmdr/src/bin/giti.rs`
     - [ ] `cmdr/src/common/constants.rs`
-    - [ ] `cmdr/src/common/error_reporting.rs`
-    - [ ] `cmdr/src/common/mod.rs`
     - [ ] `cmdr/src/edi/app_main.rs`
     - [ ] `cmdr/src/giti/ui_str.rs`
+    - [ ] `rust-analyzer-mcp-server/Cargo.toml`
+    - [ ] `rust-analyzer-mcp-server/src/main.rs`
+    - [ ] `tui/src/core/mod.rs`
+    - [ ] `tui/src/core/report_unrecoverable_error.rs`
