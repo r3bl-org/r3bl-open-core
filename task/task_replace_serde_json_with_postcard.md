@@ -45,7 +45,7 @@ postcard for better performance and consistency with our syntect fork.
       conferences
 4. **Serde compatible** - Drop-in replacement at the serialization layer
 5. **Consistency** - Matches our syntect fork (see
-   `task/pending/fork-syntect-and-remove-bincode-dep.md`)
+   `task/task_fork_syntect_and_remove_bincode_dep.md`)
 
 ## Implementation Plan
 

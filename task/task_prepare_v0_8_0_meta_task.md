@@ -67,12 +67,12 @@ _Meta Task: Prepare v0.8.0 Release_
                 - [x] [rewrite native rust-analyzer-mcp-server in build-infra](done/create-build-infra-rust-analyzer-mcp-server.md)
                 - [x] [publish new rust-analyzer mcp server repo & crate](done/publish-new-mcp-server-crate.md)
                 - [x] [write TWiR article - when not to use tokio](done/write-twir-article-for-no-tokio-stdio-mcp-server.md)
-    - [ ] [Enable mouse in editor](editor-mouse-enable.md)
-    - [ ] [Update Layout Engine](modernize-layout-engine.md)
-    - [ ] [rasterize editor component rendering](rasterize-editor-component-rendering.md)
+    - [ ] [Enable mouse in editor](task_editor_mouse_enable.md)
+    - [ ] [Update Layout Engine](task_modernize_layout_engine.md)
+    - [ ] [rasterize editor component rendering](task_rasterize_editor_component_rendering.md)
 - [x] [fix linux perf problem](done/fix-yield_now-slowdown-on-linux.md)
 - [ ] **NEEDS RESEARCH & PLANNING** https://github.com/r3bl-org/r3bl-open-core/pull/473
-- [ ] [invert control and decouple UI in pty_mux](pty-mux-invert-control.md)
+- [ ] [invert control and decouple UI in pty_mux](task_pty_mux_invert_control.md)
 - [ ] **NEEDS RESEARCH & PLANNING** https://github.com/r3bl-org/r3bl-open-core/pull/468
 - [ ] **NEEDS RESEARCH & PLANNING** https://github.com/r3bl-org/r3bl-open-core/pull/466
 - [ ] **NEEDS RESEARCH & PLANNING** https://github.com/r3bl-org/r3bl-open-core/pull/467
@@ -82,9 +82,9 @@ _Meta Task: Prepare v0.8.0 Release_
 - [ ] **NEEDS RESEARCH & PLANNING** https://github.com/r3bl-org/r3bl-open-core/pull/476
 - [ ] **NEEDS RESEARCH & PLANNING** https://github.com/r3bl-org/r3bl-open-core/pull/479
 - [ ] **NEEDS RESEARCH & PLANNING** https://github.com/r3bl-org/r3bl-open-core/pull/480
-- [ ] [wire up bracketed paste in pty_mux](pty-mux-bracketed-paste.md)
+- [ ] [wire up bracketed paste in pty_mux](task_pty_mux_bracketed_paste.md)
       https://github.com/r3bl-org/r3bl-open-core/pull/471
-- [ ] [fix fish shell issues in pty_mux module](task/fix-fish-in-pty-mux.md)
+- [ ] [fix fish shell issues in pty_mux module](task_fix_fish_in_pty_mux.md)
 
 # [TODO] build-infra tasks
 
@@ -105,24 +105,24 @@ _Meta Task: Prepare v0.8.0 Release_
 - [x] [rustdoc-fmt-clean-rust-code-fenced-blocks.md](done/rustdoc-fmt-clean-rust-code-fenced-blocks.md)
 - [x] [fix-macro-lint-warnings.md](done/fix-macro-lint-warnings.md)
 - [x] [switch-to-parallel-frontend.md](done/switch-to-parallel-frontend.md)
-- [ ] [binaries-self-upgrade-support.md](binaries-self-upgrade-support.md)
-- [ ] [http-testing-in-roc.md](http-testing-in-roc.md)
-- [ ] [cleanup-miette-error-sloppiness.md](cleanup-miette-error-sloppiness.md)
-- [ ] [remove-smallvec-and-smallstr.md](remove-smallvec-and-smallstr.md)
+- [ ] [task_binaries_self_upgrade_support.md](task_binaries_self_upgrade_support.md)
+- [ ] [task_http_testing_in_roc.md](task_http_testing_in_roc.md)
+- [ ] [task_cleanup_miette_error_sloppiness.md](task_cleanup_miette_error_sloppiness.md)
+- [ ] [task_remove_smallvec_and_smallstr.md](task_remove_smallvec_and_smallstr.md)
 - [ ] [main thread rendering issue](https://github.com/r3bl-org/r3bl-open-core/issues/495)
-- [ ] [two-static-meanings-article.md](two-static-meanings-article.md)
-- [ ] [const-expr-witness-token-article.md](const-expr-witness-token-article.md)
-- [ ] [error-design-pattern-article.md](error-design-pattern-article.md)
+- [ ] [content_two_static_meanings_article.md](content_two_static_meanings_article.md)
+- [ ] [content_const_expr_witness_token_article.md](content_const_expr_witness_token_article.md)
+- [ ] [content_error_design_pattern_article.md](content_error_design_pattern_article.md)
 - [x] [consolidate_config_and_cache_paths.md](done/consolidate_config_and_cache_paths.md)
-- [ ] [make-0.8.0-release.md](make-0.8.0-release.md)
-- [ ] [replace-expect-with-rust-perf.md](replace-expect-with-rust-perf.md)
+- [ ] [task_make_0_8_0_release.md](task_make_0_8_0_release.md)
+- [ ] [task_replace_expect_with_rust_perf.md](task_replace_expect_with_rust_perf.md)
 - [ ] Deploy new telemetry backend and re-enable `ANALYTICS_REPORTING_ENABLED` in
       `cmdr/src/analytics_client/report_analytics.rs`
 - [ ] [r3bl-cmdr-prompty.md](r3bl-cmdr-prompty.md)
-- [ ] [build-infra-spawny.md](build-infra-spawny.md)
+- [ ] [task_build_infra_spawny.md](task_build_infra_spawny.md)
 - [ ] TODO - dl article on eliminate off by one errors (for which we already have a video)
 - [ ] [dl-article-type-safety-at-scale.md](dl-article-type-safety-at-scale.md)
-- [ ] [migrate-copyright-headers-to-spdx-format.md](migrate-copyright-headers-to-spdx-format.md)
+- [ ] [task_migrate_copyright_headers_to_spdx_format.md](task_migrate_copyright_headers_to_spdx_format.md)
 
 # [TODO] Unify rendering
 
@@ -132,34 +132,35 @@ _Meta Task: Prepare v0.8.0 Release_
 - [ ] [unify 3 entry pts](task_refactor_interactive_apis_to_alternate_screen.md)
     - Consolidates `choose` and `readline` onto Full TUI `Component`/`App` primitives on
       alternate screen, eliminating legacy cursor engines
-- [ ] [remove tokio from tui](remove-tokio.md)
+- [ ] [remove tokio from tui](task_remove_tokio.md)
     - With all UI consolidated on `TerminalWindow`, convert `TerminalWindow` &
       `InputDevice` to sync and drop Tokio completely from `tui`
 
 # [TODO] Enhance editor & edi
 
-- [ ] [word wrap on/off in editor & edi](editor-word-wrap.md)
+- [ ] [word wrap on/off in editor & edi](task_editor_word_wrap.md)
     - Adds soft word-wrap mode (`WordWrapMode::Off` / `WordWrapMode::On`) to
       `EditorEngineConfig`, visual line wrapping over 2D `OfsBuf` rasterization, and
       <kbd>Alt</kbd>+<kbd>Z</kbd> / `--word-wrap` support in `edi`
-- [ ] [multiple carets in editor & edi](editor-multi-caret.md)
+- [ ] [multiple carets in editor & edi](task_editor_multi_caret.md)
     - Replaces single-caret state with `CaretSet` (`InlineVec<CaretEntry>`), reverse-order
       batch `ZeroCopyGapBuffer` edits, and multi-caret shortcuts
       (<kbd>Ctrl</kbd>+<kbd>D</kbd>,
       <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Up</kbd>/<kbd>Down</kbd>)
-- [ ] [fzf find & search+replace in edi](edi-fuzzy-find-replace.md)
+- [ ] [fzf find & search+replace in edi](task_edi_fuzzy_find_replace.md)
     - Adds fzf-style fuzzy and exact find (<kbd>Ctrl</kbd>+<kbd>F</kbd>) plus atomic
       search-and-replace (<kbd>Ctrl</kbd>+<kbd>H</kbd> / <kbd>Ctrl</kbd>+<kbd>R</kbd>)
       with multi-caret match spawning in `r3bl_tui` and `edi`
 
 # [TODO] Clean up tasks
 
-- [ ] [upgrade-range-for-rust_1_96_0.md](upgrade-range-for-rust_1_96_0.md)
-- [ ] [rustdocs - fix readability of esc codes](fix-esc-code-formatting.md)
+- [ ] [task_upgrade_range_for_rust_1_96_0.md](task_upgrade_range_for_rust_1_96_0.md)
+- [ ] [rustdocs - fix readability of esc codes](task_fix_esc_code_formatting.md)
 
 # [TODO] Release Verification & Publication
 
-Detailed execution plan is maintained in [make-0.8.0-release.md](make-0.8.0-release.md).
+Detailed execution plan is maintained in
+[task_make_0_8_0_release.md](task_make_0_8_0_release.md).
 
 ## Parallel Workstreams
 
@@ -184,7 +185,7 @@ Detailed execution plan is maintained in [make-0.8.0-release.md](make-0.8.0-rele
 
 ### Track A: Pre-Release Documentation, Release Notes & Changelogs (In Parallel Now)
 
-- [ ] [Mirror docs](mirror-3-ext-sites-to-docs-specs.md)
+- [ ] [Mirror docs](task_mirror_3_ext_sites_to_docs_specs.md)
 - [ ] **Create Release Notes Directory Structure**:
     - `docs/release-notes/r3bl_tui/`
     - `docs/release-notes/r3bl-cmdr/`
@@ -230,7 +231,7 @@ Detailed execution plan is maintained in [make-0.8.0-release.md](make-0.8.0-rele
     - [ ] macOS: Run interactive PTY examples (`cargo run --example pty_mux_example`).
     - [ ] Windows: Verify compilation and interactive TUI/PTY examples.
 - [ ] **Sequential Multi-Crate Release (Detailed in
-      [make-0.8.0-release.md](make-0.8.0-release.md))**:
+      [task_make_0_8_0_release.md](task_make_0_8_0_release.md))**:
     - [ ] **Step 1: Release `r3bl_tui` v0.8.0 (Core Library)**
         - Perform dry run: `cd tui && cargo publish --dry-run --allow-dirty --no-verify`.
         - User permission checkpoint.

@@ -22,7 +22,7 @@
 - [ w/ the Cargo.toml file open. Don't use `cargo-edit`](#w-the-cargotoml-file-open-dont-use-cargo-edit-2)
 - [ <https://github.com/killercup/cargo-edit> and `cargo upgrade`.](#httpsgithubcomkillercupcargo-edit-and-cargo-upgrade-2)
 - [Generate the crates.io landing page for this crate](#generate-the-cratesio-landing-page-for-this-crate-2)
-- [TODO: Test release on clean machine with `spawny r3bl-cmdr` (see task/pending/build_infra_spawny.md)](#todo-test-release-on-clean-machine-with-spawny-r3bl-cmdr-see-taskpendingbuild_infra_spawnymd)
+- [TODO: Test release on clean machine with `spawny r3bl-cmdr` (see task/task_build_infra_spawny.md)](#todo-test-release-on-clean-machine-with-spawny-r3bl-cmdr-see-tasktask_build_infra_spawnymd)
 - [1. Update version in Cargo.toml (for self, and for deps: `r3bl_tui`)](#1-update-version-in-cargotoml-for-self-and-for-deps-r3bl_tui)
 - [ and this file](#and-this-file-2)
 - [2. Update CHANGELOG.md (don't forget to update TOC)](#2-update-changelogmd-dont-forget-to-update-toc-3)
@@ -30,7 +30,7 @@
 - [ w/ the Cargo.toml file open. Don't use `cargo-edit`](#w-the-cargotoml-file-open-dont-use-cargo-edit-3)
 - [ <https://github.com/killercup/cargo-edit> and `cargo upgrade`.](#httpsgithubcomkillercupcargo-edit-and-cargo-upgrade-3)
 - [Generate the crates.io landing page for this crate](#generate-the-cratesio-landing-page-for-this-crate-3)
-- [TODO: Test release on clean machine with `spawny r3bl-build-infra` (see task/pending/build_infra_spawny.md)](#todo-test-release-on-clean-machine-with-spawny-r3bl-build-infra-see-taskpendingbuild_infra_spawnymd)
+- [TODO: Test release on clean machine with `spawny r3bl-build-infra` (see task/task_build_infra_spawny.md)](#todo-test-release-on-clean-machine-with-spawny-r3bl-build-infra-see-tasktask_build_infra_spawnymd)
 - [Push the git commit and tag to the remote repo](#push-the-git-commit-and-tag-to-the-remote-repo)
 - [Finally, make a GitHub release for each tag that you have created](#finally-make-a-github-release-for-each-tag-that-you-have-created)
 - [and copy the release notes from the CHANGELOG.md file.](#and-copy-the-release-notes-from-the-changelogmd-file)
@@ -150,7 +150,7 @@ git add -A
 git commit -S -m "v0.0.26-cmdr"
 git tag -a v0.0.26-cmdr -m "v0.0.26-cmdr"
 cargo publish --no-verify --allow-dirty
-# TODO: Test release on clean machine with `spawny r3bl-cmdr` (see task/pending/build_infra_spawny.md)
+# TODO: Test release on clean machine with `spawny r3bl-cmdr` (see task/task_build_infra_spawny.md)
 git push ; git push --tags # Push tags & commits
 cd ..
 
@@ -170,7 +170,7 @@ git add -A
 git commit -S -m "v0.0.5-build-infra"
 git tag -a v0.0.5-build-infra -m "v0.0.5-build-infra"
 cargo publish --no-verify --allow-dirty
-# TODO: Test release on clean machine with `spawny r3bl-build-infra` (see task/pending/build_infra_spawny.md)
+# TODO: Test release on clean machine with `spawny r3bl-build-infra` (see task/task_build_infra_spawny.md)
 git push ; git push --tags # Push tags & commits
 cd ..
 

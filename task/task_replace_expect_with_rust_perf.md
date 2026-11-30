@@ -98,4 +98,4 @@ In `script_lib.fish`:
       implementation and ensure no regressions.
     - [ ] `.agents/skills/analyze-performance/SKILL.md`
     - [ ] `run.fish`
-    - [ ] `task/replace-expect-with-rust-perf.md`
+    - [ ] `task/task_replace_expect_with_rust_perf.md`

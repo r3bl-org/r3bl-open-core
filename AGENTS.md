@@ -760,14 +760,14 @@ map.insert(key, value);
 Follow the 3-tier visibility vocabulary and progressive-disclosure `mod.rs` headers from
 the `organize-modules` skill:
 
-| Declaration | Tier | Scope & Rules |
-| :--- | :--- | :--- |
-| `mod foo;` / `pub(super) mod foo;` | **Folder-local (Intra-module)** | Default minimum scope (still documented via `--document-private-items`). |
-| `pub(crate) mod foo; // <reason>.` | **Crate-wide (Intra-crate)** | Cross-folder path access (cousins, ancestor-to-grandchild `mod@crate::...` links, out-of-folder tests). Always include a 1-line inline reason comment. |
-| `pub mod foo;` | **Public (Inter-crate)** | Intentional public domain hub or explicit non-globbed API namespace. Never combine with `pub use foo::*;` or `#[doc(inline)]` shims. |
+| Declaration                        | Tier                            | Scope & Rules                                                                                                                                          |
+| :--------------------------------- | :------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mod foo;` / `pub(super) mod foo;` | **Folder-local (Intra-module)** | Default minimum scope (still documented via `--document-private-items`).                                                                               |
+| `pub(crate) mod foo; // <reason>.` | **Crate-wide (Intra-crate)**    | Cross-folder path access (cousins, ancestor-to-grandchild `mod@crate::...` links, out-of-folder tests). Always include a 1-line inline reason comment. |
+| `pub mod foo;`                     | **Public (Inter-crate)**        | Intentional public domain hub or explicit non-globbed API namespace. Never combine with `pub use foo::*;` or `#[doc(inline)]` shims.                   |
 
-- **Top `#[macro_use]` block (only when present):** Group upward-propagating macro
-  modules at the top under
+- **Top `#[macro_use]` block (only when present):** Group upward-propagating macro modules
+  at the top under
   `// Attach. Upward #[macro_use] propagation (must precede modules below that invoke their macros).`
   in textual macro-dependency order (never split by visibility).
 - **Progressive Disclosure `// Attach.` headers:** Use concise `// Attach.` for
@@ -889,12 +889,22 @@ system. All tasks are stored in the `./task/` directory as individual Markdown f
   creating or updating them. This ensures markdown is correctly formatted and easy to
   review in the user's IDE.
 
+### Document Naming Conventions
+
+Every document in `task/` MUST use `snake_case` (underscores, no dashes) with one of these
+explicit semantic prefixes:
+
+- **`prd_*.md`** — Product requirements, architectural specs (e.g.,
+  `prd_cmdr_core_utilities.md`).
+- **`content_*.md`** — Articles, blog posts, video scripts, talks (e.g.,
+  `content_error_design_pattern_article.md`).
+- **`task_*.md`** — Engineering tasks, refactors, fixes, meta-tasks (e.g.,
+  `task_remove_tokio.md`, `task_prepare_v0_8_0_meta_task.md`).
+
 ### Folder Structure
 
-- `task/` - Active tasks (currently being worked on).
-- `task/pending/` - Future tasks (not yet started).
-- `task/done/` - Completed tasks.
-- `task/archive/` - Abandoned tasks kept for historical reference.
+- `task/` — All active and upcoming tasks, PRDs, and content plans.
+- `task/done/` — Completed milestones and finalized artifacts.
 
 See `task/AGENTS.md` for detailed rules on managing individual task files.
 

@@ -245,11 +245,10 @@ links into `r3bl-open-core`:
         - `ProcessExecutionOutcome` (`process_execution_outcome.rs`) classifying
           `io::Result<Output>` into `Success(Output)`, `NonZeroExit(Output)`, or
           `SpawnFailed(IoError)`.
-        - `CommandRunError` (`command_run.rs`) for fallible `cmd.run().await` /
-          `try_run` calls.
-        - `CommandRunOutcome<T>` (`command_run.rs`)
-          replacing a positional `(Result<T, E>, Command)` tuple with named
-          `{ result, command }` fields.
+        - `CommandRunError` (`command_run.rs`) for fallible `cmd.run().await` / `try_run`
+          calls.
+        - `CommandRunOutcome<T>` (`command_run.rs`) replacing a positional
+          `(Result<T, E>, Command)` tuple with named `{ result, command }` fields.
         - `CommandRunReport<T>` (`command_run_report.rs`) formatting `Noop | Run | Fail`
           for display and `tracing` output
           (`Result<CommandRunReport<Details>, GitiBranchError>`, converted to
@@ -285,7 +284,7 @@ links into `r3bl-open-core`:
       beyond CLI/TUI, and anchor the narrative in `r3bl-open-core` across all five crates.
 - [ ] **Mandatory manual review:** Verify the tutorial blueprint and authoring
       instructions before drafting the article.
-    - [ ] `task/error-design-pattern-article.md`
+    - [ ] `task/content_error_design_pattern_article.md`
 
 ### Phase 2: Draft & Verify Tutorial
 
@@ -298,7 +297,7 @@ links into `r3bl-open-core`:
 - [ ] Format markdown with `prettier --write` and audit for link accuracy, font-safe ASCII
       diagrams, and prose rules.
 - [ ] **Mandatory manual review:** Verify every file created or modified in this phase.
-    - [ ] `task/error-design-pattern-article.md`
+    - [ ] `task/content_error_design_pattern_article.md`
 
 ### Phase 3: Community Publicity
 
@@ -330,4 +329,4 @@ across developer communities:
       linking to both the `developerlife.com` tutorial and the GitHub monorepo.
 - [ ] **Mandatory manual review:** Review all drafted submission blurbs and social posts
       before publishing.
-    - [ ] `task/error-design-pattern-article.md`
+    - [ ] `task/content_error_design_pattern_article.md`

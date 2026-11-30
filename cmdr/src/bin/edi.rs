@@ -14,10 +14,19 @@ async fn main_impl() -> ExitCode {
     let cli_arg: CLIArg = CLIArg::parse();
 
     // Start logging.
-    let _log_guard = try_initialize_logging_global(
+    let res_log_guard = try_initialize_logging_global(
         cli_arg.logging_and_analytics_args.to_tracing_config(),
-    )
-    .ok();
+    );
+    let _log_guard = match res_log_guard {
+        Ok(guard) => guard,
+        Err(error) => {
+            return report_unrecoverable_error(
+                env!("CARGO_BIN_NAME"),
+                Some(R3BL_OPEN_CORE_ISSUES_URL),
+                error,
+            );
+        }
+    };
     // % is Display, ? is Debug.
     tracing::debug!(
         message = "Start logging...",

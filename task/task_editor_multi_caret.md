@@ -198,4 +198,4 @@ Render all active carets and selections in the viewport and surface multi-caret 
       checks.
     - [ ] `tui/src/tui/editor/editor_engine/engine_public_api.rs`
     - [ ] `cmdr/src/edi/app_main.rs`
-    - [ ] `task/editor-multi-caret.md`
+    - [ ] `task/task_editor_multi_caret.md`

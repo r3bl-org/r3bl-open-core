@@ -212,11 +212,11 @@ session like an **SSH login into that server**:
   `spawny shell <distro>` connects to that same running container with a **fresh `bash`
   login**.
 - **Detached Interactive TTY Session (`tmux` / `systemd-ptybrokerd` style — Planned for
-  v2)**: The **inner box** (the live `bash` + foreground process like `vim`, `cargo build`,
-  or `gdb`, or the guest's `/dev/console` prompt) stays alive when your terminal closes or
-  SSH drops, letting you reattach to the exact same live screen mid-flight without
-  `SIGHUP`. *(v1 workaround: run `spawny shell <distro>` inside a **host** `tmux` pane so
-  no extra packages are needed inside clean-room images.)*
+  v2)**: The **inner box** (the live `bash` + foreground process like `vim`,
+  `cargo build`, or `gdb`, or the guest's `/dev/console` prompt) stays alive when your
+  terminal closes or SSH drops, letting you reattach to the exact same live screen
+  mid-flight without `SIGHUP`. _(v1 workaround: run `spawny shell <distro>` inside a
+  **host** `tmux` pane so no extra packages are needed inside clean-room images.)_
 
 #### v1 vs. v2 Scope Matrix
 
@@ -266,16 +266,17 @@ container spawning is isolated behind a `ConsoleBackend` enum shim
       injection if a host TTY FD is passed). By contrast, `--console=read-only` (which
       `systemd-nspawn` also selects implicitly when stdout is redirected to a non-TTY
       pipe/file) allocates a real `/dev/console` PTY for guest PID 1 while piping all
-      console output one-way into host `journald` (`journalctl -u spawny-<distro>.service`)
-      with zero caller stdin attached:
+      console output one-way into host `journald`
+      (`journalctl -u spawny-<distro>.service`) with zero caller stdin attached:
 
-      | `--console=MODE` | Allocates PTY & `/dev/console`? | Host -> Guest stdin | Guest -> Host stdout    | Intended Use Case                         |
-      | :--------------- | :------------------------------ | :------------------ | :---------------------- | :---------------------------------------- |
-      | `interactive`    | Yes                             | Forwarded           | Forwarded               | Foreground terminal boot (default on TTY) |
-      | **`read-only`**  | **Yes**                         | **Ignored**         | **Forwarded (one-way)** | **Headless `-b` boot (v1 default)**       |
-      | `passive`        | Yes                             | Ignored             | Discarded               | Silent background container (no logs)     |
-      | `pipe` (`-P`)    | **No**                          | Raw host FD 0       | Raw host FD 1/2         | Non-`-b` single-command shell pipelines   |
-      | `autopipe`       | Only on TTY                     | Depends on TTY      | Depends on TTY          | Wrapper switching `interactive` / `pipe`  |
+        | `--console=MODE` | Allocates PTY & `/dev/console`? | Host -> Guest stdin | Guest -> Host stdout    | Intended Use Case                         |
+        | :--------------- | :------------------------------ | :------------------ | :---------------------- | :---------------------------------------- |
+        | `interactive`    | Yes                             | Forwarded           | Forwarded               | Foreground terminal boot (default on TTY) |
+        | **`read-only`**  | **Yes**                         | **Ignored**         | **Forwarded (one-way)** | **Headless `-b` boot (v1 default)**       |
+        | `passive`        | Yes                             | Ignored             | Discarded               | Silent background container (no logs)     |
+        | `pipe` (`-P`)    | **No**                          | Raw host FD 0       | Raw host FD 1/2         | Non-`-b` single-command shell pipelines   |
+        | `autopipe`       | Only on TTY                     | Depends on TTY      | Depends on TTY          | Wrapper switching `interactive` / `pipe`  |
+
     - **Zero `SIGHUP` Leaks & Unified Registration**: Host PID 1 owns the daemon lifecycle
       independently of the invoking terminal, and `--keep-unit --register=yes` registers
       `spawny-<distro>.service` directly with `systemd-machined` without creating a
@@ -946,7 +947,7 @@ spawny
 - Integrates with `r3bl-build-infra` package suite
   (`cargo install --path build-infra --force`).
 - Note: Standalone self-upgrade (`--upgrade`) will be wired across all binaries as part of
-  `task/binaries-self-upgrade-support.md`.
+  `task/task_binaries_self_upgrade_support.md`.
 
 ## Implementation Plan
 
@@ -1093,9 +1094,9 @@ validation**:
       (`sudo journalctl -u <machine_name>.service -n <max_lines> --no-pager`), and the v2
       `ConsoleBackend::try_attach_console(self, machine_name: &str) -> Result<(), ConsoleBackendError>`
       seam. Includes comprehensive module rustdocs explaining: (a) the detached container
-      vs. detached interactive TTY session mental model and v1/v2 capability boundary,
-      (b) why literal `--console=pipe` breaks `systemd-nspawn -b` (omits `/dev/console`
-      and exposes raw FDs / `TIOCSTI`), (c) v1 `--console=read-only` failure modes when a
+      vs. detached interactive TTY session mental model and v1/v2 capability boundary, (b)
+      why literal `--console=pipe` breaks `systemd-nspawn -b` (omits `/dev/console` and
+      exposes raw FDs / `TIOCSTI`), (c) v1 `--console=read-only` failure modes when a
       guest stalls in early boot (`sulogin` / `emergency.target` / `fsck` lacking console
       stdin, `nsenter`/`machinectl` inability to rescue pre-init stalls), and (d) how v2
       (`systemd >= 263` `systemd-ptybrokerd` / `io.systemd.PTYBroker` + `ptyctl`) swaps
@@ -1299,7 +1300,7 @@ validation**:
 - [ ] Run `./check.fish --full` to verify Windows cross-compilation with platform gating.
 - [ ] **Mandatory manual review:** Verify every file modified in this phase for correct
       implementation and ensure no regressions.
-    - [ ] `task/build-infra-spawny.md`
+    - [ ] `task/task_build_infra_spawny.md`
 
 ### Phase 7: Remove Legacy cmdr nspawn Scripts & Update run.fish
 

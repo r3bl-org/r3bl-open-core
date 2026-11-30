@@ -53,8 +53,8 @@ local check commands) are consolidated in the root
   adding missing language support
 - [`task_textwrap_rewrite.md`](task_textwrap_rewrite.md) - Task to rewrite textwrap in TUI
   codebase
-- [`task_tui_perf_optimize.md`](task_tui_perf_optimize.md) - TUI performance optimization
-  guidelines
+- [`task_tui_perf_optimize.md`](../task/done/task_tui_perf_optimize.md) - TUI performance
+  optimization guidelines
 - [`task_unify_rendering.md`](task_unify_rendering.md) - Task to unify ASText and
   TuiStyledText rendering paths
 

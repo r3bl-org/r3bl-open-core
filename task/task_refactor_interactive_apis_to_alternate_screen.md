@@ -49,7 +49,7 @@ Instead, both tools transition to an **"alternate screen"** model, using full ra
 ### Roadmap Alignment & Dependencies
 
 This task is **Step 2** in the **v0.8.0 Unify Rendering Roadmap** in
-[`prepare-v0.8.0-meta-task.md:117-128`](prepare-v0.8.0-meta-task.md#L117-L128):
+[`task_prepare_v0_8_0_meta_task.md:117-128`](task_prepare_v0_8_0_meta_task.md#L117-L128):
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -64,7 +64,7 @@ This task is **Step 2** in the **v0.8.0 Unify Rendering Roadmap** in
 └───────────────────────────────┬─────────────────────────────────┘
                                 │
 ┌───────────────────────────────▼─────────────────────────────────┐
-│ 3. remove-tokio.md                                              │
+│ 3. task_remove_tokio.md                                         │
 │    (Switches TerminalWindow & InputDevice to sync, dropping     │
 │     Tokio from tui in one clean sweep!)                         │
 └─────────────────────────────────────────────────────────────────┘
@@ -79,8 +79,8 @@ This task is **Step 2** in the **v0.8.0 Unify Rendering Roadmap** in
   [`TerminalWindow::main_event_loop`](file:///home/nazmul/github/roc-binaries/tui/src/tui/terminal_window/main_event_loop.rs).
 - **The Downstream Enabler**: Once this task completes, **100% of all UI in `r3bl_tui`
   runs through `TerminalWindow::main_event_loop` and `InputDevice`**. This sets up
-  [`remove-tokio.md`](remove-tokio.md) to make `TerminalWindow` synchronous and drop Tokio
-  from `tui` in one clean, uninterrupted pass!
+  [`task_remove_tokio.md`](task_remove_tokio.md) to make `TerminalWindow` synchronous and
+  drop Tokio from `tui` in one clean, uninterrupted pass!
 
 ---
 

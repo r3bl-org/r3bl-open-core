@@ -641,7 +641,7 @@ The [`docs/`] folder contains comprehensive documentation for this project, incl
 ### Technical Design Documents
 
 - Parser strategy analysis and design decisions
-- Performance optimization guides (`docs/task_tui_perf_optimize.md`)
+- Performance optimization guides (`task/done/task_tui_perf_optimize.md`)
 - Architecture documentation for various components
 - Feature-specific planning and design documents
 

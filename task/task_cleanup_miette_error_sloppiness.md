@@ -891,7 +891,7 @@ pub enum WorkspaceRootError {
 ### Phase 1: HTTP & Manifest Cleanup
 
 Finish typing the `miette::Result` functions directly adjacent to `self_upgrade` and the
-HTTP and temp-dir helpers touched in `http-testing-in-roc.md`.
+HTTP and temp-dir helpers touched in `task_http_testing_in_roc.md`.
 
 #### Sub-phase 1.1: cmdr Manifest & Analytics
 
@@ -1282,7 +1282,7 @@ all implicit `#[from]` conversions workspace-wide in favor of explicit `#[source
 - [x] Codify the 4-tier naming convention, error struct vs. error enum guidance, and
       explicit `#[source]` over `#[from]` rule in
       `.agents/skills/design-philosophy/{SKILL.md,patterns.md}`, and create the article
-      planning task `task/error-design-pattern-article.md`.
+      planning task `task/content_error_design_pattern_article.md`.
 - [x] Reinstall `r3bl-build-infra` and `r3bl-rust-analyzer-mcp-server` via
       `cargo install --path ... --force`, and verify compilation across Linux
       (`--all-targets`), Windows (`x86_64-pc-windows-gnu`), and targeted unit tests.
@@ -1309,7 +1309,7 @@ fallible production free functions and inherent methods across the workspace wit
       `tui/src/lib.rs` and `tui/README.md` references.
 - [x] Codify the `try_` prefix rule in
       `.agents/skills/design-philosophy/{SKILL.md,patterns.md}` and update the blueprint
-      in `task/error-design-pattern-article.md`.
+      in `task/content_error_design_pattern_article.md`.
 - [x] Verify workspace compilation via `./check.fish --check`.
 - [ ] Reinstall `r3bl-build-infra` and `r3bl-rust-analyzer-mcp-server` via
       `cargo install --path ... --force` once their manual review chunks are finalized.
@@ -1755,12 +1755,12 @@ pub async fn show_exit_message(); // ExitContext removed
       `report_unrecoverable_error(bin_name, maybe_issue_url, error) -> ExitCode` and unit
       tests covering `Some(url)` and `None`, and attach + re-export it in
       `tui/src/core/mod.rs`.
-- [x] Define `R3BL_OPEN_CORE_ISSUES_URL` in `cmdr/src/common/constants.rs`, add `r3bl-cmdr`
-      dependency to `build-infra/Cargo.toml` and `rust-analyzer-mcp-server/Cargo.toml`,
-      replace hardcoded issue URL in `cmdr/src/edi/app_main.rs` with
-      `R3BL_OPEN_CORE_ISSUES_URL`, delete superseded `unrecoverable_error_msg` from
-      `cmdr/src/giti/ui_str.rs`, and delete dead `ExitContext` +
-      `thanks_msg_with_github()` from `cmdr/src/analytics_client/`.
+- [x] Define `R3BL_OPEN_CORE_ISSUES_URL` in `cmdr/src/common/constants.rs`, add
+      `r3bl-cmdr` dependency to `build-infra/Cargo.toml` and
+      `rust-analyzer-mcp-server/Cargo.toml`, replace hardcoded issue URL in
+      `cmdr/src/edi/app_main.rs` with `R3BL_OPEN_CORE_ISSUES_URL`, delete superseded
+      `unrecoverable_error_msg` from `cmdr/src/giti/ui_str.rs`, and delete dead
+      `ExitContext` + `thanks_msg_with_github()` from `cmdr/src/analytics_client/`.
 - [x] Generalize `AnalyticsAction` in `cmdr/src/analytics_client/analytics_action.rs` with
       `Copy`, zero-allocation cross-binary variants (`AppStart(&'static str)`,
       `AppExit(&'static str)`, `AppFailedToRun(&'static str)`,

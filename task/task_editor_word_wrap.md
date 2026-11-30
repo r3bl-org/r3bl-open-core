@@ -12,8 +12,8 @@ inserting `\n` bytes into the underlying `ZeroCopyGapBuffer`. Logical document c
 cursor movement map through wrapped visual line spans.
 
 **Sequencing Note**: Execute this task after
-`task/rasterize-editor-component-rendering.md` so wrapped visual spans rasterize directly
-into `OfsBuf` rows without legacy string-space `clip()` allocations.
+`task/task_rasterize_editor_component_rendering.md` so wrapped visual spans rasterize
+directly into `OfsBuf` rows without legacy string-space `clip()` allocations.
 
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
@@ -177,4 +177,4 @@ Expose word wrap configuration via CLI arguments and status bar UI in `edi`.
     - [ ] `cmdr/src/edi/clap_config.rs`
     - [ ] `cmdr/src/edi/launcher.rs`
     - [ ] `cmdr/src/edi/app_main.rs`
-    - [ ] `task/editor-word-wrap.md`
+    - [ ] `task/task_editor_word_wrap.md`
