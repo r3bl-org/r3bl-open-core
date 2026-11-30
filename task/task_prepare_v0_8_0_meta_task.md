@@ -109,6 +109,7 @@ _Meta Task: Prepare v0.8.0 Release_
 - [ ] [task_http_testing_in_roc.md](task_http_testing_in_roc.md)
 - [ ] [task_cleanup_miette_error_sloppiness.md](task_cleanup_miette_error_sloppiness.md)
 - [ ] [task_standardize_long_only_cli_args.md](task_standardize_long_only_cli_args.md)
+- [ ] [task_fix_cross_platform_windows_tests.md](task_fix_cross_platform_windows_tests.md)
 - [ ] [task_remove_smallvec_and_smallstr.md](task_remove_smallvec_and_smallstr.md)
 - [ ] [main thread rendering issue](https://github.com/r3bl-org/r3bl-open-core/issues/495)
 - [ ] [content_two_static_meanings_article.md](content_two_static_meanings_article.md)
