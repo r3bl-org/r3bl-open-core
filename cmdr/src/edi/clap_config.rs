@@ -1,6 +1,6 @@
 // Copyright (c) 2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use crate::LoggingAndAnalyticsCLIArgs;
+use crate::{AnalyticsCLIArgs, LoggingCLIArgs};
 use clap::Parser;
 
 /// More info: <https://docs.rs/clap/latest/clap/_derive/_tutorial/index.html>
@@ -22,7 +22,10 @@ pub struct CLIArg {
     pub file_paths: Vec<String>,
 
     #[command(flatten)]
-    pub logging_and_analytics_args: LoggingAndAnalyticsCLIArgs,
+    pub logging_args: LoggingCLIArgs,
+
+    #[command(flatten)]
+    pub analytics_args: AnalyticsCLIArgs,
 }
 
 #[cfg(test)]

@@ -118,7 +118,17 @@ _Meta Task: Prepare v0.8.0 Release_
 - [ ] [task_make_0_8_0_release.md](task_make_0_8_0_release.md)
 - [ ] [task_replace_expect_with_rust_perf.md](task_replace_expect_with_rust_perf.md)
 - [ ] Deploy new telemetry backend and re-enable `ANALYTICS_REPORTING_ENABLED` in
-      `cmdr/src/analytics_client/report_analytics.rs`
+      `cmdr/src/analytics_client/report_analytics.rs`:
+    - [ ] **Opt-out fail-safe double-check**: Audit every published binary (`edi`, `giti`,
+          `env-source`, `cargo-rustdoc-fmt`, `rust-analyzer-mcp-server`, and any newly
+          added binaries) to verify each flattens `AnalyticsCLIArgs` and runs
+          `if cli_arg.analytics_args.no_analytics { report_analytics::disable(); }`
+          **before** its first `report_analytics::start_task_to_generate_event(...)` call
+          (and never calls `disable()` unconditionally).
+    - [ ] Update `test_analytics_reporting_parked_by_default` in
+          `cmdr/src/analytics_client/report_analytics.rs` when flipping
+          `ANALYTICS_REPORTING_ENABLED` from `false` to `true`, and verify that
+          `report_analytics::disable()` suppresses event emission.
 - [ ] [r3bl-cmdr-prompty.md](r3bl-cmdr-prompty.md)
 - [ ] [task_build_infra_spawny.md](task_build_infra_spawny.md)
 - [ ] TODO - dl article on eliminate off by one errors (for which we already have a video)

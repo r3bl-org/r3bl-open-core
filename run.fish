@@ -127,6 +127,8 @@ function main
             # cmdr-specific commands
         case binaries
             binaries
+        case install-all
+            install-all
         case install-cmdr
             install-cmdr
         case install-build-infra
@@ -216,7 +218,8 @@ function print-help
         echo "    "$c_green"bench"$c_reset"                                  Run benchmarks"
         echo ""
         echo $c_cyan"Local source package commands:"$c_reset
-        echo "    "$c_green"install-cmdr"$c_reset"         Install cmdr binaries (edi, giti, rc, env-source) from source"
+        echo "    "$c_green"install-all"$c_reset"          Install all workspace binaries (cmdr, build-infra, rust-analyzer-mcp-server) from source"
+        echo "    "$c_green"install-cmdr"$c_reset"         Install cmdr binaries (edi, giti, env-source) from source"
         echo "    "$c_green"install-build-infra"$c_reset"  Install build-infra tools (cargo-rustdoc-fmt) from source"
         echo "    "$c_green"install-rust-analyzer-mcp-server"$c_reset" Install rust-analyzer MCP server from source"
         echo ""
@@ -327,10 +330,7 @@ function install-cargo-tools
 
     # Install local source packages (cmdr, build-infra, rust-analyzer-mcp-server)
     echo ""
-    echo (set_color cyan --bold)"Installing local source packages..."(set_color normal)
-    install-build-infra
-    install-cmdr
-    install-rust-analyzer-mcp-server
+    install-all
 
     # Rust components
     if not rustup component list --installed | grep -q rust-analyzer
@@ -860,10 +860,7 @@ function update-cargo-tools
     # Rebuild local source packages
     # This ensures cmdr, build-infra, and rust-analyzer-mcp-server are compiled with the current toolchain
     echo ""
-    echo (set_color cyan --bold)"Rebuilding local source packages..."(set_color normal)
-    install-build-infra
-    install-cmdr
-    install-rust-analyzer-mcp-server
+    install-all
 
     echo ""
     echo (set_color green)"✓ Cargo tools update complete!"(set_color normal)
@@ -1119,15 +1116,42 @@ function binaries
     cd $original_dir
 end
 
+# Installs all local workspace binaries from source.
+#
+# Builds and installs every published binary across all workspace crates:
+# - build-infra: cargo-rustdoc-fmt
+# - cmdr: edi, giti, env-source
+# - rust-analyzer-mcp-server: rust-analyzer-mcp-server
+#
+# Usage:
+#   fish run.fish install-all
+function install-all
+    set_color cyan --bold
+    echo "Installing all local workspace binaries from source..."
+    set_color normal
+    install-build-infra; or return 1
+    install-cmdr; or return 1
+    install-rust-analyzer-mcp-server; or return 1
+    set_color green
+    echo "✓ All local workspace binaries installed successfully"
+    set_color normal
+end
+
 function install-cmdr
     set original_dir $PWD
     cd cmdr
 
-    echo (set_color cyan --bold)"Installing cmdr binaries (edi, giti, rc, env-source) from source..."(set_color normal)
+    set_color cyan --bold
+    echo "Installing cmdr binaries (edi, giti, env-source) from source..."
+    set_color normal
     if cargo install --path . --force
-        echo (set_color green)"✓ cmdr binaries installed successfully"(set_color normal)
+        set_color green
+        echo "✓ cmdr binaries installed successfully"
+        set_color normal
     else
-        echo (set_color red)"⚠️  Failed to install cmdr binaries"(set_color normal)
+        set_color red
+        echo "⚠️  Failed to install cmdr binaries"
+        set_color normal
         cd $original_dir
         return 1
     end
@@ -1150,11 +1174,17 @@ function install-build-infra
     set original_dir $PWD
     cd build-infra
 
-    echo (set_color cyan --bold)"Installing build-infra tools (cargo-rustdoc-fmt) from source..."(set_color normal)
+    set_color cyan --bold
+    echo "Installing build-infra tools (cargo-rustdoc-fmt) from source..."
+    set_color normal
     if cargo install --path . --force
-        echo (set_color green)"✓ build-infra tools installed successfully"(set_color normal)
+        set_color green
+        echo "✓ build-infra tools installed successfully"
+        set_color normal
     else
-        echo (set_color red)"⚠️  Failed to install build-infra tools"(set_color normal)
+        set_color red
+        echo "⚠️  Failed to install build-infra tools"
+        set_color normal
         cd $original_dir
         return 1
     end
@@ -1176,11 +1206,17 @@ function install-rust-analyzer-mcp-server
     set original_dir $PWD
     cd rust-analyzer-mcp-server
 
-    echo (set_color cyan --bold)"Installing rust-analyzer-mcp-server from source..."(set_color normal)
+    set_color cyan --bold
+    echo "Installing rust-analyzer-mcp-server from source..."
+    set_color normal
     if cargo install --path . --force
-        echo (set_color green)"✓ rust-analyzer-mcp-server installed successfully"(set_color normal)
+        set_color green
+        echo "✓ rust-analyzer-mcp-server installed successfully"
+        set_color normal
     else
-        echo (set_color red)"⚠️  Failed to install rust-analyzer-mcp-server"(set_color normal)
+        set_color red
+        echo "⚠️  Failed to install rust-analyzer-mcp-server"
+        set_color normal
         cd $original_dir
         return 1
     end

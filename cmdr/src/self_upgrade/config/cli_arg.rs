@@ -116,6 +116,7 @@ use clap::{Parser, ValueEnum};
 /// [u]: crate::self_upgrade::upgrade_cli_args::UPGRADE_ARG_LONG
 /// [ub]: crate::self_upgrade::upgrade_cli_args::UPGRADE_BEHAVIOR_ARG_LONG
 #[derive(Parser, Debug, Clone, Copy, PartialEq, Eq)]
+#[command(about = None, long_about = None)]
 pub struct UpgradeCLIArgs {
     /// Trigger an immediate self-upgrade to the latest release and exit.
     #[arg(long = upgrade_cli_args::UPGRADE_ARG_LONG, conflicts_with = "upgrade_behavior")]
@@ -199,6 +200,14 @@ mod tests {
     fn verify_cli_schema() {
         let cmd = UpgradeCLIArgs::command();
         assert_no_custom_short_flags(&cmd);
+        assert!(
+            cmd.get_about().is_none(),
+            "flattened UpgradeCLIArgs must not set host command `about`"
+        );
+        assert!(
+            cmd.get_long_about().is_none(),
+            "flattened UpgradeCLIArgs must not set host command `long_about`"
+        );
         cmd.debug_assert();
     }
 

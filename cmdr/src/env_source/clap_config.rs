@@ -1,6 +1,6 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use crate::LoggingAndAnalyticsCLIArgs;
+use crate::{AnalyticsCLIArgs, LoggingCLIArgs};
 use clap::Parser;
 use r3bl_tui::OutputFormat;
 use std::path::PathBuf;
@@ -21,7 +21,10 @@ pub struct CLIArg {
     pub output_format: OutputFormat,
 
     #[command(flatten)]
-    pub logging_and_analytics_args: LoggingAndAnalyticsCLIArgs,
+    pub logging_args: LoggingCLIArgs,
+
+    #[command(flatten)]
+    pub analytics_args: AnalyticsCLIArgs,
 }
 
 #[cfg(test)]
@@ -32,8 +35,21 @@ mod tests {
 
     #[test]
     fn verify_cli_schema() {
-        let cmd = CLIArg::command();
+        let mut cmd = CLIArg::command();
         assert_no_custom_short_flags(&cmd);
+        assert!(
+            cmd.get_long_about().is_none(),
+            "env-source `long_about` must not be overwritten by flattened Args rustdoc"
+        );
+        let long_help = cmd.render_long_help().to_string();
+        assert!(
+            long_help.starts_with("📜 Fast environment loader in native Rust 🚀"),
+            "env-source --help must start with its own about text, got:\n{long_help}"
+        );
+        assert!(
+            !long_help.contains("[Fish]") && !long_help.contains("[PowerShell]"),
+            "env-source --help must not leak raw rustdoc link brackets, got:\n{long_help}"
+        );
         cmd.debug_assert();
     }
 
@@ -48,8 +64,9 @@ mod tests {
         ]);
         assert_eq!(args.input_file, PathBuf::from("test.sh"));
         assert_eq!(args.output_format, OutputFormat::Fish);
-        assert!(!args.logging_and_analytics_args.enable_logging);
-        assert_eq!(args.logging_and_analytics_args.maybe_log_file, None);
+        assert!(!args.logging_args.enable_logging);
+        assert_eq!(args.logging_args.maybe_log_file, None);
+        assert!(!args.analytics_args.no_analytics);
     }
 
     #[test]
@@ -79,9 +96,9 @@ mod tests {
             "/tmp/env_source.log",
         ])
         .expect("`--enable-logging --log-file` should parse in env-source");
-        assert!(parsed.logging_and_analytics_args.enable_logging);
+        assert!(parsed.logging_args.enable_logging);
         assert_eq!(
-            parsed.logging_and_analytics_args.maybe_log_file.as_deref(),
+            parsed.logging_args.maybe_log_file.as_deref(),
             Some("/tmp/env_source.log")
         );
     }

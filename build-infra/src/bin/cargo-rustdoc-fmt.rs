@@ -18,9 +18,8 @@ async fn main() -> ExitCode {
     let cli_arg = CLIArg::parse_from(&args);
 
     // Start logging.
-    let res_log_guard = try_initialize_logging_global(
-        cli_arg.logging_and_analytics_args.to_tracing_config(),
-    );
+    let res_log_guard =
+        try_initialize_logging_global(cli_arg.logging_args.to_tracing_config());
     let _log_guard = match res_log_guard {
         Ok(guard) => guard,
         Err(error) => {
@@ -35,7 +34,7 @@ async fn main() -> ExitCode {
     tracing::debug!(message = "Start logging...", cli_arg = ?cli_arg);
 
     // Check analytics reporting.
-    if cli_arg.logging_and_analytics_args.no_analytics {
+    if cli_arg.analytics_args.no_analytics {
         report_analytics::disable();
     }
 
