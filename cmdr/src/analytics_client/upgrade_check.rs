@@ -56,7 +56,7 @@
 //!     https://github.com/r3bl-org/r3bl-open-core/blob/main/remove_toolchains.sh
 
 use super::ui_str;
-use crate::{DEBUG_ANALYTICS_CLIENT, prefix_single_select_instruction_header};
+use crate::{DEBUG_ANALYTICS_CLIENT, common, prefix_single_select_instruction_header};
 use r3bl_tui::{ChooseFutureExt, DefaultIoDevices, HowToChoose, InlineString,
                OscPtyEvent, OutputDevice, Spinner, SpinnerStyle, StyleSheet,
                TerminalInteractiveStatus, check_is_terminal_interactive,
@@ -135,7 +135,7 @@ pub fn get_self_bin_name() -> InlineString {
 /// Gets the emoji representing the currently running executable (at run time).
 #[must_use]
 pub fn get_self_bin_emoji() -> &'static str {
-    crate::common::get_bin_emoji(get_self_bin_name().as_str())
+    common::get_bin_emoji(get_self_bin_name().as_str())
 }
 
 pub fn is_upgrade_required() -> bool {
@@ -157,7 +157,7 @@ pub async fn show_exit_message() {
         let header_with_instructions = {
             let last_line = cli_text_line![cli_text_inline(
                 ui_str::upgrade_check_msgs::ask_user_msg_raw(),
-                crate::common::ui_templates::header_style_default()
+                common::ui_templates::header_style_default()
             )];
             prefix_single_select_instruction_header(smallvec![last_line])
         };

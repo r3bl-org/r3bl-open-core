@@ -48,10 +48,8 @@ use r3bl_tui::{BaseEnv, ok, report_unrecoverable_error, run_in_main_with_safe_st
 use std::{io::{Write, stdout},
           process::ExitCode};
 
-fn main() -> ExitCode { run_in_main_with_safe_stack!(sync => main_impl()) }
-
-fn main_impl() -> ExitCode {
-    match try_main_impl() {
+fn main() -> ExitCode {
+    match run_in_main_with_safe_stack!(sync => try_run()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => report_unrecoverable_error(
             env!("CARGO_BIN_NAME"),
@@ -61,7 +59,7 @@ fn main_impl() -> ExitCode {
     }
 }
 
-fn try_main_impl() -> miette::Result<()> {
+fn try_run() -> miette::Result<()> {
     let cli_arg = CLIArg::parse();
 
     let output =

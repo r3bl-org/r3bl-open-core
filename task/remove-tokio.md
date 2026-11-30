@@ -985,17 +985,37 @@ Update downstream workspace crates (`cmdr` and `build-infra`, including `edi`, `
       `cmdr/src/analytics_client/` to use synchronous `StdThreadRunner` and pure-sync HTTP
       calls.
     - Remove `tokio`, `futures-util`, and `reqwest` from `cmdr/Cargo.toml`.
-- [ ] **Step 6.5: Fast Local Verification**
+- [ ] **Step 6.5: Wire Sync `report_analytics` Across All Published Binaries**
+    - Extract a composable `AnalyticsCLIArgs` (`-n` / `--no-analytics`) flattened by
+      `LoggingAndAnalyticsCLIArgs` so binaries with different logging flags can opt into
+      `--no-analytics` without `-l` flag collisions.
+    - Wire `AnalyticsCLIArgs` and sync `report_analytics` (`AppStart`, `AppFailedToRun`,
+      and relevant command/error events using `env!("CARGO_BIN_NAME")`) into the
+      remaining published workspace binaries:
+      - `rust-analyzer-mcp-server` (`rust-analyzer-mcp-server/src/main.rs` &
+        `cli_arg.rs`)
+      - `cargo-rustdoc-fmt` (`build-infra/src/bin/cargo-rustdoc-fmt.rs` &
+        `build-infra/src/cargo_rustdoc_fmt/cli_arg.rs`)
+      - `env-source` (`cmdr/src/bin/env-source.rs` & `cmdr/src/env_source/clap_config.rs`
+        — keep shell-startup latency unaffected, e.g., non-blocking / cooldown-gated
+        dispatch, and never touch `stdout`)
+- [ ] **Step 6.6: Fast Local Verification**
     - Run `./check.fish --check`.
 - [ ] **Mandatory manual review:**
     - [ ] `build-infra/src/bin/cargo-rustdoc-fmt.rs`
+    - [ ] `build-infra/src/cargo_rustdoc_fmt/cli_arg.rs`
     - [ ] `build-infra/Cargo.toml`
+    - [ ] `cmdr/src/common/logging_and_analytics_cli_args.rs`
     - [ ] `cmdr/src/bin/edi.rs`
+    - [ ] `cmdr/src/bin/env-source.rs`
     - [ ] `cmdr/src/bin/giti.rs`
     - [ ] `cmdr/src/edi/launcher.rs`
+    - [ ] `cmdr/src/env_source/clap_config.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade/build.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/thread_runner.rs`
     - [ ] `cmdr/Cargo.toml`
+    - [ ] `rust-analyzer-mcp-server/src/cli_arg.rs`
+    - [ ] `rust-analyzer-mcp-server/src/main.rs`
 
 ---
 

@@ -1,6 +1,7 @@
 // Copyright (c) 2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use clap::{Args, Parser};
+use crate::LoggingAndAnalyticsCLIArgs;
+use clap::Parser;
 
 /// More info: <https://docs.rs/clap/latest/clap/_derive/_tutorial/chapter_2/index.html>
 #[derive(Debug, Parser)]
@@ -21,26 +22,7 @@ pub struct CLIArg {
     pub file_paths: Vec<String>,
 
     #[command(flatten)]
-    pub global_options: GlobalOption,
-}
-
-#[derive(Debug, Args)]
-pub struct GlobalOption {
-    #[arg(
-        global = true,
-        long,
-        short = 'l',
-        help = "Log app output to a file named `/tmp/r3bl_tui/log.txt` for debugging."
-    )]
-    pub enable_logging: bool,
-
-    #[arg(
-        global = true,
-        long,
-        short = 'n',
-        help = "Disable anonymous data collection for analytics to improve the product; this data does not include IP addresses, or any other private user data, like user, branch, or repo names"
-    )]
-    pub no_analytics: bool,
+    pub logging_and_analytics_args: LoggingAndAnalyticsCLIArgs,
 }
 
 #[cfg(test)]

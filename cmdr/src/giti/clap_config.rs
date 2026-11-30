@@ -1,6 +1,7 @@
 // Copyright (c) 2024-2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use clap::{Args, Parser, Subcommand, ValueEnum};
+use crate::LoggingAndAnalyticsCLIArgs;
+use clap::{Parser, Subcommand, ValueEnum};
 use r3bl_tui::ItemsOwned;
 
 #[must_use]
@@ -28,34 +29,12 @@ pub fn get_giti_command_subcommand_names(arg: CLICommand) -> ItemsOwned {
     help_template = "{about}\nVersion: {bin} {version} 💻\n\nUSAGE 📓:\n  giti [\x1b[32mCommand\x1b[0m] [\x1b[34mOptions\x1b[0m]\n\n{all-args}\n",
     subcommand_help_heading("Command")
 )]
-/// More info:
-/// - <https://docs.rs/clap/latest/clap/_derive/#overview>
-/// - <https://developerlife.com/2023/09/17/tuify-clap/>
 pub struct CLIArg {
     #[command(subcommand)]
     pub command: CLICommand,
 
     #[command(flatten)]
-    pub global_options: GlobalOption,
-}
-
-#[derive(Debug, Args)]
-pub struct GlobalOption {
-    #[arg(
-        global = true,
-        long,
-        short = 'l',
-        help = "Log app output to a file named `/tmp/r3bl_tui/log.txt` for debugging"
-    )]
-    pub enable_logging: bool,
-
-    #[arg(
-        global = true,
-        long,
-        short = 'n',
-        help = "Disable anonymous data collection for analytics to improve the product; this data does not include IP addresses, or any other private user data, like user, branch, or repo names"
-    )]
-    pub no_analytics: bool,
+    pub logging_and_analytics_args: LoggingAndAnalyticsCLIArgs,
 }
 
 #[derive(Debug, Subcommand)]

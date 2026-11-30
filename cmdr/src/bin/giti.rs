@@ -1,12 +1,5 @@
 // Copyright (c) 2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-//! For more information on how to use CLAP, here are some resources:
-//! 1. [Tutorial]
-//! 2. [Video]
-//!
-//! [Tutorial]: https://developerlife.com/2023/09/17/tuify-clap/
-//! [Video]: https://youtu.be/lzMYDA6St0s
-
 use clap::Parser;
 use r3bl_cmdr::{AnalyticsAction, R3BL_OPEN_CORE_ISSUES_URL,
                 giti::{CLIArg, CLICommand, CommandRunDetails, branch},
@@ -22,31 +15,28 @@ async fn main_impl() -> ExitCode {
     // thanks to `arg_required_else_help(true)` in the `CliArgs` struct.
     let cli_arg = CLIArg::parse();
 
-    let should_log = cli_arg.global_options.enable_logging;
-
-    let _log_guard = should_log.then(|| {
-        let guard = try_initialize_logging_global(tracing_core::LevelFilter::DEBUG).ok();
-        // % is Display, ? is Debug.
-        tracing::debug!(message = "Start logging...", cli_arg = ?cli_arg);
-        guard
-    });
+    // Start logging.
+    let _log_guard = try_initialize_logging_global(
+        cli_arg.logging_and_analytics_args.to_tracing_config(),
+    )
+    .ok();
+    // % is Display, ? is Debug.
+    tracing::debug!(message = "Start logging...", cli_arg = ?cli_arg);
 
     // Check analytics reporting.
-    if cli_arg.global_options.no_analytics {
+    if cli_arg.logging_and_analytics_args.no_analytics {
         report_analytics::disable();
     }
 
     upgrade_check::start_task_to_check_if_upgrade_is_needed();
     report_analytics::start_task_to_generate_event(
         String::new(),
-        AnalyticsAction::GitiAppStart,
+        AnalyticsAction::AppStart(env!("CARGO_BIN_NAME")),
     );
 
     let exit_code = launch_giti(cli_arg).await;
 
-    should_log.then(|| {
-        tracing::debug!(message = "Stop logging...");
-    });
+    tracing::debug!(message = "Stop logging...");
 
     exit_code
 }
@@ -75,7 +65,7 @@ pub async fn launch_giti(cli_arg: CLIArg) -> ExitCode {
         Err(error) => {
             report_analytics::start_task_to_generate_event(
                 String::new(),
-                AnalyticsAction::GitiFailedToRun,
+                AnalyticsAction::AppFailedToRun(env!("CARGO_BIN_NAME")),
             );
             report_unrecoverable_error(
                 env!("CARGO_BIN_NAME"),
