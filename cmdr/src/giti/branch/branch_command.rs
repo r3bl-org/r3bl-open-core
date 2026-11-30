@@ -2,7 +2,7 @@
 
 use crate::{common,
             common::ui_templates::prefix_single_select_instruction_header,
-            giti::{BranchSubcommand, CLICommand, CommandRunDetails,
+            giti::{BranchCLIValue, CLICommand, CommandRunDetails,
                    get_giti_command_subcommand_names,
                    try_handle_branch_checkout_command,
                    try_handle_branch_delete_command, try_handle_branch_new_command,
@@ -23,20 +23,18 @@ use r3bl_tui::{ChooseError, ChooseFutureExt, CommandRunError, CommandRunReport,
 /// Returns [`GitiBranchError`] if pre-flight git queries or interactive terminal UI
 /// operations fail.
 pub async fn try_handle_branch_command(
-    sub_cmd: Option<BranchSubcommand>,
+    sub_cmd: Option<BranchCLIValue>,
     maybe_branch_name: Option<String>,
 ) -> Result<CommandRunReport<CommandRunDetails>, GitiBranchError> {
     if let Some(subcommand) = sub_cmd {
         match subcommand {
-            BranchSubcommand::Delete => {
+            BranchCLIValue::Delete => {
                 try_handle_branch_delete_command(maybe_branch_name).await
             }
-            BranchSubcommand::Checkout => {
+            BranchCLIValue::Checkout => {
                 try_handle_branch_checkout_command(maybe_branch_name).await
             }
-            BranchSubcommand::New => {
-                try_handle_branch_new_command(maybe_branch_name).await
-            }
+            BranchCLIValue::New => try_handle_branch_new_command(maybe_branch_name).await,
         }
     } else {
         try_prompt_for_sub_command().await
@@ -86,7 +84,7 @@ async fn try_prompt_for_sub_command()
     };
 
     // Early return if the user-chosen branch subcommand is not valid (can't be parsed).
-    let Ok(branch_subcommand) = BranchSubcommand::from_str(&user_choice, true) else {
+    let Ok(branch_subcommand) = BranchCLIValue::from_str(&user_choice, true) else {
         return Ok(CommandRunReport::Noop(
             ui_str::invalid_branch_sub_command_msg(),
             CommandRunDetails::Noop,
@@ -95,9 +93,9 @@ async fn try_prompt_for_sub_command()
 
     // Actually process the user-selected branch subcommand.
     match branch_subcommand {
-        BranchSubcommand::Delete => try_handle_branch_delete_command(None).await,
-        BranchSubcommand::Checkout => try_handle_branch_checkout_command(None).await,
-        BranchSubcommand::New => try_handle_branch_new_command(None).await,
+        BranchCLIValue::Delete => try_handle_branch_delete_command(None).await,
+        BranchCLIValue::Checkout => try_handle_branch_checkout_command(None).await,
+        BranchCLIValue::New => try_handle_branch_new_command(None).await,
     }
 }
 

@@ -140,4 +140,5 @@ Maintain strict encapsulation boundaries in production code and do not leak inte
 - `organize-modules` - Module organization for encapsulation (supports principle #1)
 - `write_documentation` - Inverted pyramid documentation (supports principle #2)
 - `concurrency-safety` - Thread safety, Chain of Custody, and Loud Lock Releases
+- `design-cli-args` - Domain-vs-`clap` boundary separation, long-only flags, and `CLI*` naming
 

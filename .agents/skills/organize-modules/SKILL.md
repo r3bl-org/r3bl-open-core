@@ -422,26 +422,51 @@ See the `write-documentation` skill for complete details on rustdoc links.
 
 When rustdoc generates documentation, the search index includes every public item at its
 **shortest public path**, while rustdoc only builds HTML pages at the canonical definition
-path. Combining `pub mod intermediate;` with `pub use intermediate::*;` leaks internal
-submodules into the public API and creates mismatched or redundant search paths that
-previously motivated `#[doc(inline)]` shims.
+path. Combining `pub mod intermediate;` with `pub use intermediate::*;` on inner or leaf
+modules leaks internal filenames into the public API, duplicates symbols across both
+namespaced and flat paths, and creates mismatched search paths that previously motivated
+`#[doc(inline)]` shims.
 
-**The root-cause fix:** Never declare barrel-exported implementation submodules as
-`pub mod`:
+**The root-cause fix:** For inner/feature submodules, pick **either** a barrel export
+**or** a public namespace (never both):
 
 - Keep barrel-exported submodules as **Folder-local** (`mod`) or **Crate-wide**
   (`pub(crate) mod` with a 1-line inline reason comment) and flatten consumers to import
-  from the public facade (`use crate::Item;` or `use my_crate::Item;`).
-- Reserve **Public (Inter-crate)** `pub mod` strictly for intentional API domain hubs and
-  explicit non-globbed namespaces (never glob-re-exported into a parent).
+  from the public facade (`use crate::Item;` or `use my_crate::Item;`). You do **not**
+  need `pub mod` to barrel-export a module's items.
+- Reserve **Public (Inter-crate)** `pub mod` strictly for explicit non-globbed namespaces
+  (such as `report_analytics` or `mouse_sgr`, where callers write `report_analytics::disable()`).
 - Do **not** add `#[doc(inline)]` re-export shims: with `--document-private-items`, every
   `mod` and `pub(crate) mod` module is already documented and searchable at its canonical
   path.
 
-| Coordinator pattern | Action | Why |
-| :--- | :--- | :--- |
-| Barrel export (`pub use child::*;`) | Use `mod child;` or `pub(crate) mod child; // <reason>.` | Keeps internal paths out of public API; avoids broken search paths without `#[doc(inline)]` |
-| Intentional namespace (`mouse_sgr`, domain hub) | Use `pub mod ns;` **without** `pub use ns::*;` | Canonical path is the only public path; zero search-index ambiguity |
+#### The One Intentional Exception: Top-Level Crate-Root Domain Hubs (`lib.rs`)
+
+At the crate root (`tui/src/lib.rs`, `cmdr/src/lib.rs`, and top-level `tui/src/core/mod.rs`),
+combining `pub mod domain_hub;` with `pub use domain_hub::*;` is an intentional **dual-access
+facade** that gives external users:
+
+1. **Flat prelude ergonomics**: `use r3bl_tui::try_choose;` or `use r3bl_cmdr::UpgradeCLIArgs;`
+   without memorizing folder paths.
+2. **Subsystem-grouped / disambiguated imports**: `use r3bl_tui::readline_async::StyleSheet;`
+   or `use r3bl_tui::log::TracingConfig;`.
+3. **Browsable subsystem pages on `docs.rs`**: dedicated top-level module pages (such as
+   `r3bl_cmdr::self_upgrade`) hosting module-level `//!` architecture guides instead of one
+   giant flat alphabetical wall.
+
+Outside top-level crate hubs (inside feature folders and leaf modules), **never** combine
+`pub mod` with `pub use *;`.
+
+#### Quick Cheat Sheet (Inner Submodules)
+
+Assuming `foo` is `pub` inside `parent/child.rs` and `lib.rs` re-exports `parent::*`:
+
+| Declaration in `parent/mod.rs` | `crate::child::foo` | `crate::foo` | Pattern |
+| :--- | :---: | :---: | :--- |
+| `mod child;` + `pub use child::*;` | ❌ | ✅ | **Barrel export** (flat, default) |
+| `pub(crate) mod child; // <reason>.` + `pub use child::*;` | crate-internal only | ✅ | **Barrel export** + cross-folder internal/doc path access |
+| `pub mod child;` (no `pub use child::*;`) | ✅ | ❌ | **Public namespace** (canonical path only; zero ambiguity) |
+| `pub mod child;` + `pub use child::*;` | ✅ | ✅ | **Anti-pattern on inner modules** (exposes duplicate paths; reserved solely for top-level crate-root domain hubs in `lib.rs`) |
 
 ```rust
 // core/ansi/mod.rs

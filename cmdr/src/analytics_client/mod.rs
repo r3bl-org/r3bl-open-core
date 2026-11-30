@@ -1,17 +1,15 @@
 // Copyright (c) 2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-// Attach.
-pub mod analytics_action;
-mod cli_arg;
-pub mod proxy_machine_id;
+// Attach. Public (Inter-crate).
 pub mod report_analytics;
-pub mod ui_str;
 pub mod upgrade_check;
+
+// Attach. Folder-local (Intra-module).
+mod analytics_action;
+mod analytics_cli_arg;
+mod proxy_machine_id;
+mod ui_str;
 
 // Re-export.
 pub use analytics_action::*;
-pub use cli_arg::*;
-pub use proxy_machine_id::*;
-pub use report_analytics::*;
-pub use ui_str::*;
-pub use upgrade_check::*;
+pub use analytics_cli_arg::*;

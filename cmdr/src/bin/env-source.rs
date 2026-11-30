@@ -75,7 +75,7 @@ fn main_impl() -> ExitCode {
         report_analytics::disable();
     }
 
-    let exit_code = match try_run(cli_arg.input_file, cli_arg.output_format) {
+    let exit_code = match try_run(cli_arg.input_file, cli_arg.output_format.into()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => report_unrecoverable_error(
             env!("CARGO_BIN_NAME"),

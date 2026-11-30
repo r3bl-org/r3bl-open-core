@@ -1,7 +1,7 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
 use crate::{AnalyticsCLIArgs, LoggingCLIArgs};
-use clap::Parser;
+use clap::{Parser, ValueEnum};
 use r3bl_tui::OutputFormat;
 use std::path::PathBuf;
 
@@ -18,13 +18,43 @@ pub struct CLIArg {
 
     /// Output format syntax.
     #[arg(long = "output-format", value_enum)]
-    pub output_format: OutputFormat,
+    pub output_format: OutputFormatCLIValue,
 
     #[command(flatten)]
     pub logging_args: LoggingCLIArgs,
 
     #[command(flatten)]
     pub analytics_args: AnalyticsCLIArgs,
+}
+
+/// [`clap`] value adapter for `--output-format`. Converted into [`OutputFormat`] at the
+/// CLI boundary via [`From<OutputFormatCLIValue>`].
+///
+/// [`clap`]: mod@clap
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum OutputFormatCLIValue {
+    /// Fish shell syntax (`set -gx KEY 'VAL';`).
+    Fish,
+
+    /// PowerShell syntax (`$env:KEY = 'VAL';`).
+    Powershell,
+
+    /// JSON format.
+    Json,
+
+    /// Standard `.env` file syntax (`KEY="VAL"`).
+    Dotenv,
+}
+
+impl From<OutputFormatCLIValue> for OutputFormat {
+    fn from(value: OutputFormatCLIValue) -> Self {
+        match value {
+            OutputFormatCLIValue::Fish => Self::Fish,
+            OutputFormatCLIValue::Powershell => Self::Powershell,
+            OutputFormatCLIValue::Json => Self::Json,
+            OutputFormatCLIValue::Dotenv => Self::Dotenv,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -63,10 +93,30 @@ mod tests {
             "fish",
         ]);
         assert_eq!(args.input_file, PathBuf::from("test.sh"));
-        assert_eq!(args.output_format, OutputFormat::Fish);
+        assert_eq!(args.output_format, OutputFormatCLIValue::Fish);
         assert!(!args.logging_args.enable_logging);
         assert_eq!(args.logging_args.maybe_log_file, None);
         assert!(!args.analytics_args.no_analytics);
+    }
+
+    #[test]
+    fn test_output_format_cli_value_to_domain() {
+        assert_eq!(
+            OutputFormat::from(OutputFormatCLIValue::Fish),
+            OutputFormat::Fish
+        );
+        assert_eq!(
+            OutputFormat::from(OutputFormatCLIValue::Powershell),
+            OutputFormat::Powershell
+        );
+        assert_eq!(
+            OutputFormat::from(OutputFormatCLIValue::Json),
+            OutputFormat::Json
+        );
+        assert_eq!(
+            OutputFormat::from(OutputFormatCLIValue::Dotenv),
+            OutputFormat::Dotenv
+        );
     }
 
     #[test]

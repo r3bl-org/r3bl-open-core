@@ -141,6 +141,9 @@ All published CLI/TUI binaries across `r3bl-open-core` and `r3bl-base` follow a 
 logging, CLI flag, and startup error-handling pattern:
 
 1. **Flatten Shared CLI Flags (Long-Only)**:
+    - Follow the **`design-cli-args`** skill for all CLI argument conventions (long-only
+      flags, `assert_no_custom_short_flags`, flattened `Args` help hygiene, `CLI*` naming,
+      and `global = true` scoping).
     - All published CLI, TUI, and server binaries (`edi`, `giti`, `env-source`,
       `cargo-rustdoc-fmt`, `rust-analyzer-mcp-server`) flatten both
       `r3bl_cmdr::LoggingCLIArgs` (`--enable-logging`, `--log-file <PATH>` with
@@ -209,3 +212,7 @@ tracing::debug!(message = "Stop logging...");
 
 exit_code
 ```
+
+## Related Skills
+
+- `design-cli-args` - Mandatory `clap` CLI design rules (`LoggingCLIArgs`, `AnalyticsCLIArgs`, long-only flags, `global = true`)

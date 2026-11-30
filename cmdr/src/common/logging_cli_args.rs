@@ -12,6 +12,7 @@ use tracing_core::LevelFilter;
 /// `#[command(flatten)]` and convert it into a [`TracingConfig`] with
 /// [`LoggingCLIArgs::to_tracing_config`].
 #[derive(Debug, Default, Clone, PartialEq, Eq, Args)]
+// Prevent struct rustdoc from clobbering the host binary's `--help` output.
 #[command(about = None, long_about = None)]
 pub struct LoggingCLIArgs {
     #[arg(

@@ -252,6 +252,11 @@ files in that skill's directory (e.g., `patterns.md`, `reference.md`, `examples.
   safety, abstraction worth. Use when designing APIs, modules, or data structures.
     - Supporting file: `patterns.md` (good/bad examples and quick reference)
 
+- **design-cli-args** - Mandatory `clap` CLI design standards: long-only flags,
+  `verify_cli_schema()` guards, flattened `Args` help hygiene, domain-vs-CLI adapter
+  separation, `CLIArg`/`*CLIArgs`/`CLICommand`/`*CLIValue` naming, `maybe_*` overrides,
+  and `global = true` scoping. Use when creating or modifying any CLI binary or arg struct.
+
 ### Code Quality & Style
 
 - **check-code-quality** - Comprehensive quality checklist (check -> build -> docs ->
@@ -378,6 +383,7 @@ via autocomplete in the Antigravity CLI.
 | `/concurrency-safety`       | concurrency-safety                         |
 | `/create-commit-message`    | create-commit-message                      |
 | `/create-pr`                | create-pr                                  |
+| `/design-cli-args`          | design-cli-args                            |
 | `/design-philosophy`        | design-philosophy                          |
 | `/fast-string-allocations`  | fast-string-allocations                    |
 | `/fix-issue`                | fix-issue                                  |
@@ -800,47 +806,15 @@ skill:
       internal implementation is named `<xyz>_public_api.rs` (e.g.,
       `engine_public_api.rs`, `ansi_parser_public_api.rs`).
 
-### Long-Only CLI Flags (Mandatory)
+### CLI Argument Design & Long-Only Flags (Mandatory)
 
-All CLI binaries in this workspace (and in `r3bl-base`) MUST use long-only flags
-(`--flag-name`) for every custom `clap` argument. Do NOT define custom `short` attributes
-(`short`, `short = '...'`, `short_alias`, or `short_aliases`) on any `#[arg(...)]` field.
-
-1. **Zero Collision Surface**: Composable `clap::Args` structs flattened via
-   `#[command(flatten)]` and `global = true` (such as `UpgradeCLIArgs`, `LoggingCLIArgs`,
-   and `AnalyticsCLIArgs`) must compose across all binaries and subcommands without
-   single-letter flag collisions or cross-binary semantic drift.
-2. **Retain Clap Built-In `-h` and `-V`**: Keep `clap`'s built-in `-h`/`--help` and
-   `-V`/`--version` flags intact. Do NOT set `disable_help_flag = true` or
-   `disable_version_flag = true`; this policy bans custom `short` attributes only.
-3. **Mandatory Schema Guard Test**: Every binary's `verify_cli_schema()` test MUST invoke
-   the shared `r3bl_cmdr::assert_no_custom_short_flags(&cmd)` helper (defined in
-   `cmdr/src/common/cli_arg_guards.rs` using `debug_assert!`) alongside
-   `cmd.debug_assert()` to recursively enforce this policy across all commands and
-   subcommands:
-
-```rust
-#[test]
-fn verify_cli_schema() {
-    let cmd = CLIArg::command();
-    r3bl_cmdr::assert_no_custom_short_flags(&cmd);
-    cmd.debug_assert();
-}
-```
-
-**✅ Good:**
-
-```rust
-#[arg(long = "input-file", value_name = "SCRIPT_FILE")]
-pub input_file: PathBuf,
-```
-
-**❌ Bad:**
-
-```rust
-#[arg(short = 'i', long = "input-file", value_name = "SCRIPT_FILE")]
-pub input_file: PathBuf,
-```
+All CLI binaries in this workspace (and in `r3bl-base`) MUST follow the **`design-cli-args`**
+skill (`.agents/skills/design-cli-args/SKILL.md`): long-only flags only (retain clap's
+built-in `-h`/`-V`), `r3bl_cmdr::assert_no_custom_short_flags(&cmd)` in every
+`verify_cli_schema()` test, `#[command(about = None, long_about = None)]` on flattened
+`Args` structs, zero `clap` derives on library domain types (adapt at the CLI boundary
+using `CLIArg` / `<Topic>CLIArgs` / `CLICommand` / `<Topic>CLIValue`), and deliberate
+`global = true` scoping.
 
 ## Git Workflow
 

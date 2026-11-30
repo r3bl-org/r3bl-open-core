@@ -188,8 +188,8 @@ Split `LoggingAndAnalyticsCLIArgs` into composable single-responsibility structs
 
 - [x] Split `cmdr/src/common/logging_and_analytics_cli_args.rs` into
       `cmdr/src/common/logging_cli_args.rs` (`LoggingCLIArgs`),
-      `cmdr/src/common/cli_arg_guards.rs` (`assert_no_custom_short_flags`), and
-      `cmdr/src/analytics_client/cli_arg.rs` (`AnalyticsCLIArgs`); re-export all three
+      `cmdr/src/common/assert_no_custom_short_flags.rs` (`assert_no_custom_short_flags`), and
+      `cmdr/src/analytics_client/analytics_cli_arg.rs` (`AnalyticsCLIArgs`); re-export all three
       from `r3bl_cmdr`.
 - [x] Replace `rust-analyzer-mcp-server`'s bespoke `--log-level` / `--log-file` and
       `LogLevel` enum with flattened `LoggingCLIArgs` + `AnalyticsCLIArgs` in
@@ -204,7 +204,32 @@ Split `LoggingAndAnalyticsCLIArgs` into composable single-responsibility structs
       `task/task_remove_tokio.md` Step 6.5; reinstall `build-infra` and
       `rust-analyzer-mcp-server`.
 
-### Phase 8: Quality Checks and Final Verification
+### Phase 8: Decouple `clap` from `r3bl_tui` Domain Types & Standardize CLI Naming
+
+Separate library domain types in `r3bl_tui` from `clap` CLI boundary adapters, remove
+`clap` from `tui/Cargo.toml`, and standardize all `ValueEnum` CLI adapter names to
+`<Topic>CLIValue`.
+
+- [x] Remove `clap::ValueEnum` and `#[value(help = "...")]` from `OutputFormat` in
+      `tui/src/core/script/env_source/args.rs` (restore rich rustdoc links freely).
+- [x] Remove unused `clap::ValueEnum` derive and import from `HowToChoose` in
+      `tui/src/readline_async/choose_api.rs`, and remove `clap` from `tui/Cargo.toml`.
+- [x] Add `OutputFormatCLIValue` (`#[derive(clap::ValueEnum)]`) and
+      `impl From<OutputFormatCLIValue> for OutputFormat` in
+      `cmdr/src/env_source/clap_config.rs` with unit tests covering all 4 match arms;
+      convert via `.into()` at the CLI boundary in `cmdr/src/bin/env-source.rs`.
+- [x] Rename `CliUpgradeBehavior` → `UpgradeBehaviorCLIValue` in
+      `cmdr/src/self_upgrade/config/cli_arg.rs` and `BranchSubcommand` →
+      `BranchCLIValue` in `cmdr/src/giti/clap_config.rs` and
+      `cmdr/src/giti/branch/branch_command.rs`.
+- [x] Extract all CLI argument design rules (long-only flags, `verify_cli_schema()` guard,
+      flattened `Args` help hygiene, domain-vs-`clap` adapter separation, `CLI*` naming,
+      `maybe_*` overrides, and `global = true` scoping) into
+      `.agents/skills/design-cli-args/SKILL.md`, slim `AGENTS.md` and
+      `~/github/r3bl-base/AGENTS.md` down to concise pointers, and cross-reference in
+      `write-structured-tracing` and `design-philosophy`.
+
+### Phase 9: Quality Checks and Final Verification
 
 - [ ] Run `./check.fish --fmt` and `./check.fish --full` (via subagent with
       `BypassSandbox: true`). (Note: `./check.fish --fmt`, `check`, `build`, `tests`,
@@ -215,26 +240,32 @@ Split `LoggingAndAnalyticsCLIArgs` into composable single-responsibility structs
 
 ### Mandatory Manual Review
 
-Verify every file modified across Phases 1 through 8 before moving this task file to
+Verify every file modified across Phases 1 through 9 before moving this task file to
 `task/done/`:
 
-- [x] **Policy and skills:**
-    - [x] `AGENTS.md`
-    - [x] `.agents/skills/write-structured-tracing/SKILL.md`
-    - [x] `~/github/r3bl-base/AGENTS.md`
-- [ ] **`tui/`:**
+- [ ] **Policy and skills:**
+    - [ ] `AGENTS.md`
+    - [ ] `.agents/skills/design-cli-args/SKILL.md`
+    - [ ] `.agents/skills/design-philosophy/SKILL.md`
+    - [ ] `.agents/skills/write-structured-tracing/SKILL.md`
+    - [ ] `~/github/r3bl-base/AGENTS.md`
+- [x] **`tui/`:**
+    - [x] `tui/Cargo.toml`
     - [x] `tui/src/core/log/rolling_file_appender_impl.rs`
-    - [ ] `tui/src/core/script/env_source/formatters/fish.rs`
-    - [ ] `tui/src/core/script/env_source/formatters/powershell.rs`
+    - [x] `tui/src/core/script/env_source/args.rs`
+    - [x] `tui/src/core/script/env_source/formatters/fish.rs`
+    - [x] `tui/src/core/script/env_source/formatters/powershell.rs`
+    - [x] `tui/src/readline_async/choose_api.rs`
 - [ ] **`cmdr/`:**
-    - [ ] `cmdr/src/common/mod.rs`
-    - [ ] `cmdr/src/common/logging_and_analytics_cli_args.rs` (deleted)
-    - [ ] `cmdr/src/common/logging_cli_args.rs`
-    - [ ] `cmdr/src/common/cli_arg_guards.rs`
-    - [ ] `cmdr/src/analytics_client/mod.rs`
-    - [ ] `cmdr/src/analytics_client/cli_arg.rs`
+    - [x] `cmdr/src/common/mod.rs`
+    - [x] `cmdr/src/common/logging_and_analytics_cli_args.rs` (deleted)
+    - [x] `cmdr/src/common/logging_cli_args.rs`
+    - [x] `cmdr/src/common/assert_no_custom_short_flags.rs`
+    - [x] `cmdr/src/analytics_client/mod.rs`
+    - [ ] `cmdr/src/analytics_client/analytics_cli_arg.rs`
     - [ ] `cmdr/src/edi/clap_config.rs`
     - [ ] `cmdr/src/giti/clap_config.rs`
+    - [ ] `cmdr/src/giti/branch/branch_command.rs`
     - [ ] `cmdr/src/env_source/clap_config.rs`
     - [ ] `cmdr/src/self_upgrade/config/cli_arg.rs`
     - [ ] `cmdr/src/bin/edi.rs`

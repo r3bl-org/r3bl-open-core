@@ -4,7 +4,7 @@
 //! [`report_unrecoverable_error()`] for details.
 
 use crate::{fg_slate_gray, fg_soft_pink};
-use std::process::ExitCode;
+use std::{fmt::Write, process::ExitCode};
 
 /// Logs and prints an unrecoverable CLI error to [`stderr`] using [`miette`]'s graphical
 /// diagnostic formatter, and returns [`ExitCode::FAILURE`].
@@ -15,7 +15,6 @@ use std::process::ExitCode;
 ///
 /// [`miette`]: mod@miette
 /// [`stderr`]: std::io::stderr
-#[must_use]
 pub fn report_unrecoverable_error(
     bin_name: &str,
     maybe_issue_url: Option<&str>,
@@ -56,7 +55,7 @@ fn format_stderr_output(
     );
     if let Some(issue_url) = maybe_issue_url {
         let footer = format!("Please report issues: {issue_url}");
-        stderr_body.push_str(&format!("{}\n", fg_slate_gray(&footer)));
+        let _ = writeln!(stderr_body, "{}", fg_slate_gray(&footer));
     }
     stderr_body
 }

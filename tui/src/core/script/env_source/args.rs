@@ -16,10 +16,10 @@ pub enum BaseEnv {
     /// Inherits the ambient host process environment ([`std::env::vars_os()`]).
     ///
     /// This is the standard mode for shell startup hooks where user scripts expect
-    /// existing environment variables (such as `PATH`, `HOME`, or `USER`) to be
-    /// present.
+    /// existing environment variables (such as `PATH`, `HOME`, or `USER`) to be present.
     #[default]
     Inherit,
+
     /// Seeds the subshell with a hermetic environment mapping.
     ///
     /// The subshell starts with only the provided variables. This is useful for testing,
@@ -34,21 +34,22 @@ pub enum BaseEnv {
 /// removed environment variables.
 ///
 /// [`diff::format_env_diff()`]: super::diff::format_env_diff
-#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum, Display, EnumString)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Display, EnumString)]
 #[strum(serialize_all = "lowercase")]
 pub enum OutputFormat {
     /// [Fish] shell syntax (`set -gx KEY 'VAL';`).
     ///
     /// [Fish]: https://fishshell.com/
-    #[value(help = "Fish shell syntax (`set -gx KEY 'VAL';`)")]
     Fish,
+
     /// [PowerShell] syntax (`$env:KEY = 'VAL';`).
     ///
     /// [PowerShell]: https://learn.microsoft.com/en-us/powershell/
-    #[value(help = "PowerShell syntax (`$env:KEY = 'VAL';`)")]
     Powershell,
+
     /// JSON format.
     Json,
+
     /// Standard `.env` file syntax (`KEY="VAL"`).
     Dotenv,
 }

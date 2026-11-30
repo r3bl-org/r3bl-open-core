@@ -86,8 +86,9 @@ Ensure the target folder exists on each remote fleet machine, then synchronize t
    ```
 
 3. **Windows (`nazmul-win.local`)**:
+   *(Purge stale files while preserving `.git` and `target/` before `tar -xz`, matching `rsync --delete` semantics so deleted/moved `.rs` files cannot cause duplicate module errors like `E0761`.)*
    ```bash
-   ssh nazmul-win.local "powershell -NoProfile -Command 'New-Item -ItemType Directory -Force -Path github/$FOLDER_NAME'"
+   ssh nazmul-win.local "powershell -NoProfile -Command 'New-Item -ItemType Directory -Force -Path github/$FOLDER_NAME | Out-Null; Get-ChildItem -Force -Path github/$FOLDER_NAME | Where-Object Name -notin .git,target | Remove-Item -Recurse -Force'"
    tar -cz -C "$REPO_ROOT" --exclude=.git --exclude=target . | ssh nazmul-win.local "tar -xz -C github/$FOLDER_NAME"
    ```
 

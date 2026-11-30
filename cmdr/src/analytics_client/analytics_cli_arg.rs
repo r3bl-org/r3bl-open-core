@@ -11,6 +11,7 @@ use clap::Args;
 ///
 /// [`report_analytics::disable`]: crate::report_analytics::disable
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Args)]
+// Prevent struct rustdoc from clobbering the host binary's `--help` output.
 #[command(about = None, long_about = None)]
 pub struct AnalyticsCLIArgs {
     #[arg(

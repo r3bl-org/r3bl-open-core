@@ -987,7 +987,7 @@ Update downstream workspace crates (`cmdr` and `build-infra`, including `edi`, `
     - Remove `tokio`, `futures-util`, and `reqwest` from `cmdr/Cargo.toml`.
 - [ ] **Step 6.5: Wire Sync `report_analytics` Across All Published Binaries**
     - *(Done in `task/task_standardize_long_only_cli_args.md` Phase 7: `AnalyticsCLIArgs`
-      is already extracted in `cmdr/src/analytics_client/cli_arg.rs` and flattened with
+      is already extracted in `cmdr/src/analytics_client/analytics_cli_arg.rs` and flattened with
       `report_analytics::disable()` across all 5 published binaries.)*
     - **Opt-out ordering guard**: Ensure every newly added
       `report_analytics::start_task_to_generate_event(...)` call executes strictly
