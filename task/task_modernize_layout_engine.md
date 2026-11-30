@@ -98,4 +98,4 @@ layout math while maintaining automatic `Viewport` clipping when generating
 - [ ] Update the docs here `@tui/src/lib.rs#L1044-1051` to reflect the layout code
       modernization using Canvas and Viewport architecture.
 - [ ] **Mandatory manual review:** Verify full test suite and quality checks pass.
-    - [ ] `task/modernize-layout-engine.md`
+    - [ ] `task/task_modernize_layout_engine.md`

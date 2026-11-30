@@ -70,7 +70,7 @@ Today, having Tokio in `tui` introduces substantial incidental complexity:
 ### Roadmap Alignment
 
 This task represents **Step 3** of the **Unify Rendering Roadmap** in
-[`prepare-v0.8.0-meta-task.md:117-128`](prepare-v0.8.0-meta-task.md#L117-L128):
+[`task_prepare_v0_8_0_meta_task.md:117-128`](task_prepare_v0_8_0_meta_task.md#L117-L128):
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -85,7 +85,7 @@ This task represents **Step 3** of the **Unify Rendering Roadmap** in
 └───────────────────────────────┬─────────────────────────────────┘
                                 │
 ┌───────────────────────────────▼─────────────────────────────────┐
-│ 3. remove-tokio.md (THIS TASK)                                  │
+│ 3. task_remove_tokio.md (THIS TASK)                             │
 │    (Switches TerminalWindow & InputDevice to sync, dropping     │
 │     Tokio from tui in one clean, uninterrupted pass!)           │
 └─────────────────────────────────────────────────────────────────┘
@@ -989,16 +989,19 @@ Update downstream workspace crates (`cmdr` and `build-infra`, including `edi`, `
     - Extract a composable `AnalyticsCLIArgs` (`-n` / `--no-analytics`) flattened by
       `LoggingAndAnalyticsCLIArgs` so binaries with different logging flags can opt into
       `--no-analytics` without `-l` flag collisions.
-    - Wire `AnalyticsCLIArgs` and sync `report_analytics` (`AppStart`, `AppFailedToRun`,
-      and relevant command/error events using `env!("CARGO_BIN_NAME")`) into the
-      remaining published workspace binaries:
-      - `rust-analyzer-mcp-server` (`rust-analyzer-mcp-server/src/main.rs` &
-        `cli_arg.rs`)
-      - `cargo-rustdoc-fmt` (`build-infra/src/bin/cargo-rustdoc-fmt.rs` &
-        `build-infra/src/cargo_rustdoc_fmt/cli_arg.rs`)
-      - `env-source` (`cmdr/src/bin/env-source.rs` & `cmdr/src/env_source/clap_config.rs`
-        — keep shell-startup latency unaffected, e.g., non-blocking / cooldown-gated
-        dispatch, and never touch `stdout`)
+    - Wire `AnalyticsCLIArgs` and sync `report_analytics` (`AppStart`, `AppFirstRun`,
+      `AppFailedToRun`, and relevant command/error events using `env!("CARGO_BIN_NAME")`),
+      plus atomic per-binary 0-byte first-run marker (`<cache_dir>/r3bl/first_run/<bin>`)
+      and `MachineIdProxyCreate(&'static str)` attribution (recording which binary first
+      created `proxy_machine_id`) into all published workspace binaries (including `giti`,
+      `edi`, and the remaining binaries below):
+        - `rust-analyzer-mcp-server` (`rust-analyzer-mcp-server/src/main.rs` &
+          `cli_arg.rs`)
+        - `cargo-rustdoc-fmt` (`build-infra/src/bin/cargo-rustdoc-fmt.rs` &
+          `build-infra/src/cargo_rustdoc_fmt/cli_arg.rs`)
+        - `env-source` (`cmdr/src/bin/env-source.rs` &
+          `cmdr/src/env_source/clap_config.rs` — keep shell-startup latency unaffected,
+          e.g., non-blocking / cooldown-gated dispatch, and never touch `stdout`)
 - [ ] **Step 6.6: Fast Local Verification**
     - Run `./check.fish --check`.
 - [ ] **Mandatory manual review:**

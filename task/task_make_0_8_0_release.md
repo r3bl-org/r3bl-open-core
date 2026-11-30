@@ -236,7 +236,7 @@ _This track can be executed immediately on `main` while work on
     git commit -m "[docs] Backfill historical release notes
     ```
 
-Task: make-0.8.0-release.md" ```
+Task: task_make_0_8_0_release.md" ```
 
 ### Phase 2: Pre-Draft Standalone Release Notes & Migration Guides
 
@@ -464,10 +464,10 @@ Task: make-0.8.0-release.md" ```
 - [x] Commit all Track A documentation changes explicitly and push to remote:
 
     ```bash
-    git add docs/release-notes/ README.md tui/src/lib.rs tui/README.md tui/Cargo.toml tui/src/readline_async/mod.rs .vscode/settings.json CHANGELOG.md task/make-0.8.0-release.md
+    git add docs/release-notes/ README.md tui/src/lib.rs tui/README.md tui/Cargo.toml tui/src/readline_async/mod.rs .vscode/settings.json CHANGELOG.md task/task_make_0_8_0_release.md
     git commit -m "[docs] Pre-draft v0.8.0 release notes, CHANGELOG, and update core docs
 
-    Task: make-0.8.0-release.md"
+    Task: task_make_0_8_0_release.md"
     git push origin main
     ```
 
@@ -740,8 +740,8 @@ completed and merged into `main`._
       `docs/release-guide.md`:
     - [ ] **Reddit (`r/rust`)** (Primary announcement):
         - **Subreddit Rules Compliance**:
-            - **Rule 2 (Descriptive title)**: Do not use generic prefixes like `[Release]`.
-              Must explain what the crate does:
+            - **Rule 2 (Descriptive title)**: Do not use generic prefixes like
+              `[Release]`. Must explain what the crate does:
               `Announcing r3bl_tui 0.8.0: Async, reactive terminal UI framework with flexbox layouts, PTY orchestration, and modern web ergonomics`
             - **Rule 6 (Self-promotion limit)**: At most 1 self-promotion post per week.
             - **Flair**: Tag post with `Project` flair.
@@ -779,11 +779,13 @@ completed and merged into `main`._
     - [ ] **LinkedIn & Social Media**:
         - Post highlights of the 0.8.0 release family (`r3bl_tui`, `r3bl-cmdr`,
           `r3bl-build-infra`, `r3bl-rust-analyzer-mcp-server`).
-        - Highlight empirical benchmarks (2.3x rendering speedup, ±98% jitter
-          elimination, L1 D-Cache alignment).
+        - Highlight empirical benchmarks (2.3x rendering speedup, ±98% jitter elimination,
+          L1 D-Cache alignment).
         - Link to `developerlife.com` articles and YouTube video walkthroughs.
-- [ ] Update `task/prepare-v0.8.0-meta-task.md` to reflect publication and marketing completion.
+- [ ] Update `task/task_prepare_v0_8_0_meta_task.md` to reflect publication and marketing
+      completion.
 - [ ] Audit diff via `git diff task/` to verify clean metadata updates.
-- [ ] **Mandatory manual review:** Verify all release tracking tasks and community posts are reviewed.
-    - [ ] `task/prepare-v0.8.0-meta-task.md`
-    - [ ] `task/make-0.8.0-release.md`
+- [ ] **Mandatory manual review:** Verify all release tracking tasks and community posts
+      are reviewed.
+    - [ ] `task/task_prepare_v0_8_0_meta_task.md`
+    - [ ] `task/task_make_0_8_0_release.md`

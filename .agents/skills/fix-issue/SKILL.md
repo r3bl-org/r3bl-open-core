@@ -41,10 +41,11 @@ Before proposing any changes or writing a task file, gather context on the probl
 
 ### Step 2: Design Doc (Task File Creation)
 
-Create the task file under `task/issue-<id>-fix.md` or `task/<name>.md` (if including a
-table of contents, use `<!-- BEGIN mktoc -->` / `<!-- END mktoc -->` markers and run
-`mktoc <file>`, followed by `prettier --write <file>`). Create a new git branch for this
-task, push it, and open a Draft PR using `gh pr create --draft --fill` to track the work.
+Create the task file under `task/task_issue_<id>_fix.md` or `task/task_<snake_case>.md`
+(if including a table of contents, use `<!-- BEGIN mktoc -->` / `<!-- END mktoc -->`
+markers and run `mktoc <file>`, followed by `prettier --write <file>`). Create a new git
+branch for this task, push it, and open a Draft PR using `gh pr create --draft --fill` to
+track the work.
 
 > [!TIP] If creating a linked git worktree for the task, always use relative paths (or set
 > `git config --global worktree.useRelativePaths true`) so the worktree remains portable

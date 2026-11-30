@@ -1,6 +1,18 @@
 # Rules for managing tasks
 
-Tasks are instructions to guide claude code to implement things. One task per .md file.
+Tasks are instructions and plans that guide developers and AI coding agents to implement
+features, document architectures, and draft content. One task per `.md` file.
+
+## Document Naming Conventions
+
+All documents in `task/` MUST use `snake_case` (underscores, no dashes) with one of the
+following semantic prefixes:
+
+| Prefix          | Document Type        | Description                                                                                                                      |
+| :-------------- | :------------------- | :------------------------------------------------------------------------------------------------------------------------------- |
+| **`prd_*`**     | Product Requirements | Architectural designs, product specs, roadmaps (e.g., `prd_cmdr_core_utilities.md`).                                             |
+| **`content_*`** | Content & Media      | Articles, blog posts, video scripts, conference presentations (e.g., `content_error_design_pattern_article.md`).                 |
+| **`task_*`**    | Engineering Tasks    | Concrete engineering plans, refactors, bug fixes, meta-tasks (e.g., `task_remove_tokio.md`, `task_prepare_v0_8_0_meta_task.md`). |
 
 ## Structure of a task file
 
@@ -59,7 +71,10 @@ Keep it concise:
 
 ## Folder structure
 
-- `task/` - Active tasks (currently being worked on).
-- `task/pending/` - Future tasks (not yet started).
-- `task/done/` - Completed tasks.
-- `task/archive/` - Abandoned tasks kept for historical reference.
+This repository uses a streamlined **2-folder lifecycle**:
+
+- `task/` — All active and upcoming tasks, PRDs, and content plans. Everything in this
+  folder is currently planned, active, or on the plate.
+- `task/done/` — Completed milestones and finalized artifacts. Once all steps of a task
+  are completed and manually reviewed by the user, move the file here. (Legacy filenames
+  already in `task/done/` may be left as-is.)

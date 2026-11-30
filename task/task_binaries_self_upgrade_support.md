@@ -467,7 +467,7 @@ external R3BL binary crates) depend on both `r3bl_tui` and `r3bl-cmdr`:
       `UpgradeCheckStatus::handle_upgrade_on_exit()` before exit.
 - [ ] Release archive for `r3bl-build-infra` on `github.com/r3bl-org/r3bl-binaries`
       bundles `cargo-rustdoc-fmt` (and any future binaries added to `build-infra`, such as
-      `spawny` in `task/build-infra-spawny.md`).
+      `spawny` in `task/task_build_infra_spawny.md`).
 
 ### 4. r3bl-rust-analyzer-mcp-server
 
@@ -1291,8 +1291,8 @@ let outcome = journey.start(); // handle StartOutcome::UpgradedAndExit(Succeeded
               and update all test call sites to use `JsoncScalar::try_parse`.
 - [x] **Step 3 — Documentation & Spec Alignment**:
     - [x] Update top-level schema examples and narrative in
-          `task/binaries-self-upgrade-support.md` to reflect `"binaries_release_base_url"`
-          in `versions.jsonc` and `R3BL_VERSIONS_JSONC_URL`.
+          `task/task_binaries_self_upgrade_support.md` to reflect
+          `"binaries_release_base_url"` in `versions.jsonc` and `R3BL_VERSIONS_JSONC_URL`.
     - [x] Run `./check.fish --check`, `cargo rustdoc-fmt`,
           `cargo doc -p r3bl-cmdr --no-deps`, and targeted `self_upgrade` unit tests.
 - [x] **Mandatory manual review:** Verify every file modified in this phase for correct
@@ -2003,7 +2003,7 @@ pub(in crate::self_upgrade) fn spawn_deferred_check_thread(
         - [ ] `cmdr/src/self_upgrade/upgrade/target.rs`
         - [ ] `cmdr/src/self_upgrade/upgrade/ui_strings.rs`
         - [ ] `cmdr/src/self_upgrade/upgrade/feedback_device.rs`
-    - [ ] `task/binaries-self-upgrade-support.md`
+    - [ ] `task/task_binaries_self_upgrade_support.md`
 
 ### Phase 3: Bootstrap, Manifest & Release Script
 
@@ -2043,9 +2043,9 @@ pub(in crate::self_upgrade) fn spawn_deferred_check_thread(
     - `env-source`:
       `upgrade_journey!(UserFeedbackChannel::Stderr, cli_arg.upgrade_args).start()`
 - [ ] Retire legacy upgrade logic in `cmdr/src/analytics_client/upgrade_check.rs` and
-      `cmdr/src/analytics_client/ui_str.rs` (delegating upgrades to `crate::self_upgrade::*`),
-      move `goodbye_greetings` into `cmdr/src/common/` next to `bin_emojis` /
-      `get_bin_emoji`, and unify duplicate `get_self_bin_name()` /
+      `cmdr/src/analytics_client/ui_str.rs` (delegating upgrades to
+      `crate::self_upgrade::*`), move `goodbye_greetings` into `cmdr/src/common/` next to
+      `bin_emojis` / `get_bin_emoji`, and unify duplicate `get_self_bin_name()` /
       `get_current_bin_name()` into one helper in `cmdr/src/common/`.
 - [ ] Run `cmdr` unit tests and verify `giti`, `edi`, and `env-source` compile and
       function.
@@ -2171,7 +2171,7 @@ pub(in crate::self_upgrade) fn spawn_deferred_check_thread(
       [Cross-Platform Test Matrix](#cross-platform-test-matrix).
 - [ ] **Mandatory manual review:** Verify every file modified in this phase for correct
       implementation and ensure no regressions.
-    - [ ] `task/binaries-self-upgrade-support.md`
+    - [ ] `task/task_binaries_self_upgrade_support.md`
 
 ## Cross-Platform Test Matrix
 

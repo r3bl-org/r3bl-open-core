@@ -1022,8 +1022,9 @@ Add deterministic `mockito`-backed unit tests for all remaining HTTP client modu
 
 ### Phase 8: Eliminate Lossy Error Squashing Across ROC
 
-> **Note:** Phase 8 was implemented prior to `task/cleanup-miette-error-sloppiness.md`.
-> `cleanup-miette-error-sloppiness.md` Phase 9 subsequently replaced the `#[from]`
+> **Note:** Phase 8 was implemented prior to
+> `task/task_cleanup_miette_error_sloppiness.md`.
+> `task_cleanup_miette_error_sloppiness.md` Phase 9 subsequently replaced the `#[from]`
 > attributes shown in the Target Types snippets above with explicit `#[source]` +
 > `.map_err(...)`.
 
@@ -1139,8 +1140,8 @@ Aggregated manual review checklist for all files modified across Phases 3 throug
 (Phases 1 and 2 were already reviewed). Stale pre-rename paths from Phases 3 through 5
 (`cooldown.rs`, `start_gate.rs`, and the pre-Phase-6 `integration_tests/*_test(s).rs`
 filenames) are resolved to their current paths. The 16 files that overlap with
-`task/cleanup-miette-error-sloppiness.md` are excluded here because they are reviewed as
-part of that task's manual review checklist.
+`task/task_cleanup_miette_error_sloppiness.md` are excluded here because they are reviewed
+as part of that task's manual review checklist.
 
 - [ ] **Mandatory manual review:** Complete manual review of all 39 remaining files.
     - Cargo manifests:

@@ -71,6 +71,7 @@ Currently, every render frame (e.g., cursor movement, typing, horizontal scrolli
 ### 1. Viewport-Aware Cell Rasterization in the Compositor
 
 Extend the compositor or introduce a direct styled text painter that accepts:
+
 - A sequence of styled text spans (`&StyleUSSpanLine` or `&[StyleUSSpan]`).
 - The horizontal viewport origin (`vp_origin.col_index`).
 - The maximum visible column count (`max_display_col_count`).
@@ -80,14 +81,17 @@ Extend the compositor or introduce a direct styled text painter that accepts:
 
 When horizontal scrolling clips into the middle of a 2-column wide character (e.g., CJK
 glyph or emoji):
+
 - If the character occupies `col = -1` and `col = 0` relative to the viewport:
-  - The left half is off-screen.
-  - The right half at `col = 0` cannot render half a glyph.
-  - The rasterizer writes [`PixelChar::Spacer`] at column 0 to prevent terminal artifacting.
+    - The left half is off-screen.
+    - The right half at `col = 0` cannot render half a glyph.
+    - The rasterizer writes [`PixelChar::Spacer`] at column 0 to prevent terminal
+      artifacting.
 
 ### 3. Deletion of Vestigial Modules
 
 Completely remove:
+
 - [`PatternMatcherStateMachine`] and [`CharacterMatchResult`].
 - `tui/src/tui/syntax_highlighting/pattern_matcher.rs`.
 - [`StyleUSSpanLine::clip()`] and associated unit tests in
@@ -102,7 +106,7 @@ Completely remove:
 Add zero-copy, viewport-bounded rasterization logic to the compositor.
 
 - [ ] Implement `print_styled_spans_with_viewport_bounds()` in
-  `tui/src/tui/terminal_lib_backends/compositor_render_ops_to_ofs_buf.rs`.
+      `tui/src/tui/terminal_lib_backends/compositor_render_ops_to_ofs_buf.rs`.
     - Iterate directly over styled spans and grapheme segments (`Seg`).
     - Calculate cell placement: `target_col = span_col - vp_origin_col`.
     - Handle left-edge wide character splitting by inserting a `PixelChar::Spacer` when a
@@ -123,8 +127,8 @@ Add zero-copy, viewport-bounded rasterization logic to the compositor.
 Migrate editor rendering to pass unclipped styled spans directly to the compositor.
 
 - [ ] Update `RenderOpIR` or `RenderOpCommon` to carry viewport-bounded styled text
-  operations if needed, or update `render_content` in
-  `tui/src/tui/editor/editor_engine/engine_public_api.rs`.
+      operations if needed, or update `render_content` in
+      `tui/src/tui/editor/editor_engine/engine_public_api.rs`.
 - [ ] In `tui/src/tui/editor/editor_engine/engine_public_api.rs`:
     - Remove calls to `line.clip(vp_origin, max_display_col_count)`.
     - Emit styled spans directly for each visible line (`skip(vp_origin.row_index)` up to
@@ -141,9 +145,9 @@ Eradicate the legacy pattern matching and string-slicing code.
 
 - [ ] Delete `tui/src/tui/syntax_highlighting/pattern_matcher.rs`.
 - [ ] Remove `pub mod pattern_matcher;` and `pub use pattern_matcher::*;` from
-  `tui/src/tui/syntax_highlighting/mod.rs`.
+      `tui/src/tui/syntax_highlighting/mod.rs`.
 - [ ] Remove `StyleUSSpanLine::clip()` and `StyleUSSpanLine::get_plain_text_clipped()`
-  from `tui/src/tui/syntax_highlighting/intermediate_types.rs`.
+      from `tui/src/tui/syntax_highlighting/intermediate_types.rs`.
 - [ ] Clean up tests in `intermediate_types.rs` that tested `clip()`.
 - [ ] Run `./check.fish --check` and `./check.fish --clippy`.
 - [ ] **Mandatory manual review:** Verify clean removal of vestigial pattern matching.
@@ -157,16 +161,16 @@ Eradicate the legacy pattern matching and string-slicing code.
 Ensure no visual regressions, verify emoji/wide-char behavior, and measure performance.
 
 - [ ] Verify existing editor rendering tests and add new integration tests in
-  `tui/src/tui/editor/test_fixtures_editor.rs` and
-  `tui/src/tui/terminal_lib_backends/direct_to_ansi/output/direct_to_ansi_output_integration_tests/`.
-- [ ] Test interactive horizontal scrolling in editor examples (`cargo run --example
-  ex_editor`).
-- [ ] Run `./check.fish --full` to verify full workspace compilation, clippy, doctests, and
-  tests.
+      `tui/src/tui/editor/test_fixtures_editor.rs` and
+      `tui/src/tui/terminal_lib_backends/direct_to_ansi/output/direct_to_ansi_output_integration_tests/`.
+- [ ] Test interactive horizontal scrolling in editor examples
+      (`cargo run --example ex_editor`).
+- [ ] Run `./check.fish --full` to verify full workspace compilation, clippy, doctests,
+      and tests.
 - [ ] Run skill `remove-crate-prefix` on all modified files.
 - [ ] **Mandatory manual review:** Verify all modified files across the task.
     - [ ] `tui/src/tui/terminal_lib_backends/compositor_render_ops_to_ofs_buf.rs`
     - [ ] `tui/src/tui/editor/editor_engine/engine_public_api.rs`
     - [ ] `tui/src/tui/syntax_highlighting/mod.rs`
     - [ ] `tui/src/tui/syntax_highlighting/intermediate_types.rs`
-    - [ ] `task/rasterize-editor-component-rendering.md`
+    - [ ] `task/task_rasterize_editor_component_rendering.md`

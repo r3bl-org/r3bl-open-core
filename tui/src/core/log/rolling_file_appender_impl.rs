@@ -2,8 +2,10 @@
 
 use crate::{DeadlockPreventionPolicy::PanicOnAnyLockNesting, FsOpError, MkdirOptions,
             ScopedMutex, try_mkdir};
-use std::{path::PathBuf, sync::LazyLock};
-use tracing_appender::non_blocking::{NonBlocking, WorkerGuard};
+use std::{path::{Component, Path, PathBuf},
+          sync::LazyLock};
+use tracing_appender::{non_blocking::{NonBlocking, WorkerGuard},
+                       rolling::{InitError, RollingFileAppender, Rotation}};
 
 /// Error returned when initializing the tracing subscriber or rolling log file appender
 /// fails.
@@ -30,6 +32,17 @@ pub enum TracingInitError {
     /// Creating intermediate log parent directories failed.
     #[error("Failed to create log directory")]
     CreateLogDirectoryFailed(#[source] FsOpError),
+
+    /// Opening or creating the rolling log file appender failed.
+    #[error("Failed to open log file '{}'", path.display())]
+    OpenLogFileFailed {
+        /// Path passed to [`try_create`].
+        path: PathBuf,
+
+        /// Underlying initialization error from [`tracing_appender`].
+        #[source]
+        source: InitError,
+    },
 
     /// A global tracing subscriber has already been installed in this process.
     #[error("Global tracing subscriber has already been set")]
@@ -110,11 +123,23 @@ pub fn try_create(path_str: &str) -> Result<NonBlocking, TracingInitError> {
             .map_err(TracingInitError::CreateLogDirectoryFailed)?;
     }
 
-    let file_stem = path
+    // Bare filenames (e.g. `app.log`) yield an empty `parent` (`""`), which
+    // `RollingFileAppender::builder().build()` rejects; resolve them to `.`.
+    let dir = if parent.as_os_str().is_empty() {
+        Path::new(Component::CurDir.as_os_str())
+    } else {
+        parent
+    };
+
+    let file_name = path
         .file_name()
         .ok_or_else(|| TracingInitError::MissingFileName { path: path.clone() })?;
 
-    let rolling_file_appender = tracing_appender::rolling::never(parent, file_stem);
+    let rolling_file_appender = RollingFileAppender::builder()
+        .rotation(Rotation::NEVER)
+        .filename_prefix(file_name.to_string_lossy().into_owned())
+        .build(dir)
+        .map_err(|source| TracingInitError::OpenLogFileFailed { path, source })?;
     let (non_blocking_rolling_file_appender, guard) =
         tracing_appender::non_blocking(rolling_file_appender);
 
@@ -151,5 +176,102 @@ impl Drop for GlobalLogFileGuard {
             // WorkerGuard::drop() flushes the buffer.
             drop(slot.take());
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::try_create_temp_dir;
+    use serial_test::serial;
+
+    #[test]
+    #[serial]
+    fn test_try_create_missing_parent_directory() {
+        drop(GlobalLogFileGuard);
+        let _guard = GlobalLogFileGuard;
+
+        let res_empty = try_create("");
+        assert!(matches!(
+            res_empty,
+            Err(TracingInitError::MissingParentDirectory { .. })
+        ));
+
+        let res_root = try_create("/");
+        assert!(matches!(
+            res_root,
+            Err(TracingInitError::MissingParentDirectory { .. })
+        ));
+    }
+
+    #[test]
+    #[serial]
+    fn test_try_create_missing_file_name() {
+        drop(GlobalLogFileGuard);
+        let _guard = GlobalLogFileGuard;
+
+        let res_dot = try_create(".");
+        assert!(matches!(
+            res_dot,
+            Err(TracingInitError::MissingFileName { .. })
+        ));
+    }
+
+    #[test]
+    #[serial]
+    fn test_try_create_existing_directory_returns_err_instead_of_panicking() {
+        drop(GlobalLogFileGuard);
+        let _guard = GlobalLogFileGuard;
+
+        let dir = try_create_temp_dir().expect("temp dir should be created");
+        let dir_path_str = dir.to_str().expect("temp dir path should be valid UTF-8");
+
+        let res_open = try_create(dir_path_str);
+        assert!(matches!(
+            res_open,
+            Err(TracingInitError::OpenLogFileFailed { .. })
+        ));
+        assert!(
+            ROLLING_LOG_FILE_WRITER_GUARD.read(Option::is_none),
+            "Failed open must leave global guard unset"
+        );
+    }
+
+    #[test]
+    #[serial]
+    fn test_try_create_directory_blocked_by_file_returns_err() {
+        drop(GlobalLogFileGuard);
+        let _guard = GlobalLogFileGuard;
+
+        let dir = try_create_temp_dir().expect("temp dir should be created");
+        let blocker_file = dir.join("not_a_dir");
+        std::fs::write(&blocker_file, b"x").expect("blocker file should be created");
+        let invalid_log_path = blocker_file.join("app.log");
+        let invalid_log_path_str = invalid_log_path
+            .to_str()
+            .expect("path should be valid UTF-8");
+
+        let res_create = try_create(invalid_log_path_str);
+        assert!(matches!(
+            res_create,
+            Err(TracingInitError::CreateLogDirectoryFailed(_))
+        ));
+    }
+
+    #[test]
+    #[serial]
+    fn test_try_create_twice_returns_already_initialized() {
+        drop(GlobalLogFileGuard);
+        let _guard = GlobalLogFileGuard;
+
+        let dir = try_create_temp_dir().expect("temp dir should be created");
+        let log_path = dir.join("app.log");
+        let log_path_str = log_path.to_str().expect("path should be valid UTF-8");
+
+        assert!(try_create(log_path_str).is_ok());
+        assert!(matches!(
+            try_create(log_path_str),
+            Err(TracingInitError::LogFileWriterAlreadyInitialized)
+        ));
     }
 }

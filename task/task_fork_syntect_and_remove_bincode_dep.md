@@ -4,29 +4,29 @@
 **Table of Contents** _generated with [DocToc](https://github.com/thlorenz/doctoc)_
 
 - [Fork Syntect and Remove Bincode Dependency](#fork-syntect-and-remove-bincode-dependency)
-  - [Overview](#overview)
-  - [Why Fork?](#why-fork)
-  - [Why Postcard?](#why-postcard)
-  - [Implementation Plan](#implementation-plan)
-    - [Step 0: Vendor Syntect Source](#step-0-vendor-syntect-source)
-    - [Step 1: Add to Workspace](#step-1-add-to-workspace)
-    - [Step 2: Modify Syntect's Cargo.toml](#step-2-modify-syntects-cargotoml)
-    - [Step 3: Modify dumps.rs](#step-3-modify-dumpsrs)
-      - [3.1 Update Imports](#31-update-imports)
-      - [3.2 Update dump_to_uncompressed_file](#32-update-dump_to_uncompressed_file)
-      - [3.3 Update from_uncompressed_dump_file](#33-update-from_uncompressed_dump_file)
-      - [3.4 Update dump_to_file (compressed)](#34-update-dump_to_file-compressed)
-      - [3.5 Update from_dump_file (compressed)](#35-update-from_dump_file-compressed)
-      - [3.6 Update from_binary (for embedded assets)](#36-update-from_binary-for-embedded-assets)
-      - [3.7 Update from_uncompressed_data](#37-update-from_uncompressed_data)
-    - [Step 4: Regenerate Embedded Assets](#step-4-regenerate-embedded-assets)
-      - [4.1 Create Asset Regeneration Script](#41-create-asset-regeneration-script)
-      - [4.2 Run Regeneration](#42-run-regeneration)
-    - [Step 5: Update tui/Cargo.toml](#step-5-update-tuicargotoml)
-    - [Step 6: Verification](#step-6-verification)
-  - [File Changes Summary](#file-changes-summary)
-  - [Risks and Mitigations](#risks-and-mitigations)
-  - [Future Considerations](#future-considerations)
+    - [Overview](#overview)
+    - [Why Fork?](#why-fork)
+    - [Why Postcard?](#why-postcard)
+    - [Implementation Plan](#implementation-plan)
+        - [Step 0: Vendor Syntect Source](#step-0-vendor-syntect-source)
+        - [Step 1: Add to Workspace](#step-1-add-to-workspace)
+        - [Step 2: Modify Syntect's Cargo.toml](#step-2-modify-syntects-cargotoml)
+        - [Step 3: Modify dumps.rs](#step-3-modify-dumpsrs)
+            - [3.1 Update Imports](#31-update-imports)
+            - [3.2 Update dump_to_uncompressed_file](#32-update-dump_to_uncompressed_file)
+            - [3.3 Update from_uncompressed_dump_file](#33-update-from_uncompressed_dump_file)
+            - [3.4 Update dump_to_file (compressed)](#34-update-dump_to_file-compressed)
+            - [3.5 Update from_dump_file (compressed)](#35-update-from_dump_file-compressed)
+            - [3.6 Update from_binary (for embedded assets)](#36-update-from_binary-for-embedded-assets)
+            - [3.7 Update from_uncompressed_data](#37-update-from_uncompressed_data)
+        - [Step 4: Regenerate Embedded Assets](#step-4-regenerate-embedded-assets)
+            - [4.1 Create Asset Regeneration Script](#41-create-asset-regeneration-script)
+            - [4.2 Run Regeneration](#42-run-regeneration)
+        - [Step 5: Update tui/Cargo.toml](#step-5-update-tuicargotoml)
+        - [Step 6: Verification](#step-6-verification)
+    - [File Changes Summary](#file-changes-summary)
+    - [Risks and Mitigations](#risks-and-mitigations)
+    - [Future Considerations](#future-considerations)
 
 <!-- END doctoc generated TOC please keep comment here to allow auto update -->
 
@@ -34,18 +34,17 @@
 
 ## Overview
 
-Syntect is a Rust library for syntax highlighting using Sublime Text syntax definitions. It
-currently depends on `bincode v1.3.3` for serializing/deserializing pre-compiled syntax and theme
-dumps. Since bincode has been abandoned, we want to fork syntect and replace bincode with
-`postcard`.
+Syntect is a Rust library for syntax highlighting using Sublime Text syntax definitions.
+It currently depends on `bincode v1.3.3` for serializing/deserializing pre-compiled syntax
+and theme dumps. Since bincode has been abandoned, we want to fork syntect and replace
+bincode with `postcard`.
 
-**Repository:** https://github.com/trishume/syntect
-**License:** MIT
-**Current version used:** 5.3.0
-**Upstream issue:** https://github.com/trishume/syntect/issues/606
+**Repository:** https://github.com/trishume/syntect **License:** MIT **Current version
+used:** 5.3.0 **Upstream issue:** https://github.com/trishume/syntect/issues/606
 
-**Approach:** Vendor syntect source directly into our workspace as a local crate. This is NOT
-published to crates.io - it's purely for internal use to eliminate the bincode dependency.
+**Approach:** Vendor syntect source directly into our workspace as a local crate. This is
+NOT published to crates.io - it's purely for internal use to eliminate the bincode
+dependency.
 
 ## Why Fork?
 
@@ -55,31 +54,35 @@ The `dump-load` and `dump-create` features in syntect use bincode to:
 2. Compress them with flate2 (zlib)
 3. Embed them as `include_bytes!` assets in the library
 
-These features are transitively required by `default-syntaxes`, `default-themes`, and even `parsing`
-— making it impossible to disable bincode while using syntect's core functionality.
+These features are transitively required by `default-syntaxes`, `default-themes`, and even
+`parsing` — making it impossible to disable bincode while using syntect's core
+functionality.
 
 ## Why Postcard?
 
 We're using **Postcard** instead of serde_json because:
 
-1. **Binary format** - Postcard produces compact binary output similar to bincode, keeping embedded
-   asset sizes small. JSON would significantly inflate the asset sizes.
+1. **Binary format** - Postcard produces compact binary output similar to bincode, keeping
+   embedded asset sizes small. JSON would significantly inflate the asset sizes.
 
-2. **Performance** - Binary serialization/deserialization is faster than text-based JSON parsing.
+2. **Performance** - Binary serialization/deserialization is faster than text-based JSON
+   parsing.
 
-3. **Active maintenance & funding** - Unlike bincode (which was abandoned due to maintainer
-   harassment), Postcard has strong maintainer support:
-   - **Author:** James Munns (OneVariable UG), founding member of Rust Embedded Working Group
-   - **Mozilla funded:** The 1.0 release was sponsored by Mozilla Corporation
-   - **Current version:** v1.1.3 (July 2025), with 378 commits and active development
-   - **Community adoption:** 1.3k GitHub stars, used by 7,800+ projects
-   - **Ecosystem involvement:** James is active in Rust governance and speaks at major conferences
+3. **Active maintenance & funding** - Unlike bincode (which was abandoned due to
+   maintainer harassment), Postcard has strong maintainer support:
+    - **Author:** James Munns (OneVariable UG), founding member of Rust Embedded Working
+      Group
+    - **Mozilla funded:** The 1.0 release was sponsored by Mozilla Corporation
+    - **Current version:** v1.1.3 (July 2025), with 378 commits and active development
+    - **Community adoption:** 1.3k GitHub stars, used by 7,800+ projects
+    - **Ecosystem involvement:** James is active in Rust governance and speaks at major
+      conferences
 
-4. **Serde compatible** - Like bincode, Postcard uses serde traits, making it a drop-in replacement
-   at the serialization layer.
+4. **Serde compatible** - Like bincode, Postcard uses serde traits, making it a drop-in
+   replacement at the serialization layer.
 
 5. **Consistency** - The rest of our codebase is migrating to Postcard (see
-   `task/replace-serde_json-with-postcard.md`).
+   `task/task_replace_serde_json_with_postcard.md`).
 
 ## Implementation Plan
 
@@ -310,8 +313,8 @@ pub fn from_uncompressed_data<T: DeserializeOwned>(v: &[u8]) -> Result<T, postca
 
 ### Step 4: Regenerate Embedded Assets
 
-The embedded assets in `syntect-fork/assets/` are bincode-serialized. We need to regenerate them
-with postcard.
+The embedded assets in `syntect-fork/assets/` are bincode-serialized. We need to
+regenerate them with postcard.
 
 #### 4.1 Create Asset Regeneration Script
 
@@ -420,12 +423,14 @@ cargo doc -p syntect --no-deps
 
 ## Future Considerations
 
-1. **Upstream PR**: Consider submitting a PR to syntect adding `postcard` as an alternative
-   serialization backend (feature-gated). Reference issue #606.
+1. **Upstream PR**: Consider submitting a PR to syntect adding `postcard` as an
+   alternative serialization backend (feature-gated). Reference issue #606.
 
-2. **Asset size monitoring**: Track the size difference between bincode and postcard assets.
+2. **Asset size monitoring**: Track the size difference between bincode and postcard
+   assets.
 
-3. **Lazy loading**: If startup time becomes an issue, consider lazy-loading syntax definitions.
+3. **Lazy loading**: If startup time becomes an issue, consider lazy-loading syntax
+   definitions.
 
-4. **Upstream merge**: If syntect ever adds postcard support upstream, we can switch back to the
-   published crate and remove our fork.
+4. **Upstream merge**: If syntect ever adds postcard support upstream, we can switch back
+   to the published crate and remove our fork.

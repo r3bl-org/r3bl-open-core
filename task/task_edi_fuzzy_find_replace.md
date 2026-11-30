@@ -10,7 +10,7 @@ Users can fuzzy-search lines and tokens across the open buffer with live ranked 
 and matched-character highlights, preview matches directly in the editor viewport while
 navigating results, replace individual or all matches atomically, or press
 <kbd>Alt</kbd>+<kbd>Enter</kbd> to turn all matches into multiple carets (integrating with
-`task/editor-multi-caret.md`).
+`task/task_editor_multi_caret.md`).
 
 ```text
 ┌────────────────────────────────────────────────────────────────────┐
@@ -130,8 +130,8 @@ replacement, and wire multi-caret spawning from search matches.
       `ZeroCopyGapBuffer::rebuild_line_segments_batch`, and records a single atomic
       `EditorHistory` snapshot.
     - `spawn_carets_from_search_matches(EditorArgsMut<'_>)`: populates `CaretSet` (from
-      `task/editor-multi-caret.md`) with one `CaretEntry` selecting `start_col..end_col`
-      per match so the user can edit all matched sites interactively.
+      `task/task_editor_multi_caret.md`) with one `CaretEntry` selecting
+      `start_col..end_col` per match so the user can edit all matched sites interactively.
 - [ ] Run `./check.fish --check` and unit tests covering `replace_active_search_match`,
       same-line multi-match `replace_all_search_matches`, single-step undo, and
       multi-caret spawning.
@@ -196,4 +196,4 @@ Integrate Find and Search+Replace into `edi` and verify end-to-end interactive w
       tests.
     - [ ] `cmdr/src/edi/app_main.rs`
     - [ ] `cmdr/src/edi/state.rs`
-    - [ ] `task/edi-fuzzy-find-replace.md`
+    - [ ] `task/task_edi_fuzzy_find_replace.md`

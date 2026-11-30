@@ -44,4 +44,4 @@ entirely on keyboard shortcuts.
 - [ ] Run `./check.fish --full` to verify no regressions.
 - [ ] Ensure rustdoc comments are added/updated for all new mouse handling functions.
 - [ ] Complete Mandatory Manual Review for all modified files:
-    - [ ] `task/editor-mouse-enable.md`
+    - [ ] `task/task_editor_mouse_enable.md`
