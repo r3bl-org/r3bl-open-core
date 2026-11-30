@@ -1,0 +1,318 @@
+# Task: Fix Cross-Platform Windows Test Failures & Harden Subprocess Isolation
+
+## Overview
+
+Running `/test-cross-platform` across Linux (`nazmul-mobile.local`), macOS
+(`nazmul-mac.local`), and Windows (`nazmul-win.local`) passed all tests on Linux and
+macOS, and surfaced **11 test failures on Windows** (`2` setup failures in
+`r3bl-rust-analyzer-mcp-server` and `9` test failures in `r3bl-cmdr`), plus a dangerous
+host-environment leak where Windows test stubs fell through to the host's real
+`rustup.exe`.
+
+This plan resolves all 11 Windows failures without production workarounds and locks down
+toolchain subprocess tests across **all OSes** (Linux, macOS, and Windows) so test code
+can never leak into or mutate the host environment (`~/.rustup`, `~/.cargo`).
+
+---
+
+## Workspace-Wide Host-Leakage Audit
+
+Audit across all 5 workspace crates (`tui`, `cmdr`, `build-infra`,
+`rust-analyzer-mcp-server`, `analytics_schema`):
+
+1. **`cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_*`** —
+   **The only tests that mutated `~/.rustup` / `~/.cargo`**, because they prepended
+   `temp_dir/bin` onto the host's `PATH` and inherited `RUSTUP_HOME` and `CARGO_HOME`.
+   Fixed in **Phase 4** below.
+2. **`cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_*`** — Already
+   safe: copies `env::current_exe()` into an isolated `temp_dir` before invoking
+   `self_replace::self_replace`.
+3. **`tui/src/core/script/git/git_test_fixtures.rs` & `env_source/conformance_tests/`** —
+   Already safe: operate strictly inside `try_create_temp_dir()` and `BaseEnv::Hermetic`.
+4. **Additional finding in `tui/src/core/script/package_manager.rs` (lines 334–341)** —
+   `test_install_nonexistent_package` invokes `try_install_package(...)` against the real
+   host package manager (`sudo apt/dnf/pacman/zypper install -y ...` on Linux;
+   `brew install ...` on macOS, triggering real Homebrew queries/auto-update). Hardened in
+   **Phase 5** below using stub binaries in a hermetic `PATH` subprocess.
+
+---
+
+## Implementation Plan
+
+### Phase 1: Preserve `node_modules` & Auto-Bootstrap `mcp-inspector` in Fleet Skill
+
+**Target file:** `.agents/skills/test-cross-platform/SKILL.md` _(updated in working tree)_
+
+1. Add `--exclude='node_modules'` to `rsync` (Linux/macOS) and `--exclude=node_modules` to
+   `tar -cz` (Windows) so Linux `node_modules/` never overwrites platform-specific shims
+   (`.cmd` on Windows).
+2. Preserve `rust-analyzer-mcp-server/node_modules/` in place during Windows's pre-sync
+   stale-file purge alongside `.git` and `target/`.
+3. Add an idempotent local check after syncing on all 3 OSes: if
+   `rust-analyzer-mcp-server/node_modules/.bin/mcp-inspector` (`.cmd` on Windows) is
+   missing, run `npm install` locally inside `rust-analyzer-mcp-server/` (never global
+   `npm install -g`).
+
+- [ ] **Mandatory manual review (Phase 1):**
+    - [ ] `.agents/skills/test-cross-platform/SKILL.md`
+
+---
+
+### Phase 2: Remove `is_cargo_run()` Workaround in `r3bl_tui` (Fixes 2 Failures)
+
+**Target file:** `tui/src/core/terminal_io/capabilities/capabilities_impl.rs`
+
+**Brief History — How a Claude Code Workaround Crept In (and Why Removal Is Safe):**
+
+1. **Origin (`2fa2210fd`, July 19, 2025, `Fixes: #435`):** Claude Code was debugging a
+   Windows stack overflow and `crossterm` key-release bug (`.claude/settings.local.json`
+   was modified in that same commit) by running `cargo run --example tui_apps` inside its
+   own **headless Bash tool runner**, where `stdin`/`stdout`/`stderr` were pipes rather
+   than a terminal. When `is_fully_uninteractive_terminal()` accurately returned
+   `IsNotInteractive` and exited early instead of hitting the crash, Claude Code
+   misdiagnosed its own non-TTY runner as _"cargo run on Windows redirects streams"_ and
+   added an unmentioned `CARGO` / `CARGO_PKG_NAME` override to `tui/src/core/term.rs`. In
+   reality, Cargo's `cargo run` spawns the target `.exe` with inherited Win32 console
+   handles (`Stdio::inherit()`) and never redirects stdio.
+2. **Creep into `is_tty_*` (`1365b11fa`, March 24, 2026, `fix-isatty-logic.md`):** Taking
+   that old comment at face value during the `term.rs` consolidation moved the check out
+   of `is_headless()` into `fn is_cargo_run()` inside `is_tty_stdin()`, `is_tty_stdout()`,
+   and `is_tty_stderr()`.
+3. **Band-aid on top of workaround (`fix-windows-tests-tui-term-api-and-mcp.md`):** Moving
+   `is_cargo_run()` into `is_tty_*` immediately broke `r3bl_tui`'s own Windows
+   interactivity tests (because `cargo test` sets `CARGO` and `CARGO_PKG_NAME` too), so
+   `if cfg!(test) || std::env::var("R3BL_TEST_ISOLATED_PROCESS").is_ok() { return false; }`
+   was added. Consequently, **all 3,235 `r3bl_tui` tests on Windows — including
+   `test_pty_is_interactive`, `test_piped_stdin`, `test_piped_stdout`, and
+   `test_disclaimer` — already run with `is_cargo_run() == false` and pass using pure
+   `std::io::IsTerminal`**.
+4. **Why keeping it broke `r3bl-cmdr`:** When downstream crates (`r3bl-cmdr`,
+   `r3bl-build-infra`) run `cargo test`, `r3bl_tui` is compiled as a library dependency
+   with `cfg!(test) == false`, while `cargo test` sets `CARGO` and `CARGO_PKG_NAME` —
+   forcing every stream in downstream test binaries (and real piped `cargo run | ...`
+   invocations) to falsely report `TtyStatus::IsTty`.
+
+**Changes:**
+
+1. Delete `fn is_cargo_run() -> bool` and its three call sites in `is_tty_stdin()`,
+   `is_tty_stdout()`, and `is_tty_stderr()`, leaving `std::io::IsTerminal` (Win32
+   `GetConsoleMode` + MSYS2 pipe detection) as the single source of truth on Windows just
+   like macOS:
+
+```rust
+#[must_use]
+pub fn is_tty_stdin() -> TtyStatus {
+    #[cfg(unix)]
+    {
+        let result = match TERMINAL_LIB_BACKEND {
+            TerminalLibBackend::Crossterm => std::io::stdin().is_terminal(),
+            TerminalLibBackend::DirectToAnsi => rustix::termios::isatty(std::io::stdin()),
+        };
+        if result {
+            TtyStatus::IsTty
+        } else {
+            TtyStatus::IsNotTty
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        if std::io::stdin().is_terminal() {
+            TtyStatus::IsTty
+        } else {
+            TtyStatus::IsNotTty
+        }
+    }
+}
+```
+
+_(Same clean removal in `is_tty_stdout()` and `is_tty_stderr()`.)_
+
+- [ ] **Mandatory manual review (Phase 2):**
+    - [ ] `tui/src/core/terminal_io/capabilities/capabilities_impl.rs`
+
+---
+
+### Phase 3: Account for Windows Loopback `WSAECONNREFUSED` Retry Window (Fixes 2 Failures)
+
+**Target file:**
+`cmdr/src/self_upgrade/upgrade_journey/integration_tests/deferred_upgrade_unhappy_paths.rs`
+
+**Root cause:** Windows retransmits TCP `SYN` packets on loopback (`127.0.0.1`) for
+`~2.0–2.1s` before returning `WSAECONNREFUSED`, racing against
+`DEFERRED_CHECK_FETCH_MANIFEST_URL_TIMEOUT` (`2s`). Production behavior
+(`ExitOutcome::CheckFailed` with no cooldown file written) is identical whether the 2s
+deadline or `WSAECONNREFUSED` wins first.
+
+**Changes:**
+
+Keep `DEFERRED_CHECK_FETCH_MANIFEST_URL_TIMEOUT = 2s` untouched in production, and update
+lines 188–197 of
+`scenario_manifest_connection_refused_returns_check_failed_without_cooldown`:
+
+```rust
+        ExitOutcome::CheckFailed(journey) => match journey.get_state().error {
+            CheckFailedError::FetchManifest(
+                FetchManifestError::HttpRequestFailed { ref src_err, .. },
+            ) => {
+                #[cfg(unix)]
+                assert!(src_err.is_connect());
+
+                // Windows retransmits loopback TCP SYN packets for ~2.0-2.1s before
+                // surfacing WSAECONNREFUSED, racing against the 2s deferred timeout.
+                #[cfg(windows)]
+                assert!(src_err.is_connect() || src_err.is_timeout());
+            }
+            ref other => {
+                panic!("Expected HttpRequestFailed(connect/timeout), got {other:?}")
+            }
+        },
+```
+
+- [ ] **Mandatory manual review (Phase 3):**
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/deferred_upgrade_unhappy_paths.rs`
+
+---
+
+### Phase 4: Shared Hermetic Toolchain Sandbox & Native Windows `.exe` Stubs (Fixes 5 Failures)
+
+**Target files:**
+
+- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/stub_toolchain.rs`
+  _(new)_
+- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mod.rs`
+- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
+- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_unhappy_paths.rs`
+
+**Root cause:** On Windows, `std::process::Command::new("rustup")` only searches `PATH`
+for `.exe` binaries (ignoring `.cmd` scripts), and `CreateProcessW` in `portable_pty`
+cannot directly execute `.cmd` files. Because the tests prepended `temp_dir/bin` onto the
+host's `PATH`, execution fell through to the host's real `rustup.exe`.
+
+**Design (`test_fixtures/stub_toolchain.rs`):**
+
+1. **Single shared fixture (`#[cfg(test)]`)** replacing the duplicated stub generators in
+   `install_via_rustup_happy_paths.rs` and `install_via_rustup_unhappy_paths.rs`:
+
+```rust
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StubToolchainMode {
+    /// No `rustup` or `cargo` binaries in `bin_dir` (simulates missing toolchain).
+    EmptyPath,
+    /// Both `rustup` and `cargo` succeed (`0`) and emit progress/OSC output.
+    Happy,
+    /// `rustup --version` exits `0`; `rustup toolchain install ...` exits `1`.
+    RustupNonZeroAfterProbe,
+    /// `rustup` exits `0`; `cargo` emits `OSC 9;4;1;50` + `OSC 9;4;2;0` and exits `1`.
+    CargoBuildErrorOscNonZero,
+}
+
+pub struct HermeticToolchainSandbox {
+    pub temp_dir: TempDir,
+    pub bin_dir: PathBuf,
+    pub rustup_home: PathBuf,
+    pub cargo_home: PathBuf,
+    pub invocations_log: PathBuf,
+    pub mode: StubToolchainMode,
+}
+```
+
+2. **3-Layer Host Isolation (`HermeticToolchainSandbox::spawn_isolated_worker`):**
+    - **Layer 1 — Hermetic `PATH` on ALL OSes (never inherits host `PATH` or
+      `~/.cargo/bin`):**
+        - Unix: `<bin_dir>:/usr/bin:/bin`
+        - Windows: `<bin_dir>;<SystemRoot>\System32` (falling back to
+          `C:\Windows\System32`)
+    - **Layer 2 — Quarantined `RUSTUP_HOME` & `CARGO_HOME`:**
+        - `.env("RUSTUP_HOME", &self.rustup_home)` (`<temp_dir>/rustup_home`)
+        - `.env("CARGO_HOME", &self.cargo_home)` (`<temp_dir>/cargo_home`)
+    - **Layer 3 — Single shared coordinator helper:**
+        - Both `install_via_rustup_happy_paths.rs` and
+          `install_via_rustup_unhappy_paths.rs` delegate subprocess spawning and
+          `invocations.log` reading exclusively through `HermeticToolchainSandbox`.
+
+3. **Platform Stub Generation:**
+    - **Unix (`#[cfg(unix)]`):** Writes executable `#!/bin/sh` scripts `bin_dir/rustup`
+      and `bin_dir/cargo` driven by `R3BL_TEST_TOOLCHAIN_STUB_MODE` and
+      `R3BL_TEST_TOOLCHAIN_INVOCATIONS_LOG`.
+    - **Windows (`#[cfg(windows)]`):** Compiles a ~30-line zero-dependency Rust stub
+      source once per test binary via
+      `env::var("RUSTC").unwrap_or_else(|_| "rustc".into())` into a `OnceLock<Vec<u8>>`
+      (compiling inside a disposable `try_create_temp_dir()` that drops immediately after
+      `fs::read`, leaving zero leaked temp directories). Each sandbox writes those cached
+      bytes to `bin_dir/rustup.exe` and `bin_dir/cargo.exe`. The stub inspects `argv[0]`
+      (`file_stem` -> `"rustup"` or `"cargo"`), appends its invocation line to
+      `R3BL_TEST_TOOLCHAIN_INVOCATIONS_LOG`, writes stdout / raw `OSC 9;4` sequences,
+      flushes stdout, and exits with the mode-appropriate code.
+
+- [ ] **Mandatory manual review (Phase 4):**
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/stub_toolchain.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mod.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_unhappy_paths.rs`
+
+---
+
+### Phase 5: Harden `test_install_nonexistent_package` in `package_manager.rs`
+
+**Target file:** `tui/src/core/script/package_manager.rs`
+
+**Rationale:** Keep `test_install_nonexistent_package` testing the `try_install_package`
+failure paths, while ensuring it never invokes real `sudo` / `apt` / `dnf` / `pacman` /
+`zypper` / `brew` on the host machine.
+
+**Design:**
+
+Use the same Coordinator / Worker subprocess isolation pattern with a strictly hermetic
+`PATH` (`PATH = <temp_dir/bin>` on Unix; `PATH = <temp_dir/bin>;<SystemRoot>\System32` on
+Windows):
+
+1. **Unix (`#[cfg(unix)]`):** Coordinator writes stub `#!/bin/sh` scripts in
+   `temp_dir/bin/`:
+    - `apt-get`: exits `0` on `--version` so `PackageManager::detect()` deterministically
+      selects `PackageManager::Apt`.
+    - `sudo`: logs its arguments (`sudo apt install -y ...`), writes
+      `"E: Unable to locate package ..."` to `stderr`, and exits `100` — deterministically
+      exercising `PackageManagerError::InstallFailed` without touching host `sudo` or
+      system package locks.
+2. **All platforms (empty `PATH` branch):** Also verify that when `PATH` contains no
+   package manager binaries (`temp_dir/empty_bin`), `try_install_package(...)` returns
+   `Err(PackageManagerError::UnsupportedSystem)`.
+
+- [ ] **Mandatory manual review (Phase 5):**
+    - [ ] `tui/src/core/script/package_manager.rs`
+
+---
+
+### Phase 6: Local Verification & Full Cross-Platform Fleet Run
+
+1. Run `./check.fish --check` locally and audit `git diff` across all modified files.
+2. Execute `/test-cross-platform`:
+    - Sync to `nazmul-mobile.local` (Linux), `nazmul-mac.local` (macOS), and
+      `nazmul-win.local` (Windows) — verifying `node_modules` preservation and automatic
+      local `npm install` on Windows.
+    - Run full workspace tests across all 3 platforms (`./check.fish --test` on
+      Linux/macOS; `cargo test --workspace --no-fail-fast` on Windows) and verify **0
+      failures** across every crate (`r3bl_tui`, `r3bl-cmdr`, `r3bl-build-infra`,
+      `r3bl-rust-analyzer-mcp-server`, `r3bl_analytics_schema`).
+
+---
+
+### Mandatory Manual Review
+
+Verify every file modified across Phases 1 through 6 before moving this task file to
+`task/done/`:
+
+- [ ] **Policy and skills:**
+    - [ ] `.agents/skills/test-cross-platform/SKILL.md`
+- [ ] **`tui/`:**
+    - [ ] `tui/src/core/terminal_io/capabilities/capabilities_impl.rs`
+    - [ ] `tui/src/core/script/package_manager.rs`
+    - [ ] `tui/src/core/script/env_source/conformance_tests/tests/test_subshell_windows.rs`
+- [ ] **`cmdr/`:**
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/deferred_upgrade_unhappy_paths.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mod.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/stub_toolchain.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_unhappy_paths.rs`
+- [ ] **Task files:**
+    - [ ] `task/task_fix_cross_platform_windows_tests.md`
