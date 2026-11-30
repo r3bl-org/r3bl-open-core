@@ -46,13 +46,12 @@ async fn try_main_impl() -> miette::Result<()> {
     let no_log_arg_passed = args.iter().any(|it| it == "--no-log");
 
     // Ignore errors: https://doc.rust-lang.org/std/result/enum.Result.html#method.ok
-    let _log_guard = if no_log_arg_passed {
-        try_initialize_logging_global(tracing_core::LevelFilter::OFF).ok()
-    } else if DEBUG_EXAMPLES | DEBUG_TUI {
-        try_initialize_logging_global(tracing_core::LevelFilter::DEBUG).ok()
+    let log_level = if !no_log_arg_passed && (DEBUG_EXAMPLES || DEBUG_TUI) {
+        tracing_core::LevelFilter::DEBUG
     } else {
-        None
+        tracing_core::LevelFilter::OFF
     };
+    let _log_guard = try_initialize_logging_global(log_level).ok();
 
     let size = try_get_size()?;
 

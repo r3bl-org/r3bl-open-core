@@ -1651,8 +1651,9 @@ while closing five gaps in the existing binary exit behavior:
    callers. Delete `ExitContext` and `thanks_msg_with_github()`, simplifying
    `upgrade_check::show_exit_message()` to take no arguments. Binary entry points
    (`giti.rs`, `edi.rs`) fire their own telemetry events
-   (`AnalyticsAction::GitiFailedToRun`, `AnalyticsAction::EdiFailedToRun`) before
-   delegating to `report_unrecoverable_error`.
+   (`AnalyticsAction::AppStart(env!("CARGO_BIN_NAME"))`,
+   `AnalyticsAction::AppFailedToRun(env!("CARGO_BIN_NAME"))`) before delegating to
+   `report_unrecoverable_error`.
 
 #### Architectural Boundaries
 
@@ -1697,7 +1698,7 @@ Please report issues: https://github.com/r3bl-org/r3bl-open-core/issues
 
 ```rust
 // tui/src/core/report_unrecoverable_error.rs (attached & re-exported via tui/src/core/mod.rs)
-use crate::{InlineString, fg_slate_gray, fg_soft_pink};
+use crate::{fg_slate_gray, fg_soft_pink};
 use std::process::ExitCode;
 
 #[must_use]
@@ -1707,13 +1708,18 @@ pub fn report_unrecoverable_error(
     error: impl Into<miette::Report>,
 ) -> ExitCode {
     let report: miette::Report = error.into();
-    let (headline, stderr_body) =
-        format_unrecoverable_error(bin_name, maybe_issue_url, &report);
 
     // % is Display, ? is Debug.
-    tracing::error!(message = %headline, error = ?report);
+    tracing::error!(
+        bin_name = %bin_name,
+        message = "Could not run binary due to unrecoverable error",
+        error = ?report,
+    );
 
-    eprint!("{stderr_body}");
+    eprint!(
+        "{}",
+        format_stderr_output(bin_name, maybe_issue_url, &report)
+    );
 
     ExitCode::FAILURE
 }
@@ -1724,8 +1730,12 @@ pub const R3BL_OPEN_CORE_ISSUES_URL: &str =
 
 // cmdr/src/analytics_client/analytics_action.rs
 pub enum AnalyticsAction {
-    // ...existing variants...
-    EdiFailedToRun, // Display -> "edi failed to run"
+    AppStart(&'static str),                                   // "{bin_name} app start"
+    AppExit(&'static str),                                    // "{bin_name} app exit"
+    AppFailedToRun(&'static str),                             // "{bin_name} failed to run"
+    AppError { bin_name: &'static str, code: &'static str },  // "{bin_name} error {code}"
+    AppCommand { bin_name: &'static str, command: &'static str }, // "{bin_name} {command}"
+    // ...app-specific variants...
 }
 
 // cmdr/src/analytics_client/upgrade_check.rs
@@ -1751,8 +1761,11 @@ pub async fn show_exit_message(); // ExitContext removed
       `R3BL_OPEN_CORE_ISSUES_URL`, delete superseded `unrecoverable_error_msg` from
       `cmdr/src/giti/ui_str.rs`, and delete dead `ExitContext` +
       `thanks_msg_with_github()` from `cmdr/src/analytics_client/`.
-- [x] Add `AnalyticsAction::EdiFailedToRun` (`"edi failed to run"`) to
-      `cmdr/src/analytics_client/analytics_action.rs`.
+- [x] Generalize `AnalyticsAction` in `cmdr/src/analytics_client/analytics_action.rs` with
+      `Copy`, zero-allocation cross-binary variants (`AppStart(&'static str)`,
+      `AppExit(&'static str)`, `AppFailedToRun(&'static str)`,
+      `AppError { bin_name, code }`, and `AppCommand { bin_name, command }`), replacing
+      `GitiAppStart`, `GitiFailedToRun`, and `EdiAppStart`.
 - [x] Update all 5 workspace binaries (`cmdr/src/bin/{giti,edi,env-source}.rs`,
       `build-infra/src/bin/cargo-rustdoc-fmt.rs`, and
       `rust-analyzer-mcp-server/src/main.rs`) to return `ExitCode` and call
@@ -2175,24 +2188,24 @@ preserved rustdoc comments, and zero regressions.
 
 #### Batch 5
 
-- [ ] **Phase 13 (Brand-agnostic `report_unrecoverable_error` in `r3bl_tui` +
+- [x] **Phase 13 (Brand-agnostic `report_unrecoverable_error` in `r3bl_tui` +
       `R3BL_OPEN_CORE_ISSUES_URL` & `r3bl-cmdr` deps + dead `ExitContext` cleanup):**
       Synchronous `stderr` / fancy `miette` / `ExitCode::FAILURE` CLI error presenter in
       `r3bl_tui`, `R3BL_OPEN_CORE_ISSUES_URL` in `r3bl-cmdr`, `r3bl-cmdr` dependency in
       `build-infra` and `rust-analyzer-mcp-server`, dead `ExitContext` removal, and
       uniform `ExitCode` integration across all 5 workspace binaries (15 files).
-    - [ ] `build-infra/Cargo.toml`
-    - [ ] `build-infra/src/bin/cargo-rustdoc-fmt.rs`
-    - [ ] `cmdr/src/analytics_client/analytics_action.rs`
-    - [ ] `cmdr/src/analytics_client/ui_str.rs`
-    - [ ] `cmdr/src/analytics_client/upgrade_check.rs`
-    - [ ] `cmdr/src/bin/edi.rs`
-    - [ ] `cmdr/src/bin/env-source.rs`
-    - [ ] `cmdr/src/bin/giti.rs`
-    - [ ] `cmdr/src/common/constants.rs`
-    - [ ] `cmdr/src/edi/app_main.rs`
-    - [ ] `cmdr/src/giti/ui_str.rs`
-    - [ ] `rust-analyzer-mcp-server/Cargo.toml`
-    - [ ] `rust-analyzer-mcp-server/src/main.rs`
-    - [ ] `tui/src/core/mod.rs`
-    - [ ] `tui/src/core/report_unrecoverable_error.rs`
+    - [x] `build-infra/Cargo.toml`
+    - [x] `build-infra/src/bin/cargo-rustdoc-fmt.rs`
+    - [x] `cmdr/src/analytics_client/analytics_action.rs`
+    - [x] `cmdr/src/analytics_client/ui_str.rs`
+    - [x] `cmdr/src/analytics_client/upgrade_check.rs`
+    - [x] `cmdr/src/bin/edi.rs`
+    - [x] `cmdr/src/bin/env-source.rs`
+    - [x] `cmdr/src/bin/giti.rs`
+    - [x] `cmdr/src/common/constants.rs`
+    - [x] `cmdr/src/edi/app_main.rs`
+    - [x] `cmdr/src/giti/ui_str.rs`
+    - [x] `rust-analyzer-mcp-server/Cargo.toml`
+    - [x] `rust-analyzer-mcp-server/src/main.rs`
+    - [x] `tui/src/core/mod.rs`
+    - [x] `tui/src/core/report_unrecoverable_error.rs`

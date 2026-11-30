@@ -14,57 +14,58 @@ async fn main_impl() -> ExitCode {
     let cli_arg: CLIArg = CLIArg::parse();
 
     // Start logging.
-    let enable_logging = cli_arg.global_options.enable_logging;
-
-    let _log_guard = enable_logging.then(|| {
-        let guard = try_initialize_logging_global(tracing_core::LevelFilter::DEBUG).ok();
-        // % is Display, ? is Debug.
-        tracing::debug!(
-            message = "Start logging...",
-            cli_arg = ?cli_arg
-        );
-        guard
-    });
+    let _log_guard = try_initialize_logging_global(
+        cli_arg.logging_and_analytics_args.to_tracing_config(),
+    )
+    .ok();
+    // % is Display, ? is Debug.
+    tracing::debug!(
+        message = "Start logging...",
+        cli_arg = ?cli_arg
+    );
 
     // Check analytics reporting.
-    if cli_arg.global_options.no_analytics {
+    if cli_arg.logging_and_analytics_args.no_analytics {
         report_analytics::disable();
     }
 
     upgrade_check::start_task_to_check_if_upgrade_is_needed();
     report_analytics::start_task_to_generate_event(
         String::new(),
-        AnalyticsAction::EdiAppStart,
+        AnalyticsAction::AppStart(env!("CARGO_BIN_NAME")),
     );
 
     // Open the editor.
-    let res = match cli_arg.file_paths.len() {
-        0 => {
+    let res = match cli_arg.file_paths.as_slice() {
+        // No file argument: open a new buffer.
+        [] => {
             report_analytics::start_task_to_generate_event(
                 String::new(),
                 AnalyticsAction::EdiFileNew,
             );
             launcher::try_run_app(None).await
         }
-        1 => {
+
+        // Single file argument: open it directly.
+        [file_path] => {
             report_analytics::start_task_to_generate_event(
                 String::new(),
                 AnalyticsAction::EdiFileOpenSingle,
             );
-            let maybe_file_path = Some(cli_arg.file_paths[0].as_str());
-            launcher::try_run_app(maybe_file_path).await
+            launcher::try_run_app(Some(file_path)).await
         }
-        _ => {
-            if let Some(ref file_path) =
-                ui_templates::handle_multiple_files_not_supported_yet(cli_arg).await
-            {
-                report_analytics::start_task_to_generate_event(
-                    String::new(),
-                    AnalyticsAction::EdiFileOpenMultiple,
-                );
-                launcher::try_run_app(Some(file_path)).await
-            } else {
-                Ok(())
+
+        // Multiple file arguments: prompt the user to pick one file.
+        [_, _, ..] => {
+            match ui_templates::handle_multiple_files_not_supported_yet(cli_arg).await {
+                Some(file_path) => {
+                    report_analytics::start_task_to_generate_event(
+                        String::new(),
+                        AnalyticsAction::EdiFileOpenMultiple,
+                    );
+                    launcher::try_run_app(Some(&file_path)).await
+                }
+                None => Ok(()),
             }
         }
     };
@@ -78,7 +79,7 @@ async fn main_impl() -> ExitCode {
         Err(error) => {
             report_analytics::start_task_to_generate_event(
                 String::new(),
-                AnalyticsAction::EdiFailedToRun,
+                AnalyticsAction::AppFailedToRun(env!("CARGO_BIN_NAME")),
             );
             report_unrecoverable_error(
                 env!("CARGO_BIN_NAME"),
@@ -89,9 +90,7 @@ async fn main_impl() -> ExitCode {
     };
 
     // Stop logging.
-    enable_logging.then(|| {
-        tracing::debug!(message = "Stop logging...");
-    });
+    tracing::debug!(message = "Stop logging...");
 
     exit_code
 }

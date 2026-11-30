@@ -2042,8 +2042,11 @@ pub(in crate::self_upgrade) fn spawn_deferred_check_thread(
     - `edi`: `upgrade_journey!(UserFeedbackChannel::Stdout, cli_arg.upgrade_args).start()`
     - `env-source`:
       `upgrade_journey!(UserFeedbackChannel::Stderr, cli_arg.upgrade_args).start()`
-- [ ] Refactor `cmdr/src/analytics_client/upgrade_check.rs` and `ui_str.rs` to delegate to
-      `crate::self_upgrade::*`.
+- [ ] Retire legacy upgrade logic in `cmdr/src/analytics_client/upgrade_check.rs` and
+      `cmdr/src/analytics_client/ui_str.rs` (delegating upgrades to `crate::self_upgrade::*`),
+      move `goodbye_greetings` into `cmdr/src/common/` next to `bin_emojis` /
+      `get_bin_emoji`, and unify duplicate `get_self_bin_name()` /
+      `get_current_bin_name()` into one helper in `cmdr/src/common/`.
 - [ ] Run `cmdr` unit tests and verify `giti`, `edi`, and `env-source` compile and
       function.
 - [ ] **Mandatory manual review:** Verify every file modified in this phase for correct

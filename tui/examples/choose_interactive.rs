@@ -28,16 +28,17 @@ async fn try_main_impl() -> miette::Result<()> {
     let size = try_get_size()?;
 
     throws!({
-        let _log_guard = DEBUG_CHOOSE.then(|| {
-            let guard =
-                try_initialize_logging_global(tracing_core::LevelFilter::DEBUG).ok();
-            // % is Display, ? is Debug.
-            tracing::debug!(
-                message = "Start logging...",
-                window_size = ?size
-            );
-            guard
-        });
+        let log_level = if DEBUG_CHOOSE {
+            tracing_core::LevelFilter::DEBUG
+        } else {
+            tracing_core::LevelFilter::OFF
+        };
+        let _log_guard = try_initialize_logging_global(log_level).ok();
+        // % is Display, ? is Debug.
+        tracing::debug!(
+            message = "Start logging...",
+            window_size = ?size
+        );
 
         // Get display size.
         let max_width_col_count = **size.col_width;
@@ -125,10 +126,8 @@ async fn try_main_impl() -> miette::Result<()> {
             }
         }
 
-        DEBUG_CHOOSE.then(|| {
-            // % is Display, ? is Debug.
-            tracing::debug!(message = "Stop logging...");
-        });
+        // % is Display, ? is Debug.
+        tracing::debug!(message = "Stop logging...");
     });
 }
 
