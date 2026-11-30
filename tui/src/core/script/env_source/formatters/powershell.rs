@@ -16,7 +16,7 @@ use super::super::diff::EnvDiffChunk;
 /// In [PowerShell], output can be evaluated via `Invoke-Expression`:
 ///
 /// ```powershell
-/// env-source -i script.bat -o powershell | Invoke-Expression
+/// env-source --input-file script.bat --output-format powershell | Invoke-Expression
 /// ```
 ///
 /// [PowerShell]: https://learn.microsoft.com/powershell/

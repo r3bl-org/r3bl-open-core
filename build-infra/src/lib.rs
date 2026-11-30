@@ -143,14 +143,15 @@
 //! cargo rustdoc-fmt --fences-only
 //! ```
 //!
-//! **Verbose output**:
+//! **Debug logging to file**:
 //! ```bash
-//! cargo rustdoc-fmt --verbose
+//! cargo rustdoc-fmt --enable-logging
+//! cargo rustdoc-fmt --enable-logging --log-file /tmp/rustdoc_fmt.log
 //! ```
 //!
 //! **Combine options**:
 //! ```bash
-//! cargo rustdoc-fmt --check --verbose src/
+//! cargo rustdoc-fmt --check --enable-logging src/
 //! ```
 //!
 //! ## What It Does
@@ -243,7 +244,7 @@
 //!
 //! ```yaml
 //! - name: Check rustdoc formatting
-//!   run: cargo rustdoc-fmt --check --verbose
+//!   run: cargo rustdoc-fmt --check
 //! ```
 //!
 //! # Architecture

@@ -51,20 +51,6 @@ impl From<bool> for ExecutionMode {
     }
 }
 
-/// Output verbosity level for the formatter.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Verbosity {
-    /// Standard concise output.
-    #[default]
-    Quiet,
-    /// Detailed diagnostic output.
-    Verbose,
-}
-
-impl From<bool> for Verbosity {
-    fn from(verbose: bool) -> Self { if verbose { Self::Verbose } else { Self::Quiet } }
-}
-
 /// Configuration options for formatting operations.
 #[derive(Debug, Clone, Default)]
 pub struct FormatOptions {
@@ -85,9 +71,6 @@ pub struct FormatOptions {
 
     /// Whether to apply changes or only check formatting.
     pub mode: ExecutionMode,
-
-    /// Output verbosity level.
-    pub verbosity: Verbosity,
 }
 
 /// Indicates whether a `CST` formatting pass modified any nodes.
@@ -145,9 +128,6 @@ mod tests {
 
         assert_eq!(ExecutionMode::from(false), ExecutionMode::ApplyChanges);
         assert_eq!(ExecutionMode::from(true), ExecutionMode::CheckOnly);
-
-        assert_eq!(Verbosity::from(false), Verbosity::Quiet);
-        assert_eq!(Verbosity::from(true), Verbosity::Verbose);
     }
 
     #[test]

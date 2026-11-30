@@ -109,8 +109,9 @@
 //! - To delete one or more branches in your repo run `giti branch delete`.
 //! - To checkout a branch run `giti branch checkout`.
 //! - To create a new branch run `giti branch new`.
-//! - If you want to generate log output for `giti`, run `giti -l`. For example, `giti -l
-//!   branch delete`. To view this log output run `fish run.fish log`.
+//! - If you want to generate log output for `giti`, run `giti --enable-logging`. For
+//!   example, `giti --enable-logging branch delete`. To view this log output run
+//!   `fish run.fish log`.
 //!
 //! # Run `edi` binary target
 //!
@@ -125,8 +126,9 @@
 //! - Run `edi` from anywhere on your system.
 //! - Try `edi --help` to see the available commands.
 //! - To open an existing file, run `edi <file_name>`. For example, `edi README.md`.
-//! - If you want to generate log output for `edi`, run `edi -l`. For example, `edi -l
-//!   README.md`. To view this log output run `fish run.fish log`.
+//! - If you want to generate log output for `edi`, run `edi --enable-logging`. For
+//!   example, `edi --enable-logging README.md`. To view this log output run
+//!   `fish run.fish log`.
 //!
 //! # Run `env-source` binary target
 //!

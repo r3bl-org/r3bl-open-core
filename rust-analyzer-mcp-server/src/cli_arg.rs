@@ -32,14 +32,13 @@ pub struct CLIArg {
     pub positional_workspace: Option<PathBuf>,
 
     /// Explicit workspace root directory path.
-    #[arg(short = 'w', long = "workspace", value_name = "PATH")]
+    #[arg(long = "workspace", value_name = "PATH")]
     pub workspace: Option<PathBuf>,
 
     /// Log level filter for [`stderr`] or log file.
     ///
     /// [`stderr`]: std::io::stderr
     #[arg(
-        short = 'l',
         long = "log-level",
         value_enum,
         default_value_t = LogLevel::Info,
@@ -56,7 +55,7 @@ impl CLIArg {
     /// Resolves the effective workspace root path.
     ///
     /// Priority order:
-    /// 1. Explicit `--workspace` / `-w` flag.
+    /// 1. Explicit `--workspace` flag.
     /// 2. Positional `[WORKSPACE_PATH]` argument.
     /// 3. Current working directory fallback (`.`).
     #[must_use]
@@ -125,9 +124,14 @@ impl From<LogLevel> for LevelFilter {
 mod tests {
     use super::*;
     use clap::CommandFactory;
+    use r3bl_cmdr::assert_no_custom_short_flags;
 
     #[test]
-    fn verify_cli_schema() { CLIArg::command().debug_assert(); }
+    fn verify_cli_schema() {
+        let cmd = CLIArg::command();
+        assert_no_custom_short_flags(&cmd);
+        cmd.debug_assert();
+    }
 
     #[test]
     fn test_default_cli_args() {
@@ -173,17 +177,6 @@ mod tests {
         assert_eq!(
             cli_arg.resolve_workspace_path(),
             PathBuf::from("/explicit/workspace")
-        );
-
-        let cli_arg_short =
-            CLIArg::parse_from(["rust-analyzer-mcp-server", "-w", "/short/workspace"]);
-        assert_eq!(
-            cli_arg_short.workspace,
-            Some(PathBuf::from("/short/workspace"))
-        );
-        assert_eq!(
-            cli_arg_short.resolve_workspace_path(),
-            PathBuf::from("/short/workspace")
         );
     }
 

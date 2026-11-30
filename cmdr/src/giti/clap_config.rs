@@ -84,8 +84,13 @@ pub enum BranchSubcommand {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::assert_no_custom_short_flags;
     use clap::CommandFactory;
 
     #[test]
-    fn verify_cli_schema() { CLIArg::command().debug_assert(); }
+    fn verify_cli_schema() {
+        let cmd = CLIArg::command();
+        assert_no_custom_short_flags(&cmd);
+        cmd.debug_assert();
+    }
 }

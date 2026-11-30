@@ -9,8 +9,9 @@ use crate::cargo_rustdoc_fmt::{constants::{DEFAULT_SKIP_FOLDER_MATCH,
                                            NEGATIVE_NUMBER_PREFIX, RANGE_DELIMITERS,
                                            RUST_FILE_EXTENSION},
                                types::{EditorLineNum, ExecutionMode, FormatOptions,
-                                       PassPolicy, Verbosity, editor_line_num}};
+                                       PassPolicy, editor_line_num}};
 use clap::Parser;
+use r3bl_cmdr::LoggingAndAnalyticsCLIArgs;
 use r3bl_tui::{CRow, ok};
 use std::{num::IntErrorKind, ops::RangeInclusive, path::PathBuf};
 
@@ -36,7 +37,7 @@ use std::{num::IntErrorKind, ops::RangeInclusive, path::PathBuf};
 #[allow(clippy::struct_excessive_bools)]
 pub struct CLIArg {
     /// Check formatting without modifying files
-    #[arg(long, short = 'c')]
+    #[arg(long)]
     pub check: bool,
 
     /// Only format tables (skip link conversion, term linking, and code fence
@@ -63,12 +64,8 @@ pub struct CLIArg {
     #[arg(long, value_name = "PATH")]
     pub terms_file: Option<PathBuf>,
 
-    /// Verbose output
-    #[arg(long, short = 'v')]
-    pub verbose: bool,
-
     /// Format entire workspace instead of git-changed files
-    #[arg(long, short = 'w')]
+    #[arg(long)]
     pub workspace: bool,
 
     /// Skip running cargo fmt on modified files
@@ -76,7 +73,7 @@ pub struct CLIArg {
     pub skip_cargo_fmt: bool,
 
     /// Show which files would be processed without making changes
-    #[arg(long, short = 'd')]
+    #[arg(long)]
     pub dry_run: bool,
 
     /// Skip files whose path components contain any of these substrings
@@ -106,6 +103,9 @@ pub struct CLIArg {
     /// --workspace).
     #[arg(value_name = "PATH")]
     pub paths: Vec<PathBuf>,
+
+    #[command(flatten)]
+    pub logging_and_analytics_args: LoggingAndAnalyticsCLIArgs,
 }
 
 /// Error returned when [`CLIArg::try_validate`] detects invalid CLI arguments.
@@ -195,7 +195,6 @@ impl CLIArg {
             normalize_fences,
             line_range: self.lines_force.clone(),
             mode: ExecutionMode::from(self.check),
-            verbosity: Verbosity::from(self.verbose),
         }
     }
 }
@@ -312,11 +311,16 @@ pub enum LineRangeError {
 mod tests {
     use super::*;
     use clap::CommandFactory;
+    use r3bl_cmdr::assert_no_custom_short_flags;
     use r3bl_tui::c_row;
     use tempfile::TempDir;
 
     #[test]
-    fn verify_cli_schema() { CLIArg::command().debug_assert(); }
+    fn verify_cli_schema() {
+        let cmd = CLIArg::command();
+        assert_no_custom_short_flags(&cmd);
+        cmd.debug_assert();
+    }
 
     #[test]
     fn test_cli_defaults() {
@@ -330,7 +334,36 @@ mod tests {
         assert_eq!(opts.normalize_fences, PassPolicy::Enabled);
         assert!(opts.line_range.is_none());
         assert_eq!(opts.mode, ExecutionMode::ApplyChanges);
-        assert_eq!(opts.verbosity, Verbosity::Quiet);
+        assert!(!cli.logging_and_analytics_args.enable_logging);
+        assert_eq!(cli.logging_and_analytics_args.maybe_log_file, None);
+    }
+
+    #[test]
+    fn test_log_file_requires_enable_logging_in_cargo_rustdoc_fmt() {
+        let res_without_enable_logging = CLIArg::try_parse_from([
+            "cargo-rustdoc-fmt",
+            "--log-file",
+            "/tmp/rustdoc_fmt.log",
+        ]);
+        assert!(
+            res_without_enable_logging.is_err(),
+            "`--log-file` without `--enable-logging` must fail in clap"
+        );
+
+        let parsed = CLIArg::try_parse_from([
+            "cargo-rustdoc-fmt",
+            "--enable-logging",
+            "--log-file",
+            "/tmp/rustdoc_fmt.log",
+            "--check",
+        ])
+        .expect("`--enable-logging --log-file` should parse in cargo-rustdoc-fmt");
+        assert!(parsed.logging_and_analytics_args.enable_logging);
+        assert_eq!(
+            parsed.logging_and_analytics_args.maybe_log_file.as_deref(),
+            Some("/tmp/rustdoc_fmt.log")
+        );
+        assert!(parsed.check);
     }
 
     #[test]

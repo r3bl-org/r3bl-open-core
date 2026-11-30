@@ -20,7 +20,17 @@ fn main() -> ExitCode {
     // Initialize structured tracing writing to stderr or file based on CLI args.
     // Note: stdout is exclusively reserved for JSON-RPC MCP message transport.
     let tracing_config = cli_arg.to_tracing_config();
-    let _log_guard = try_initialize_logging_global(tracing_config);
+    let res_log_guard = try_initialize_logging_global(tracing_config);
+    let _log_guard = match res_log_guard {
+        Ok(guard) => guard,
+        Err(error) => {
+            return report_unrecoverable_error(
+                env!("CARGO_BIN_NAME"),
+                Some(R3BL_OPEN_CORE_ISSUES_URL),
+                error,
+            );
+        }
+    };
 
     // Resolve workspace directory path.
     let workspace_path = cli_arg.resolve_workspace_path();

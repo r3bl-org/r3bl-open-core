@@ -3,7 +3,7 @@
 use crate::LoggingAndAnalyticsCLIArgs;
 use clap::Parser;
 
-/// More info: <https://docs.rs/clap/latest/clap/_derive/_tutorial/chapter_2/index.html>
+/// More info: <https://docs.rs/clap/latest/clap/_derive/_tutorial/index.html>
 #[derive(Debug, Parser)]
 #[command(bin_name = "edi")]
 #[command(
@@ -28,8 +28,13 @@ pub struct CLIArg {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::assert_no_custom_short_flags;
     use clap::CommandFactory;
 
     #[test]
-    fn verify_cli_schema() { CLIArg::command().debug_assert(); }
+    fn verify_cli_schema() {
+        let cmd = CLIArg::command();
+        assert_no_custom_short_flags(&cmd);
+        cmd.debug_assert();
+    }
 }

@@ -16,7 +16,7 @@ use super::super::diff::EnvDiffChunk;
 /// In [Fish shell], output can be piped directly into `source`:
 ///
 /// ```fish
-/// env-source -i ~/.profile -o fish | source
+/// env-source --input-file ~/.profile --output-format fish | source
 /// ```
 ///
 /// [Fish shell]: https://fishshell.com

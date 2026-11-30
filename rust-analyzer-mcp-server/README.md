@@ -96,12 +96,12 @@ claude mcp add rust-analyzer -- rust-analyzer-mcp-server
 ## CLI Options
 
 ```text
-Usage: rust-analyzer-mcp-server [OPTIONS]
+Usage: rust-analyzer-mcp-server [OPTIONS] [WORKSPACE_PATH]
 
 Options:
-  -w, --workspace <PATH>   Root directory of the Rust workspace [default: current directory]
-  -l, --log-level <LEVEL>  Logging verbosity (off, error, warn, info, debug, trace) [default: off]
-  -f, --log-file <PATH>    File path for structured log output [default: stderr]
+      --workspace <PATH>   Root directory of the Rust workspace [default: current directory]
+      --log-level <LEVEL>  Logging verbosity (off, error, warn, info, debug, trace) [default: info]
+      --log-file <PATH>    File path for structured log output [default: stderr]
   -h, --help               Print help
   -V, --version            Print version
 ```

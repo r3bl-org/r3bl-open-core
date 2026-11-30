@@ -191,8 +191,16 @@ impl From<UpgradeCLIArgs> for UpgradePolicy {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use clap::Parser;
+    use crate::assert_no_custom_short_flags;
+    use clap::{CommandFactory, Parser};
     use r3bl_tui::assert_eq2;
+
+    #[test]
+    fn verify_cli_schema() {
+        let cmd = UpgradeCLIArgs::command();
+        assert_no_custom_short_flags(&cmd);
+        cmd.debug_assert();
+    }
 
     fn parse_policy(argv: &[&str]) -> UpgradePolicy {
         let upgrade_args = UpgradeCLIArgs::try_parse_from(argv).unwrap();
