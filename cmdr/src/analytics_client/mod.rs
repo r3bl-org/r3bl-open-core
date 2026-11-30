@@ -2,6 +2,7 @@
 
 // Attach.
 pub mod analytics_action;
+mod cli_arg;
 pub mod proxy_machine_id;
 pub mod report_analytics;
 pub mod ui_str;
@@ -9,6 +10,7 @@ pub mod upgrade_check;
 
 // Re-export.
 pub use analytics_action::*;
+pub use cli_arg::*;
 pub use proxy_machine_id::*;
 pub use report_analytics::*;
 pub use ui_str::*;

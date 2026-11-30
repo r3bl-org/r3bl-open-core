@@ -724,9 +724,9 @@ fish run.fish install-cargo-tools
   `cargo-readme`, `lychee`
 - **Language Server Components**: `rust-analyzer` component, `rust-src`
 
-**From local source (via `cargo install --path`):**
+**From local source (via `cargo install --path` or `fish run.fish install-all`):**
 
-- **cmdr**: `edi`, `giti`, `rc`, `env-source` binaries (calls `run.fish install-cmdr`)
+- **cmdr**: `edi`, `giti`, `env-source` binaries (calls `run.fish install-cmdr`)
 - **build-infra**: `cargo-rustdoc-fmt` (calls `run.fish install-build-infra`)
 - **rust-analyzer-mcp-server**: `rust-analyzer-mcp-server` MCP binary (calls
   `run.fish install-rust-analyzer-mcp-server`)
@@ -905,8 +905,10 @@ fish run.fish
 | `fish run.fish cov <pkg> [test] [file] [--html]`       | Run targeted `cargo-llvm-cov` with filtered output (or `--html` in browser)             |
 | `fish run.fish install-cargo-tools`                    | Install all dev tools (`crates.io` + local source packages)                             |
 | `fish run.fish update-cargo-tools`                     | Update all tools (`crates.io` + rebuild local source packages)                          |
-| `fish run.fish install-cmdr`                           | Install `cmdr` binaries (`edi`, `giti`, `rc`, `env-source`) from source                 |
+| `fish run.fish install-all`                            | Install all workspace binaries (`cmdr`, `build-infra`, `rust-analyzer-mcp-server`)      |
+| `fish run.fish install-cmdr`                           | Install `cmdr` binaries (`edi`, `giti`, `env-source`) from source                       |
 | `fish run.fish install-build-infra`                    | Install `build-infra` tools (`cargo-rustdoc-fmt`) from source                           |
+| `fish run.fish install-rust-analyzer-mcp-server`       | Install `rust-analyzer-mcp-server` MCP binary from source                               |
 | `fish run.fish test-watch [pattern]`                   | Watch for file changes and run specific test                                            |
 | `fish run.fish examples`                               | Run TUI examples interactively                                                          |
 | `fish run.fish examples-flamegraph-svg`                | Generate SVG flamegraph for performance analysis                                        |

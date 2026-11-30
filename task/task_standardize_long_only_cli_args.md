@@ -10,10 +10,10 @@ ahead of the v0.8.0 breaking release.
 ### Architectural Rationale
 
 1. **Zero global collision surface for flattened shared args**: Composable `clap::Args`
-   structs (`UpgradeCLIArgs`, `LoggingAndAnalyticsCLIArgs`, and future `AnalyticsCLIArgs`)
-   use `#[command(flatten)]` and `global = true` across subcommand-driven and
-   single-purpose binaries alike. Long-only flags eliminate short-letter collisions across
-   all subcommands and future binaries.
+   structs (`UpgradeCLIArgs`, `LoggingCLIArgs`, and `AnalyticsCLIArgs`) use
+   `#[command(flatten)]` and `global = true` across subcommand-driven and single-purpose
+   binaries alike. Long-only flags eliminate short-letter collisions across all
+   subcommands and future binaries.
 2. **No cross-binary semantic drift**: Today `-l` means `--enable-logging` in `edi`/`giti`
    and `--log-level` in `rust-analyzer-mcp-server`, while `-w` is a boolean in
    `cargo-rustdoc-fmt` and a `<PATH>` option in `rust-analyzer-mcp-server`. Long-only
@@ -156,30 +156,55 @@ across published binaries.
 
 ### Phase 6: Uniform Tracing in `env-source` and `cargo-rustdoc-fmt`
 
-Flatten `LoggingAndAnalyticsCLIArgs` into `env-source` and `cargo-rustdoc-fmt`, replace
+Flatten shared logging flags into `env-source` and `cargo-rustdoc-fmt`, replace
 `cargo-rustdoc-fmt`'s `--verbose` + `println!` diagnostics with structured `tracing`
 events, and codify the binary logging convention into `.agents/skills/`.
 
-- [x] Flatten `LoggingAndAnalyticsCLIArgs` into `cmdr/src/env_source/clap_config.rs` with
-      unit tests, and wire fail-fast `try_initialize_logging_global` (holding `_log_guard`
-      across `report_unrecoverable_error`) and `report_analytics::disable()` in
-      `cmdr/src/bin/env-source.rs`.
+- [x] Flatten `LoggingCLIArgs` into `cmdr/src/env_source/clap_config.rs` with unit tests,
+      and wire fail-fast `try_initialize_logging_global` (holding `_log_guard` across
+      `report_unrecoverable_error`) in `cmdr/src/bin/env-source.rs`.
 - [x] Add `tracing = "0.1.41"` to `build-infra/Cargo.toml`; remove `--verbose` and dead
       `Verbosity` from `build-infra/src/cargo_rustdoc_fmt/cli_arg.rs`, `types.rs`, and
-      `processor.rs`; flatten `LoggingAndAnalyticsCLIArgs` into `CLIArg` with unit tests.
+      `processor.rs`; flatten `LoggingCLIArgs` into `CLIArg` with unit tests.
 - [x] Remove `verbose: bool` from `try_run_cargo_fmt(files: &[PathBuf])` in
       `build-infra/src/common/run_cargo_fmt.rs` and convert verbose `println!` calls in
       `run_cargo_fmt.rs` and `build-infra/src/bin/cargo-rustdoc-fmt.rs` to un-gated
       structured `tracing::debug!` events; wire fail-fast `try_initialize_logging_global`
-      and `report_analytics::disable()` in `cargo-rustdoc-fmt.rs`.
+      in `cargo-rustdoc-fmt.rs`.
 - [x] Update CLI docs in `build-infra/src/lib.rs`, `build-infra/README.md`, and
-      `cmdr/src/common/logging_and_analytics_cli_args.rs`; reinstall `cargo-rustdoc-fmt`
-      via `cargo install --path build-infra --force`.
+      `cmdr/src/common/logging_cli_args.rs`; reinstall `cargo-rustdoc-fmt` via
+      `cargo install --path build-infra --force`.
 - [x] Codify compile-time `DEBUG_*` vs. runtime CLI tracing and the standard binary
       logging/entry-point convention in `.agents/skills/write-structured-tracing/SKILL.md`
       (automatically pulled into `~/github/r3bl-base/`).
 
-### Phase 7: Quality Checks and Final Verification
+### Phase 7: Split `LoggingCLIArgs` / `AnalyticsCLIArgs` and Standardize Across All 5 Binaries
+
+Split `LoggingAndAnalyticsCLIArgs` into composable single-responsibility structs matching
+`UpgradeCLIArgs`, and flatten **both** `LoggingCLIArgs` and `AnalyticsCLIArgs` across all
+5 published binaries (`edi`, `giti`, `env-source`, `cargo-rustdoc-fmt`, and
+`rust-analyzer-mcp-server`) so every binary exposes the exact same `--enable-logging`,
+`--log-file <PATH>`, and `--no-analytics` flags with zero per-binary special cases.
+
+- [x] Split `cmdr/src/common/logging_and_analytics_cli_args.rs` into
+      `cmdr/src/common/logging_cli_args.rs` (`LoggingCLIArgs`),
+      `cmdr/src/common/cli_arg_guards.rs` (`assert_no_custom_short_flags`), and
+      `cmdr/src/analytics_client/cli_arg.rs` (`AnalyticsCLIArgs`); re-export all three
+      from `r3bl_cmdr`.
+- [x] Replace `rust-analyzer-mcp-server`'s bespoke `--log-level` / `--log-file` and
+      `LogLevel` enum with flattened `LoggingCLIArgs` + `AnalyticsCLIArgs` in
+      `rust-analyzer-mcp-server/src/cli_arg.rs`; wire standard `Start logging...` /
+      `Stop logging...` and `report_analytics::disable()` in
+      `rust-analyzer-mcp-server/src/main.rs`; update `rust-analyzer-mcp-server/README.md`.
+- [x] Flatten `AnalyticsCLIArgs` + `report_analytics::disable()` in `edi`, `giti`,
+      `env-source`, and `cargo-rustdoc-fmt` (actual sync event emission in `env-source`,
+      `cargo-rustdoc-fmt`, and `rust-analyzer-mcp-server` follows in
+      `task/task_remove_tokio.md` Step 6.5).
+- [x] Update `AGENTS.md`, `.agents/skills/write-structured-tracing/SKILL.md`, and
+      `task/task_remove_tokio.md` Step 6.5; reinstall `build-infra` and
+      `rust-analyzer-mcp-server`.
+
+### Phase 8: Quality Checks and Final Verification
 
 - [ ] Run `./check.fish --fmt` and `./check.fish --full` (via subagent with
       `BypassSandbox: true`). (Note: `./check.fish --fmt`, `check`, `build`, `tests`,
@@ -190,19 +215,24 @@ events, and codify the binary logging convention into `.agents/skills/`.
 
 ### Mandatory Manual Review
 
-Verify every file modified across Phases 1 through 7 before moving this task file to
+Verify every file modified across Phases 1 through 8 before moving this task file to
 `task/done/`:
 
-- [ ] **Policy and skills:**
-    - [ ] `AGENTS.md`
-    - [ ] `.agents/skills/write-structured-tracing/SKILL.md`
-    - [ ] `~/github/r3bl-base/AGENTS.md`
+- [x] **Policy and skills:**
+    - [x] `AGENTS.md`
+    - [x] `.agents/skills/write-structured-tracing/SKILL.md`
+    - [x] `~/github/r3bl-base/AGENTS.md`
 - [ ] **`tui/`:**
-    - [ ] `tui/src/core/log/rolling_file_appender_impl.rs`
+    - [x] `tui/src/core/log/rolling_file_appender_impl.rs`
     - [ ] `tui/src/core/script/env_source/formatters/fish.rs`
     - [ ] `tui/src/core/script/env_source/formatters/powershell.rs`
 - [ ] **`cmdr/`:**
-    - [ ] `cmdr/src/common/logging_and_analytics_cli_args.rs`
+    - [ ] `cmdr/src/common/mod.rs`
+    - [ ] `cmdr/src/common/logging_and_analytics_cli_args.rs` (deleted)
+    - [ ] `cmdr/src/common/logging_cli_args.rs`
+    - [ ] `cmdr/src/common/cli_arg_guards.rs`
+    - [ ] `cmdr/src/analytics_client/mod.rs`
+    - [ ] `cmdr/src/analytics_client/cli_arg.rs`
     - [ ] `cmdr/src/edi/clap_config.rs`
     - [ ] `cmdr/src/giti/clap_config.rs`
     - [ ] `cmdr/src/env_source/clap_config.rs`
@@ -225,5 +255,7 @@ Verify every file modified across Phases 1 through 7 before moving this task fil
     - [ ] `build-infra/src/bin/cargo-rustdoc-fmt.rs`
     - [ ] `build-infra/src/lib.rs`
     - [ ] `build-infra/README.md`
-- [ ] **Task file:**
+- [ ] **Task files:**
     - [ ] `task/task_standardize_long_only_cli_args.md`
+    - [ ] `task/task_remove_tokio.md`
+    - [ ] `task/task_prepare_v0_8_0_meta_task.md`

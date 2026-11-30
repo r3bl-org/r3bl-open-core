@@ -40,10 +40,12 @@ pub enum OutputFormat {
     /// [Fish] shell syntax (`set -gx KEY 'VAL';`).
     ///
     /// [Fish]: https://fishshell.com/
+    #[value(help = "Fish shell syntax (`set -gx KEY 'VAL';`)")]
     Fish,
     /// [PowerShell] syntax (`$env:KEY = 'VAL';`).
     ///
     /// [PowerShell]: https://learn.microsoft.com/en-us/powershell/
+    #[value(help = "PowerShell syntax (`$env:KEY = 'VAL';`)")]
     Powershell,
     /// JSON format.
     Json,

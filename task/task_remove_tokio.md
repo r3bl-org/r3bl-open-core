@@ -986,29 +986,31 @@ Update downstream workspace crates (`cmdr` and `build-infra`, including `edi`, `
       calls.
     - Remove `tokio`, `futures-util`, and `reqwest` from `cmdr/Cargo.toml`.
 - [ ] **Step 6.5: Wire Sync `report_analytics` Across All Published Binaries**
-    - Extract a composable `AnalyticsCLIArgs` (`-n` / `--no-analytics`) flattened by
-      `LoggingAndAnalyticsCLIArgs` so binaries with different logging flags can opt into
-      `--no-analytics` without `-l` flag collisions.
-    - Wire `AnalyticsCLIArgs` and sync `report_analytics` (`AppStart`, `AppFirstRun`,
-      `AppFailedToRun`, and relevant command/error events using `env!("CARGO_BIN_NAME")`),
-      plus atomic per-binary 0-byte first-run marker (`<cache_dir>/r3bl/first_run/<bin>`)
-      and `MachineIdProxyCreate(&'static str)` attribution (recording which binary first
+    - *(Done in `task/task_standardize_long_only_cli_args.md` Phase 7: `AnalyticsCLIArgs`
+      is already extracted in `cmdr/src/analytics_client/cli_arg.rs` and flattened with
+      `report_analytics::disable()` across all 5 published binaries.)*
+    - **Opt-out ordering guard**: Ensure every newly added
+      `report_analytics::start_task_to_generate_event(...)` call executes strictly
+      **after** `if cli_arg.analytics_args.no_analytics { report_analytics::disable(); }`
+      so `--no-analytics` suppresses all events once `ANALYTICS_REPORTING_ENABLED` is
+      flipped to `true`.
+    - Wire sync `report_analytics` (`AppStart`, `AppFirstRun`, `AppFailedToRun`, and
+      relevant command/error events using `env!("CARGO_BIN_NAME")`), plus atomic
+      per-binary 0-byte first-run marker (`<cache_dir>/r3bl/first_run/<bin>`) and
+      `MachineIdProxyCreate(&'static str)` attribution (recording which binary first
       created `proxy_machine_id`) into all published workspace binaries (including `giti`,
       `edi`, and the remaining binaries below):
-        - `rust-analyzer-mcp-server` (`rust-analyzer-mcp-server/src/main.rs` &
-          `cli_arg.rs`)
-        - `cargo-rustdoc-fmt` (`build-infra/src/bin/cargo-rustdoc-fmt.rs` &
-          `build-infra/src/cargo_rustdoc_fmt/cli_arg.rs`)
-        - `env-source` (`cmdr/src/bin/env-source.rs` &
-          `cmdr/src/env_source/clap_config.rs` — keep shell-startup latency unaffected,
-          e.g., non-blocking / cooldown-gated dispatch, and never touch `stdout`)
+        - `rust-analyzer-mcp-server` (`rust-analyzer-mcp-server/src/main.rs`)
+        - `cargo-rustdoc-fmt` (`build-infra/src/bin/cargo-rustdoc-fmt.rs`)
+        - `env-source` (`cmdr/src/bin/env-source.rs` — keep shell-startup latency
+          unaffected, e.g., non-blocking / cooldown-gated dispatch, and never touch
+          `stdout`)
 - [ ] **Step 6.6: Fast Local Verification**
     - Run `./check.fish --check`.
 - [ ] **Mandatory manual review:**
     - [ ] `build-infra/src/bin/cargo-rustdoc-fmt.rs`
     - [ ] `build-infra/src/cargo_rustdoc_fmt/cli_arg.rs`
     - [ ] `build-infra/Cargo.toml`
-    - [ ] `cmdr/src/common/logging_and_analytics_cli_args.rs`
     - [ ] `cmdr/src/bin/edi.rs`
     - [ ] `cmdr/src/bin/env-source.rs`
     - [ ] `cmdr/src/bin/giti.rs`

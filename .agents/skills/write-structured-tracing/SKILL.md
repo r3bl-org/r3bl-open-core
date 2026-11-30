@@ -24,10 +24,11 @@ a binary CLI lifecycle / diagnostic path:
   prevents subsystem chatter from flooding logs even when `--enable-logging` is active.
 - **Binary entry points & CLI diagnostics (un-gated, runtime CLI controlled)**: Lifecycle
   and operator-requested diagnostic logs in binary crates (`edi.rs`, `giti.rs`,
-  `env-source.rs`, `cargo-rustdoc-fmt.rs`, `run_cargo_fmt.rs`) MUST NOT be gated behind a
-  `const bool = false`, because doing so would defeat runtime CLI flags
-  (`--enable-logging`, `--log-file`, or `--log-level`). When logging is `OFF`, `tracing`'s
-  atomic `MAX_LEVEL_HINT` fast path skips event formatting with zero heap allocations.
+  `env-source.rs`, `cargo-rustdoc-fmt.rs`, `run_cargo_fmt.rs`,
+  `rust-analyzer-mcp-server/src/main.rs`) MUST NOT be gated behind a `const bool = false`,
+  because doing so would defeat runtime CLI flags (`--enable-logging` and `--log-file`).
+  When logging is `OFF`, `tracing`'s atomic `MAX_LEVEL_HINT` fast path skips event
+  formatting with zero heap allocations.
 
 ### Naming Convention (`DEBUG_<MODULE_NAME>`)
 
@@ -140,12 +141,14 @@ All published CLI/TUI binaries across `r3bl-open-core` and `r3bl-base` follow a 
 logging, CLI flag, and startup error-handling pattern:
 
 1. **Flatten Shared CLI Flags (Long-Only)**:
-    - Interactive/batch CLI and TUI binaries (`edi`, `giti`, `env-source`,
-      `cargo-rustdoc-fmt`) flatten `r3bl_cmdr::LoggingAndAnalyticsCLIArgs` via
-      `#[command(flatten)]`. This provides `--enable-logging`, `--log-file <PATH>`
-      (`requires = "enable_logging"`), and `--no-analytics` with zero custom short flags.
-    - Server daemons that log to `stderr` by default (such as `rust-analyzer-mcp-server`)
-      expose long-only `--log-level` and `--log-file` directly.
+    - All published CLI, TUI, and server binaries (`edi`, `giti`, `env-source`,
+      `cargo-rustdoc-fmt`, `rust-analyzer-mcp-server`) flatten both
+      `r3bl_cmdr::LoggingCLIArgs` (`--enable-logging`, `--log-file <PATH>` with
+      `requires = "enable_logging"`) and `r3bl_cmdr::AnalyticsCLIArgs` (`--no-analytics`)
+      via `#[command(flatten)]` with zero custom short flags.
+    - File-only opt-in logging keeps `stdout` and `stdin` completely uncorrupted for
+      pipe/protocol binaries (`env-source`, `rust-analyzer-mcp-server`) and avoids
+      spurious log files or `stderr` chatter when disabled.
     - Every binary's `verify_cli_schema()` test MUST invoke
       `r3bl_cmdr::assert_no_custom_short_flags(&cmd)` alongside `cmd.debug_assert()`.
 2. **Fail Fast on Logging Initialization Errors (Never `.ok()`)**:
@@ -165,15 +168,15 @@ logging, CLI flag, and startup error-handling pattern:
     - Emit `Start logging...` (with `cli_arg = ?cli_arg`) right after init and
       `Stop logging...` right before returning `exit_code`, each preceded by
       `// % is Display, ? is Debug.`.
-    - Disable analytics when `no_analytics` is set (`report_analytics::disable()`).
+    - Disable analytics when `cli_arg.analytics_args.no_analytics` is set
+      (`report_analytics::disable()`).
 
 ```rust
 let cli_arg = CLIArg::parse();
 
 // Start logging.
-let res_log_guard = try_initialize_logging_global(
-    cli_arg.logging_and_analytics_args.to_tracing_config(),
-);
+let res_log_guard =
+    try_initialize_logging_global(cli_arg.logging_args.to_tracing_config());
 let _log_guard = match res_log_guard {
     Ok(guard) => guard,
     Err(error) => {
@@ -187,7 +190,8 @@ let _log_guard = match res_log_guard {
 // % is Display, ? is Debug.
 tracing::debug!(message = "Start logging...", cli_arg = ?cli_arg);
 
-if cli_arg.logging_and_analytics_args.no_analytics {
+// Check analytics reporting.
+if cli_arg.analytics_args.no_analytics {
     report_analytics::disable();
 }
 

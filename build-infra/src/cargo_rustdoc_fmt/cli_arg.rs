@@ -11,7 +11,7 @@ use crate::cargo_rustdoc_fmt::{constants::{DEFAULT_SKIP_FOLDER_MATCH,
                                types::{EditorLineNum, ExecutionMode, FormatOptions,
                                        PassPolicy, editor_line_num}};
 use clap::Parser;
-use r3bl_cmdr::LoggingAndAnalyticsCLIArgs;
+use r3bl_cmdr::{AnalyticsCLIArgs, LoggingCLIArgs};
 use r3bl_tui::{CRow, ok};
 use std::{num::IntErrorKind, ops::RangeInclusive, path::PathBuf};
 
@@ -105,7 +105,10 @@ pub struct CLIArg {
     pub paths: Vec<PathBuf>,
 
     #[command(flatten)]
-    pub logging_and_analytics_args: LoggingAndAnalyticsCLIArgs,
+    pub logging_args: LoggingCLIArgs,
+
+    #[command(flatten)]
+    pub analytics_args: AnalyticsCLIArgs,
 }
 
 /// Error returned when [`CLIArg::try_validate`] detects invalid CLI arguments.
@@ -334,8 +337,9 @@ mod tests {
         assert_eq!(opts.normalize_fences, PassPolicy::Enabled);
         assert!(opts.line_range.is_none());
         assert_eq!(opts.mode, ExecutionMode::ApplyChanges);
-        assert!(!cli.logging_and_analytics_args.enable_logging);
-        assert_eq!(cli.logging_and_analytics_args.maybe_log_file, None);
+        assert!(!cli.logging_args.enable_logging);
+        assert_eq!(cli.logging_args.maybe_log_file, None);
+        assert!(!cli.analytics_args.no_analytics);
     }
 
     #[test]
@@ -358,9 +362,9 @@ mod tests {
             "--check",
         ])
         .expect("`--enable-logging --log-file` should parse in cargo-rustdoc-fmt");
-        assert!(parsed.logging_and_analytics_args.enable_logging);
+        assert!(parsed.logging_args.enable_logging);
         assert_eq!(
-            parsed.logging_and_analytics_args.maybe_log_file.as_deref(),
+            parsed.logging_args.maybe_log_file.as_deref(),
             Some("/tmp/rustdoc_fmt.log")
         );
         assert!(parsed.check);

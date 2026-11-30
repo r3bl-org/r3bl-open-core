@@ -1,6 +1,6 @@
 // Copyright (c) 2024-2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use crate::LoggingAndAnalyticsCLIArgs;
+use crate::{AnalyticsCLIArgs, LoggingCLIArgs};
 use clap::{Parser, Subcommand, ValueEnum};
 use r3bl_tui::ItemsOwned;
 
@@ -34,7 +34,10 @@ pub struct CLIArg {
     pub command: CLICommand,
 
     #[command(flatten)]
-    pub logging_and_analytics_args: LoggingAndAnalyticsCLIArgs,
+    pub logging_args: LoggingCLIArgs,
+
+    #[command(flatten)]
+    pub analytics_args: AnalyticsCLIArgs,
 }
 
 #[derive(Debug, Subcommand)]
