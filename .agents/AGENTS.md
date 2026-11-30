@@ -232,8 +232,9 @@ Use the 3-tier visibility terminology across coordinator `mod.rs` files:
   cross-folder `mod@crate::...` intra-doc links need path access. Always add a 1-line
   inline reason comment.
 - **`pub mod foo;` (Public / Inter-crate)**: Reserve strictly for intentional domain hubs
-  or non-globbed API namespaces. Never combine `pub mod` with `pub use foo::*;` or
-  `#[doc(inline)]` barrel shims.
+  or non-globbed API namespaces. Never combine `pub mod` with `pub use foo::*;` on
+  inner/feature modules (reserved solely for top-level crate-root domain hubs in `lib.rs`)
+  or add `#[doc(inline)]` barrel shims.
 
 Follow progressive-disclosure coordinator section ordering:
 

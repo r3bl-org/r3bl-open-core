@@ -1,6 +1,6 @@
 // Copyright (c) 2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use crate::get_self_bin_name;
+use crate::upgrade_check::get_self_bin_name;
 use r3bl_tui::{InlineString, inline_string};
 
 #[must_use]

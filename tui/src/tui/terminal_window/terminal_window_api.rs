@@ -146,7 +146,6 @@ impl TerminalWindow {
     /// [`stdout`]: std::io::stdout
     /// [`try_main_event_loop_impl()`]: crate::try_main_event_loop_impl()
     /// [interactive terminal application entry points]: crate#interactive-terminal-application-entry-points
-    #[must_use]
     pub fn try_main_event_loop<S, AS>(
         app: BoxedSafeApp<S, AS>,
         exit_keys: &[InputEvent],

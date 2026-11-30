@@ -2462,7 +2462,6 @@ dependencies = [
  "async-stream",
  "base64",
  "chrono",
- "clap",
  "colorgrad",
  "const_format",
  "copypasta",

@@ -669,8 +669,10 @@ When organizing modules, verify:
 - [ ] **Crate-wide (Intra-crate)** only when cousin folders, out-of-folder tests, or
       cross-folder `mod@crate::...` docs need path access, with a 1-line inline reason
       comment: `pub(crate) mod foo; // <reason>.`
-- [ ] **Public (Inter-crate)** (`pub mod`) ONLY for intentional domain hubs or explicit
-      non-globbed API namespaces (never combine with `pub use foo::*;` or `#[doc(inline)]`)
+- [ ] **Public (Inter-crate)** (`pub mod`) ONLY for explicit non-globbed API namespaces
+      (never combine with `pub use foo::*;` on inner/feature modules, and never add
+      `#[doc(inline)]` shims; combining `pub mod` + `pub use *;` is reserved solely for
+      intentional top-level crate-root domain hubs in `lib.rs`)
 - [ ] Top `#[macro_use]` block (when needed) placed first under
       `// Attach. Upward #[macro_use] propagation (must precede modules below that invoke their macros).`
       in textual macro-dependency order (never split by visibility)
@@ -702,10 +704,13 @@ What visibility tier should this module have?
 │  └─ NO (production module) → Continue...
 │
 ├─ Is the namespace meaningful to external users (domain hub or non-globbed leaf API)?
-│  (e.g., graphics vs audio vs physics, mouse_sgr, 100+ items, or feature flag boundary)
+│  (e.g., graphics vs audio vs physics, mouse_sgr, report_analytics, 100+ items, or feature flag boundary)
 │  │
-│  ├─ YES → Public (Inter-crate): never glob-re-exported
+│  ├─ YES → Public (Inter-crate):
 │  │         pub mod graphics;
+│  │         (Never glob-re-export on inner modules; only top-level crate-root domain hubs
+│  │          in `lib.rs` intentionally pair `pub mod` + `pub use *;` for flat prelude +
+│  │          browsable docs.rs subsystem pages.)
 │  │
 │  └─ NO → Keep out of external public API; re-export items under `// Re-export.` with `pub use`:
 │           │

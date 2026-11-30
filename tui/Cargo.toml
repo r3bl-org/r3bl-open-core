@@ -109,10 +109,6 @@ smallvec = { version = "1.15.0", features = [
     "const_new",
 ] }
 
-# Clap.
-# More info: https://stackoverflow.com/a/76131914/2085356
-clap = { version = "4.5.51", features = ["derive", "wrap_help", "help"] }
-
 # MISSING
 
 # Unicode, grapheme clusters.

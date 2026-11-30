@@ -8,7 +8,7 @@ use r3bl_tui::ItemsOwned;
 #[allow(clippy::needless_pass_by_value)]
 pub fn get_giti_command_subcommand_names(arg: CLICommand) -> ItemsOwned {
     match arg {
-        CLICommand::Branch { .. } => BranchSubcommand::value_variants()
+        CLICommand::Branch { .. } => BranchCLIValue::value_variants()
             .iter()
             .map(|subcommand| format!("{subcommand:?}").to_ascii_lowercase().into())
             .collect(),
@@ -56,7 +56,7 @@ pub enum CLICommand {
         )]
         /// Run this sub command with each selected item as an argument, if
         /// `maybe_branch_name` is not provided.
-        sub_cmd: Option<BranchSubcommand>,
+        sub_cmd: Option<BranchCLIValue>,
         #[arg(
             value_name = "branch_name",
             help = "Optional branch name to use with the sub command."
@@ -75,7 +75,7 @@ pub enum CLICommand {
 /// The ordering of these variants is important. The order in which they appear here is
 /// the order in which they are enumerated (and in some cases, displayed to the user).
 #[derive(Clone, Debug, ValueEnum)]
-pub enum BranchSubcommand {
+pub enum BranchCLIValue {
     #[clap(help = "Switch to the selected branch")]
     Checkout,
     #[clap(help = "Delete one or more selected branches")]

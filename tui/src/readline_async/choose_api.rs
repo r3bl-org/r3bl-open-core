@@ -7,7 +7,6 @@ use crate::{CalculateResizeHint, CaretVerticalViewportLocation, DEBUG_CHOOSE,
             TerminalNotInteractiveReason, TerminalSizeError, VPHeight, VPWidth, ch,
             fg_green, try_enter_event_loop_async, try_ensure_terminal_interactive,
             try_get_size, usize};
-use clap::ValueEnum;
 use std::{cmp::min, future::Future, pin::Pin};
 
 /// Errors that can occur while initializing or running the interactive [`try_choose`]
@@ -144,7 +143,6 @@ pub type ChooseFuture<'a> =
 /// [`ReadlineAsyncContext`]: crate::ReadlineAsyncContext
 /// [`stderr`]: std::io::stderr
 /// [interactive terminal application entry points]: crate#interactive-terminal-application-entry-points
-#[must_use]
 pub fn try_choose<'a>(
     arg_header: impl Into<Header>,
     arg_options_to_choose_from: impl Into<ItemsOwned>,
@@ -564,7 +562,7 @@ mod keypress_handler_helper {
 }
 
 #[derive(
-    Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, ValueEnum, Default, Hash,
+    Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Default, Hash,
 )]
 pub enum HowToChoose {
     /// Select only one option from list.

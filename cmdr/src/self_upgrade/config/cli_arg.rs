@@ -116,6 +116,7 @@ use clap::{Parser, ValueEnum};
 /// [u]: crate::self_upgrade::upgrade_cli_args::UPGRADE_ARG_LONG
 /// [ub]: crate::self_upgrade::upgrade_cli_args::UPGRADE_BEHAVIOR_ARG_LONG
 #[derive(Parser, Debug, Clone, Copy, PartialEq, Eq)]
+// Prevent struct rustdoc from clobbering the host binary's `--help` output.
 #[command(about = None, long_about = None)]
 pub struct UpgradeCLIArgs {
     /// Trigger an immediate self-upgrade to the latest release and exit.
@@ -124,14 +125,14 @@ pub struct UpgradeCLIArgs {
 
     /// Behavior governing dedicated-thread update checks and application exit handling.
     #[arg(long = upgrade_cli_args::UPGRADE_BEHAVIOR_ARG_LONG, value_enum)]
-    upgrade_behavior: Option<CliUpgradeBehavior>,
+    upgrade_behavior: Option<UpgradeBehaviorCLIValue>,
 }
 
 /// A private [`ValueEnum`] backing `--upgrade-behavior` inside [`UpgradeCLIArgs`].
 ///
 /// [`UpgradeCLIArgs`]: crate::self_upgrade::UpgradeCLIArgs
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
-enum CliUpgradeBehavior {
+enum UpgradeBehaviorCLIValue {
     /// Automatically downloads and installs the upgrade at exit without prompting if a
     /// newer version is available. Default behavior for all workspace binaries.
     #[value(name = "auto")]
@@ -163,22 +164,22 @@ impl From<UpgradeCLIArgs> for UpgradePolicy {
             (Some(()), None) => Self::Enabled(UpgradeStrategy::Immediate),
 
             // (no flags) or --upgrade-behavior auto
-            (None, None | Some(CliUpgradeBehavior::Auto)) => {
+            (None, None | Some(UpgradeBehaviorCLIValue::Auto)) => {
                 Self::Enabled(UpgradeStrategy::Deferred(UpgradeActionOnExit::Auto))
             }
 
             // --upgrade-behavior prompt-to-upgrade
-            (None, Some(CliUpgradeBehavior::PromptToUpgrade)) => Self::Enabled(
+            (None, Some(UpgradeBehaviorCLIValue::PromptToUpgrade)) => Self::Enabled(
                 UpgradeStrategy::Deferred(UpgradeActionOnExit::PromptToUpgrade),
             ),
 
             // --upgrade-behavior notify-only
-            (None, Some(CliUpgradeBehavior::NotifyOnly)) => {
+            (None, Some(UpgradeBehaviorCLIValue::NotifyOnly)) => {
                 Self::Enabled(UpgradeStrategy::Deferred(UpgradeActionOnExit::NotifyOnly))
             }
 
             // --upgrade-behavior disable
-            (None, Some(CliUpgradeBehavior::Disable)) => Self::Disabled,
+            (None, Some(UpgradeBehaviorCLIValue::Disable)) => Self::Disabled,
 
             // Invalid: Both --upgrade and --upgrade-behavior passed in
             (Some(()), Some(_)) => unreachable!(
