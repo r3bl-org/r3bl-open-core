@@ -800,6 +800,48 @@ skill:
       internal implementation is named `<xyz>_public_api.rs` (e.g.,
       `engine_public_api.rs`, `ansi_parser_public_api.rs`).
 
+### Long-Only CLI Flags (Mandatory)
+
+All CLI binaries in this workspace (and in `r3bl-base`) MUST use long-only flags
+(`--flag-name`) for every custom `clap` argument. Do NOT define custom `short` attributes
+(`short`, `short = '...'`, `short_alias`, or `short_aliases`) on any `#[arg(...)]` field.
+
+1. **Zero Collision Surface**: Composable `clap::Args` structs flattened via
+   `#[command(flatten)]` and `global = true` (such as `UpgradeCLIArgs` and
+   `LoggingAndAnalyticsCLIArgs`) must compose across all binaries and subcommands without
+   single-letter flag collisions or cross-binary semantic drift.
+2. **Retain Clap Built-In `-h` and `-V`**: Keep `clap`'s built-in `-h`/`--help` and
+   `-V`/`--version` flags intact. Do NOT set `disable_help_flag = true` or
+   `disable_version_flag = true`; this policy bans custom `short` attributes only.
+3. **Mandatory Schema Guard Test**: Every binary's `verify_cli_schema()` test MUST invoke
+   the shared `r3bl_cmdr::assert_no_custom_short_flags(&cmd)` helper (defined in
+   `cmdr/src/common/logging_and_analytics_cli_args.rs` using `debug_assert!`) alongside
+   `cmd.debug_assert()` to recursively enforce this policy across all commands and
+   subcommands:
+
+```rust
+#[test]
+fn verify_cli_schema() {
+    let cmd = CLIArg::command();
+    r3bl_cmdr::assert_no_custom_short_flags(&cmd);
+    cmd.debug_assert();
+}
+```
+
+**✅ Good:**
+
+```rust
+#[arg(long = "input-file", value_name = "SCRIPT_FILE")]
+pub input_file: PathBuf,
+```
+
+**❌ Bad:**
+
+```rust
+#[arg(short = 'i', long = "input-file", value_name = "SCRIPT_FILE")]
+pub input_file: PathBuf,
+```
+
 ## Git Workflow
 
 ### PR Lifecycle & Commands

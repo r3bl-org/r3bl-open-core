@@ -11,7 +11,6 @@ use std::{path::PathBuf, process::Command};
 /// # Arguments
 ///
 /// * `files` - List of file paths to format
-/// * `verbose` - Print verbose output
 ///
 /// # Errors
 ///
@@ -26,24 +25,21 @@ use std::{path::PathBuf, process::Command};
 /// use std::path::PathBuf;
 ///
 /// let files = vec![PathBuf::from("src/lib.rs"), PathBuf::from("src/main.rs")];
-/// try_run_cargo_fmt(&files, true)?;
+/// try_run_cargo_fmt(&files)?;
 /// # Ok::<(), miette::Report>(())
 /// ```
-pub fn try_run_cargo_fmt(
-    files: &[PathBuf],
-    verbose: bool,
-) -> Result<(), RunCargoFmtError> {
+pub fn try_run_cargo_fmt(files: &[PathBuf]) -> Result<(), RunCargoFmtError> {
     // No-op if no files to format.
     if files.is_empty() {
         return ok!();
     }
 
-    if verbose {
-        println!("Running cargo fmt on {} files...", files.len());
-        for file in files {
-            println!("  - {}", file.display());
-        }
-    }
+    // % is Display, ? is Debug.
+    tracing::debug!(
+        message = "run_cargo_fmt::try_run_cargo_fmt: invoking cargo fmt",
+        file_count = files.len(),
+        files = ?files,
+    );
 
     // Build cargo fmt command with file arguments.
     let mut command = Command::new(CARGO_PROGRAM);
@@ -53,13 +49,15 @@ pub fn try_run_cargo_fmt(
         command.arg(file);
     }
 
-    // Execute command
+    // Execute command.
     let res_output = command.output();
     match ProcessExecutionOutcome::from(res_output) {
         ProcessExecutionOutcome::Success(_) => {
-            if verbose {
-                println!("cargo fmt completed successfully");
-            }
+            // % is Display, ? is Debug.
+            tracing::debug!(
+                message = "run_cargo_fmt::try_run_cargo_fmt: cargo fmt completed",
+                file_count = files.len(),
+            );
             ok!()
         }
         ProcessExecutionOutcome::NonZeroExit(output) => {
@@ -99,18 +97,18 @@ mod tests {
 
     #[test]
     fn test_empty_file_list() {
-        // Should succeed with empty list
-        let result = try_run_cargo_fmt(&[], false);
+        // Should succeed with empty list.
+        let result = try_run_cargo_fmt(&[]);
         assert!(result.is_ok());
     }
 
     #[test]
     fn test_nonexistent_file() {
-        // cargo fmt should handle this gracefully or error
+        // cargo fmt should handle this gracefully or error.
         let files = vec![PathBuf::from("/nonexistent/file.rs")];
-        let result = try_run_cargo_fmt(&files, false);
-        // We expect this to potentially fail, which is correct behavior
-        // The test just ensures the function handles it without panicking
+        let result = try_run_cargo_fmt(&files);
+        // We expect this to potentially fail, which is correct behavior.
+        // The test just ensures the function handles it without panicking.
         drop(result);
     }
 }

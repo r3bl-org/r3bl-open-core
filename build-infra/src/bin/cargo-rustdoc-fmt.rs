@@ -6,26 +6,55 @@ use r3bl_build_infra::{cargo_rustdoc_fmt::{CLIArg, FileProcessor, FormatStatus,
                                            RUST_FILE_EXTENSION,
                                            TechnicalTermDictionary, ui_str},
                        common::{run_cargo_fmt, workspace_utils}};
-use r3bl_cmdr::R3BL_OPEN_CORE_ISSUES_URL;
+use r3bl_cmdr::{R3BL_OPEN_CORE_ISSUES_URL, report_analytics};
 use r3bl_tui::{core::script::{try_get_changed_files_by_ext, try_is_git_repo},
+               log::try_initialize_logging_global,
                report_unrecoverable_error};
 use std::{path::PathBuf, process::ExitCode};
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    match try_run().await {
+    let args = cli_args::strip_cargo_subcommand_injection();
+    let cli_arg = CLIArg::parse_from(&args);
+
+    // Start logging.
+    let res_log_guard = try_initialize_logging_global(
+        cli_arg.logging_and_analytics_args.to_tracing_config(),
+    );
+    let _log_guard = match res_log_guard {
+        Ok(guard) => guard,
+        Err(error) => {
+            return report_unrecoverable_error(
+                env!("CARGO_BIN_NAME"),
+                Some(R3BL_OPEN_CORE_ISSUES_URL),
+                error,
+            );
+        }
+    };
+    // % is Display, ? is Debug.
+    tracing::debug!(message = "Start logging...", cli_arg = ?cli_arg);
+
+    // Check analytics reporting.
+    if cli_arg.logging_and_analytics_args.no_analytics {
+        report_analytics::disable();
+    }
+
+    let exit_code = match try_run(cli_arg).await {
         Ok(exit_code) => exit_code,
         Err(error) => report_unrecoverable_error(
             env!("CARGO_BIN_NAME"),
             Some(R3BL_OPEN_CORE_ISSUES_URL),
             error,
         ),
-    }
+    };
+
+    // % is Display, ? is Debug.
+    tracing::debug!(message = "Stop logging...");
+
+    exit_code
 }
 
-async fn try_run() -> miette::Result<ExitCode> {
-    let args = cli_args::strip_cargo_subcommand_injection();
-    let cli_arg = CLIArg::parse_from(&args);
+async fn try_run(cli_arg: CLIArg) -> miette::Result<ExitCode> {
     cli_arg.try_validate()?;
     let options = cli_arg.to_format_options();
 
@@ -45,9 +74,11 @@ async fn try_run() -> miette::Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     }
 
-    if cli_arg.verbose {
-        println!("Processing {} files...", files.len());
-    }
+    // % is Display, ? is Debug.
+    tracing::debug!(
+        message = "try_run: processing Rust files",
+        file_count = files.len(),
+    );
 
     // Build the known-terms dictionary (once, shared across all files).
     // Uses the embedded seed file by default, or a custom file via --terms-file.
@@ -83,13 +114,12 @@ async fn try_run() -> miette::Result<ExitCode> {
 
     // Write mode: run cargo fmt on modified files (unless --skip-cargo-fmt).
     if has_modified_files && !cli_arg.skip_cargo_fmt {
-        if cli_arg.verbose {
-            println!(
-                "\nRunning cargo fmt on {} modified files...",
-                summary.modified_files.len()
-            );
-        }
-        run_cargo_fmt::try_run_cargo_fmt(&summary.modified_files, cli_arg.verbose)?;
+        // % is Display, ? is Debug.
+        tracing::debug!(
+            message = "try_run: running cargo fmt on modified files",
+            modified_count = summary.modified_files.len(),
+        );
+        run_cargo_fmt::try_run_cargo_fmt(&summary.modified_files)?;
     }
 
     if has_errors {
@@ -106,10 +136,10 @@ mod cli_args {
     ///
     /// Here are the two ways in which this program can be invoked from the command line:
     ///
-    /// | Command                                   | `args[0]` | `args[1]`     | `args[2..]`                |
-    /// | ----------------------------------------- | --------- | ------------- | -------------------------- |
-    /// | `cargo-rustdoc-fmt --verbose --workspace` | `٭`       | `--verbose`   | `[--workspace]`            |
-    /// | `cargo rustdoc-fmt --verbose --workspace` | `٭`       | `rustdoc-fmt` | `[--verbose, --workspace]` |
+    /// | Command                                 | `args[0]` | `args[1]`     | `args[2..]`              |
+    /// | --------------------------------------- | --------- | ------------- | ------------------------ |
+    /// | `cargo-rustdoc-fmt --check --workspace` | `٭`       | `--check`     | `[--workspace]`          |
+    /// | `cargo rustdoc-fmt --check --workspace` | `٭`       | `rustdoc-fmt` | `[--check, --workspace]` |
     ///
     /// Where `٭` is `cargo-rustdoc-fmt`
     ///
@@ -192,12 +222,12 @@ mod file_discovery {
 
         // 2. Explicit paths provided on the command line.
         if !cli_arg.paths.is_empty() {
-            if cli_arg.verbose {
-                println!(
-                    "File discovery: Using {} specific path(s) provided as arguments",
-                    cli_arg.paths.len()
-                );
-            }
+            // % is Display, ? is Debug.
+            tracing::debug!(
+                message = "file_discovery: using explicit path arguments",
+                path_count = cli_arg.paths.len(),
+                paths = ?cli_arg.paths,
+            );
             return Ok(workspace_utils::find_rust_files_in_paths(
                 &cli_arg.paths,
                 &cli_arg.skip_folder_matches,
@@ -231,24 +261,26 @@ mod file_discovery {
             );
         }
 
-        if cli_arg.verbose {
-            println!(
-                "File discovery: Found {} changed file(s) from git",
-                git_files.len()
-            );
-        }
+        // % is Display, ? is Debug.
+        tracing::debug!(
+            message = "file_discovery: found changed files from git",
+            file_count = git_files.len(),
+        );
         Ok(git_files)
     }
 
-    /// Discovers all Rust files across the workspace root, logging `reason` when verbose.
+    /// Discovers all Rust files across the workspace root, logging `reason`.
     fn try_discover_workspace_files(
         cli_arg: &CLIArg,
         reason: &str,
     ) -> miette::Result<Vec<PathBuf>> {
         let workspace_root = workspace_utils::try_get_workspace_root()?;
-        if cli_arg.verbose {
-            println!("File discovery: {reason}");
-        }
+        // % is Display, ? is Debug.
+        tracing::debug!(
+            message = "file_discovery: scanning workspace root",
+            reason = %reason,
+            workspace_root = %workspace_root.display(),
+        );
         Ok(workspace_utils::find_rust_files(
             &workspace_root,
             &cli_arg.skip_folder_matches,
@@ -275,11 +307,15 @@ mod result_reporting {
     ) -> ProcessingSummary {
         let mut modified_files = Vec::new();
         let mut total_errors = 0;
-        let should_print_modified_files = cli_arg.verbose || cli_arg.check;
 
         for result in results {
             if result.status == FormatStatus::Modified {
-                if should_print_modified_files {
+                // % is Display, ? is Debug.
+                tracing::debug!(
+                    message = "result_reporting: file modified",
+                    path = %result.file_path.display(),
+                );
+                if cli_arg.check {
                     println!("{}", ui_str::format_modified(result.file_path.display()));
                 }
                 modified_files.push(result.file_path.clone());

@@ -185,7 +185,7 @@ impl ProcessingResult {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cargo_rustdoc_fmt::types::{EditorLineNum, Verbosity, editor_line_num};
+    use crate::cargo_rustdoc_fmt::types::{EditorLineNum, editor_line_num};
     use std::fs;
     use tempfile::TempDir;
 
@@ -206,7 +206,6 @@ mod tests {
             normalize_fences: PassPolicy::Skipped,
             line_range: None,
             mode: ExecutionMode::ApplyChanges,
-            verbosity: Verbosity::Quiet,
         };
         let processor = FileProcessor::new(options, None);
         let input = "//! [example](https://example.com)\nfn main() {}\n";
@@ -252,7 +251,6 @@ mod tests {
             normalize_fences: PassPolicy::Skipped,
             line_range: None,
             mode: ExecutionMode::CheckOnly,
-            verbosity: Verbosity::Quiet,
         };
 
         let processor = FileProcessor::new(options, None);
@@ -282,7 +280,6 @@ mod tests {
                 editor_line_num(4),
             )),
             mode: ExecutionMode::ApplyChanges,
-            verbosity: Verbosity::Quiet,
         };
 
         let proc = FileProcessor::new(options, None);
@@ -314,7 +311,6 @@ mod tests {
                 editor_line_num(7),
             )),
             mode: ExecutionMode::ApplyChanges,
-            verbosity: Verbosity::Quiet,
         };
 
         let proc = FileProcessor::new(options, None);
@@ -349,7 +345,6 @@ mod tests {
                 editor_line_num(1),
             )),
             mode: ExecutionMode::ApplyChanges,
-            verbosity: Verbosity::Quiet,
         };
 
         let proc = FileProcessor::new(options, None);
@@ -376,7 +371,6 @@ mod tests {
             normalize_fences: PassPolicy::Skipped,
             line_range: None,
             mode: ExecutionMode::ApplyChanges,
-            verbosity: Verbosity::Quiet,
         };
         let proc = FileProcessor::new(options_normal, None);
         let res1 = proc.process_file(&test_file);
@@ -394,7 +388,6 @@ mod tests {
                 editor_line_num(5),
             )),
             mode: ExecutionMode::ApplyChanges,
-            verbosity: Verbosity::Quiet,
         };
         let proc_force = FileProcessor::new(options_force, None);
         let res2 = proc_force.process_file(&test_file);
@@ -426,7 +419,6 @@ mod tests {
                 editor_line_num(1),
             )),
             mode: ExecutionMode::ApplyChanges,
-            verbosity: Verbosity::Quiet,
         };
 
         let proc = FileProcessor::new(options, None);
