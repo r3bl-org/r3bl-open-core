@@ -336,27 +336,20 @@ Windows):
 Verify every file modified across Phases 1 through 7 before moving this task file to
 `task/done/`:
 
-- [ ] **Policy and skills:**
-    - [ ] `.agents/skills/test-cross-platform/SKILL.md`
-- [ ] **`tui/`:**
+- [ ] **Production code (`tui/`):**
     - [ ] `tui/src/core/pty/pty_session/builder.rs`
     - [ ] `tui/src/core/terminal_io/capabilities/capabilities_impl.rs`
-    - [ ] `tui/src/core/script/package_manager.rs`
-    - [ ] `tui/src/core/script/env_source/conformance_tests/tests/test_subshell_windows.rs`
+- [ ] **Shared test fixtures (`tui/` & `cmdr/`):**
     - [ ] `tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`
-- [ ] **`cmdr/`:**
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/deferred_upgrade_happy_paths.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/deferred_upgrade_unhappy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mod.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_unhappy_paths.rs`
-- [ ] **Phase 7:**
-    - [ ] `tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/deferred_upgrade_happy_paths.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_unhappy_paths.rs`
+- [ ] **Integration & unit tests (`tui/` & `cmdr/`):**
     - [ ] `tui/src/core/script/package_manager.rs`
-- [ ] **Task files:**
+    - [ ] `tui/src/core/script/env_source/conformance_tests/tests/test_subshell_windows.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/deferred_upgrade_happy_paths.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/deferred_upgrade_unhappy_paths.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_unhappy_paths.rs`
+- [ ] **Skills & task docs:**
+    - [ ] `.agents/skills/test-cross-platform/SKILL.md`
     - [ ] `task/task_fix_cross_platform_windows_tests.md`
