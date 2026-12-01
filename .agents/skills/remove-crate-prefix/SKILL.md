@@ -1,6 +1,8 @@
 ---
 name: remove-crate-prefix
-description: Enforce the "Clean Imports over Inline Absolute Paths" rule by removing inline crate:: prefixes and adding proper use statements.
+description: >-
+    Enforce the "Clean Imports over Inline Absolute Paths" rule by removing inline
+    crate:: prefixes and adding proper use statements.
 ---
 
 # Remove Crate Prefix Skill
