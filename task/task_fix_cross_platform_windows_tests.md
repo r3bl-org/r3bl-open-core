@@ -344,14 +344,167 @@ Windows):
 
 ---
 
+### Phase 8: Promote `HermeticExecContext` into `tui/src/core/script/`
+
+Promote the general-purpose RAII directory (`cwd`, `bin/`, `home/`, `tmp/`) and
+process-environment containment layer out of `MockToolchainSandbox` into `r3bl_tui`
+(`tui/src/core/script/hermetic_exec_context/`), aligned directly with `env_source`'s
+[`BaseEnv`] (`Hermetic` vs. `Inherit`) and `EnvMap`.
+
+#### Exact Public Types & Signatures
+
+**1. Shared `BaseEnv` command applicators (`tui/src/core/script/env_source/args.rs`):**
+
+```rust
+impl BaseEnv {
+    /// Applies this base environment to a [`std::process::Command`] (`env_clear()` +
+    /// `envs(map)` when [`BaseEnv::Hermetic`]; no-op when [`BaseEnv::Inherit`]).
+    pub fn apply_to_std_command(&self, cmd: &mut std::process::Command);
+
+    /// Applies this base environment to a [`TokioCommand`] (`env_clear()` + `envs(map)`
+    /// when [`BaseEnv::Hermetic`]; no-op when [`BaseEnv::Inherit`]).
+    pub fn apply_to_tokio_command(&self, cmd: &mut TokioCommand);
+}
+```
+
+**2. `HermeticExecContext` (`tui/src/core/script/hermetic_exec_context/`):**
+
+```rust
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum EnvScope {
+    /// Clears ambient host env (`BaseEnv::Hermetic`) and seeds a deterministic OS
+    /// baseline pointing into `<root>/{home,tmp}`:
+    /// - Unix: `HOME`, `TMPDIR`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`,
+    ///   `USER="hermetic"`, `LOGNAME="hermetic"`, `PATH`
+    /// - Windows: `USERPROFILE`, `TEMP`, `TMP`, `USERNAME="hermetic"`, `SystemRoot`,
+    ///   `ComSpec`, `PATHEXT`, `PATH`
+    #[default]
+    Hermetic,
+
+    /// Inherits the ambient parent process environment (`BaseEnv::Inherit`), overriding
+    /// `PATH` (per [`PathScope`]) and any explicit `.env_var(...)` keys.
+    Inherit,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PathScope {
+    /// `<root>/bin` + minimal OS system dirs (`/usr/bin:/bin` on Unix;
+    /// `<SystemRoot>\System32;<SystemRoot>` on Windows).
+    #[default]
+    SystemBaseline,
+
+    /// `<root>/bin` alone on Unix; `<root>/bin;<SystemRoot>\System32` on Windows
+    /// (`System32` provides `conhost.exe` for Windows `ConPTY`).
+    BinDirOnly,
+
+    /// Prepends `<root>/bin` onto the host's `PATH`.
+    PrependToHost,
+
+    /// Leaves the host's `PATH` unchanged.
+    InheritHost,
+}
+
+#[derive(Debug, thiserror::Error, miette::Diagnostic)]
+pub enum HermeticExecContextError {
+    #[error("Failed to create hermetic execution context root directory")]
+    CreateRootTempDir(#[source] TempDirError),
+    #[error("Failed to create directory '{}'", path.display())]
+    CreateDir {
+        path: PathBuf,
+        #[source]
+        src_err: std::io::Error,
+    },
+    #[error("Failed to write staged file '{}'", path.display())]
+    WriteStagedFile {
+        path: PathBuf,
+        #[source]
+        src_err: std::io::Error,
+    },
+    #[error("Failed to mark staged binary '{}' executable", path.display())]
+    SetExecutable {
+        path: PathBuf,
+        #[source]
+        src_err: FsOpError,
+    },
+    #[error("Failed to join PATH entries for hermetic execution context")]
+    JoinPaths(#[source] std::env::JoinPathsError),
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct HermeticExecContextBuilder { /* env_scope, path_scope, env_overrides: EnvMap */ }
+
+impl HermeticExecContextBuilder {
+    #[must_use] pub fn env_scope(self, scope: EnvScope) -> Self;
+    #[must_use] pub fn path_scope(self, scope: PathScope) -> Self;
+    #[must_use] pub fn env_var(self, key: impl Into<String>, val: impl Into<String>) -> Self;
+    pub fn try_build(self) -> Result<HermeticExecContext, HermeticExecContextError>;
+}
+
+#[derive(Debug)]
+pub struct HermeticExecContext { /* temp_dir, work_dir, bin_dir, maybe_home_dir, base_env: BaseEnv, inherit_overrides: EnvMap */ }
+
+impl HermeticExecContext {
+    #[must_use] pub fn builder() -> HermeticExecContextBuilder;
+
+    #[must_use] pub fn root_dir(&self) -> &Path;
+    #[must_use] pub fn work_dir(&self) -> &Path;
+    #[must_use] pub fn bin_dir(&self) -> &Path;
+    #[must_use] pub fn maybe_home_dir(&self) -> Option<&Path>;
+    #[must_use] pub fn as_base_env(&self) -> &BaseEnv;
+
+    pub fn try_create_subdir(&self, rel_path: impl AsRef<Path>) -> Result<PathBuf, HermeticExecContextError>;
+    pub fn try_install_native_binary(&self, stem: &str, exe_bytes: &[u8]) -> Result<PathBuf, HermeticExecContextError>;
+    pub fn try_install_script(&self, file_name: &str, content: &str) -> Result<PathBuf, HermeticExecContextError>;
+
+    #[must_use] pub fn tokio_command(&self, program: impl AsRef<OsStr>) -> TokioCommand;
+    #[must_use] pub fn std_command(&self, program: impl AsRef<OsStr>) -> std::process::Command;
+    pub fn apply_to_tokio_command(&self, cmd: &mut TokioCommand);
+    pub fn apply_to_std_command(&self, cmd: &mut std::process::Command);
+    pub fn apply_env_to_std_command(&self, cmd: &mut std::process::Command);
+}
+```
+
+#### Steps
+
+- [ ] Add `BaseEnv::apply_to_std_command` and `BaseEnv::apply_to_tokio_command` in
+      `tui/src/core/script/env_source/args.rs`, cross-link `HermeticExecContext` in
+      `BaseEnv`'s rustdocs, and reuse `base_env.apply_to_std_command(&mut cmd)` inside
+      `tui/src/core/script/env_source/run_shell.rs`.
+- [ ] Create
+      `tui/src/core/script/hermetic_exec_context/{mod.rs, types.rs, hermetic_exec_context_impl.rs}`
+      and wire `mod hermetic_exec_context; pub use hermetic_exec_context::*;` into
+      `tui/src/core/script/mod.rs`.
+- [ ] Cross-reference `HermeticExecContext` from the `# Warning` doc section on
+      `try_create_temp_dir_and_cd!` in `tui/src/core/script/temp_dir.rs` as the
+      thread-safe / async-safe alternative.
+- [ ] Add unit and async command-execution tests covering `EnvScope` (`Hermetic` vs.
+      `Inherit`), `PathScope` variants (including Windows `SystemRoot` / `ComSpec` /
+      `PATHEXT` baseline), `as_base_env()` interop with `try_env_source`, concurrent
+      `work_dir` isolation without process `cwd` mutation, and staged binary execution.
+- [ ] Migrate `MockToolchainSandbox`
+      (`cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/`)
+      and `tui/src/core/script/package_manager.rs`'s isolated tests onto
+      `HermeticExecContext`, removing duplicated `TempDir`, `bin_dir`,
+      `build_hermetic_path`, and `chmod` logic.
+
+---
+
 ### Mandatory Manual Review
 
-Verify every file modified across Phases 1 through 7 before moving this task file to
+Verify every file modified across Phases 1 through 8 before moving this task file to
 `task/done/`:
 
 - [ ] **Production code (`tui/`):**
     - [ ] `tui/src/core/pty/pty_session/builder.rs`
     - [ ] `tui/src/core/terminal_io/capabilities/capabilities_impl.rs`
+- [ ] **Script execution environment (`tui/src/core/script/`):**
+    - [ ] `tui/src/core/script/mod.rs`
+    - [ ] `tui/src/core/script/temp_dir.rs`
+    - [ ] `tui/src/core/script/env_source/args.rs`
+    - [ ] `tui/src/core/script/env_source/run_shell.rs`
+    - [ ] `tui/src/core/script/hermetic_exec_context/mod.rs`
+    - [ ] `tui/src/core/script/hermetic_exec_context/types.rs`
+    - [ ] `tui/src/core/script/hermetic_exec_context/hermetic_exec_context_impl.rs`
 - [ ] **Shared test fixtures (`tui/` & `cmdr/`):**
     - [ ] `tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mod.rs`
