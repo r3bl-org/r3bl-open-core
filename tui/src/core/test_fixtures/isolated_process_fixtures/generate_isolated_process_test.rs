@@ -99,7 +99,7 @@ macro_rules! generate_isolated_process_test {
         $(#[$meta])*
         #[test]
         fn $test_name() {
-            if std::env::var($crate::ISOLATED_PROCESS_ENV_VAR).is_ok() {
+            if std::env::var($crate::ENV_VAR_KEY_ISOLATED_PROCESS).is_ok() {
                 let _unused = $controlled_fn();
                 std::process::exit(0);
             }
@@ -170,7 +170,7 @@ macro_rules! generate_async_isolated_process_test {
         $(#[$meta])*
         #[tokio::test]
         async fn $test_name() {
-            if std::env::var($crate::ISOLATED_PROCESS_ENV_VAR).is_ok() {
+            if std::env::var($crate::ENV_VAR_KEY_ISOLATED_PROCESS).is_ok() {
                 let _unused = $controlled_fn().await;
                 std::process::exit(0);
             }
@@ -186,7 +186,7 @@ macro_rules! generate_async_isolated_process_test {
 /// Environment variable used to signal that the current process is the controlled
 /// (isolated) child. The controller sets this before spawning; the controlled checks it
 /// on entry.
-pub const ISOLATED_PROCESS_ENV_VAR: &str = "R3BL_TEST_ISOLATED_PROCESS";
+pub const ENV_VAR_KEY_ISOLATED_PROCESS: &str = "R3BL_ISOLATED_PROCESS";
 
 /// Spawns the current test executable in an isolated child process and returns its
 /// [`Output`].
@@ -223,7 +223,7 @@ pub fn spawn_isolated_process(
 
     let mut cmd = crate::new_isolated_test_command();
     cmd.args(["--test-threads", "1", "--nocapture", test_name])
-        .env(ISOLATED_PROCESS_ENV_VAR, "1")
+        .env(ENV_VAR_KEY_ISOLATED_PROCESS, "1")
         .env("RUST_BACKTRACE", "1")
         .stdin(stdin)
         .stdout(stdout)

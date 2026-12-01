@@ -189,10 +189,16 @@ fn scenario_manifest_connection_refused_returns_check_failed_without_cooldown() 
             CheckFailedError::FetchManifest(
                 FetchManifestError::HttpRequestFailed { ref src_err, .. },
             ) => {
+                #[cfg(unix)]
                 assert!(src_err.is_connect());
+
+                // Windows retransmits loopback TCP SYN packets for ~2.0-2.1s before
+                // surfacing WSAECONNREFUSED, racing against the 2s deferred timeout.
+                #[cfg(windows)]
+                assert!(src_err.is_connect() || src_err.is_timeout());
             }
             ref other => {
-                panic!("Expected HttpRequestFailed(is_connect), got {other:?}")
+                panic!("Expected HttpRequestFailed(connect/timeout), got {other:?}")
             }
         },
         other => panic!(
