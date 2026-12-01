@@ -239,8 +239,8 @@ pub struct MockToolchainSandbox {
       drops immediately after `fs::read`, leaving zero leaked temp directories).
     - Each sandbox writes those cached bytes to `bin_dir/rustup{EXE_SUFFIX}` and
       `bin_dir/cargo{EXE_SUFFIX}` on **Linux, macOS, and Windows alike** (no shell-script
-      vs `.exe` duplication). The mock binary inspects `argv[0]` (`file_stem` -> `"rustup"`
-      or `"cargo"`), appends its invocation line to
+      vs `.exe` duplication). The mock binary inspects `argv[0]` (`file_stem` ->
+      `"rustup"` or `"cargo"`), appends its invocation line to
       `R3BL_TEST_MOCK_TOOLCHAIN_INVOCATIONS_LOG`, writes stdout / raw `OSC 9;4` sequences,
       flushes stdout, and exits with the behavior-appropriate code.
 
@@ -297,9 +297,43 @@ Windows):
 
 ---
 
+### Phase 7: Unify Isolated Process Test Fixtures & Simplify Callers
+
+**Target files:**
+
+- `tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`
+- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/deferred_upgrade_happy_paths.rs`
+- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
+- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
+- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_unhappy_paths.rs`
+- `tui/src/core/script/package_manager.rs`
+
+**Changes:**
+
+1. **Shared `r3bl_tui` spawning primitive:** Renamed `ISOLATED_PROCESS_ENV_VAR` to
+   `ENV_VAR_KEY_ISOLATED_PROCESS` (`"R3BL_ISOLATED_PROCESS"`) and added
+   `spawn_isolated_process_with(test_filter, configure_cmd)` in
+   `generate_isolated_process_test.rs`, with `spawn_isolated_process` delegating to it.
+   Every isolated subprocess caller now automatically inherits `suppress_wer_dialogs()`,
+   `new_isolated_test_command()` (`CREATE_NO_WINDOW` on Windows),
+   `--test-threads 1 --nocapture`, `RUST_BACKTRACE=1`, and
+   `ENV_VAR_KEY_ISOLATED_PROCESS=1`.
+2. **Simplify `deferred_upgrade_happy_paths.rs`:** Replaced the custom
+   `ISOLATED_NON_TTY_PROMPT_ENV_VAR`, test-filter constants, and manual
+   `run_non_tty_prompt_coordinator` with `r3bl_tui::generate_isolated_process_test!` and
+   `r3bl_tui::generate_async_isolated_process_test!`.
+3. **Align `mock_toolchain.rs` & `package_manager.rs`:** Migrated
+   `MockToolchainSandbox::run_controlled_process` and both `package_manager.rs` isolated
+   tests onto `spawn_isolated_process_with`, aligned all naming and docs to `r3bl_tui`'s
+   **Controller / Controlled** terminology, and standardized IPC env var constants
+   (`ENV_VAR_KEY_ISOLATED_PROCESS`, `ipc_protocol::ENV_VAR_KEY_MOCK_BEHAVIOR`,
+   `ipc_protocol::ENV_VAR_KEY_MOCK_LOG_PATH`).
+
+---
+
 ### Mandatory Manual Review
 
-Verify every file modified across Phases 1 through 6 before moving this task file to
+Verify every file modified across Phases 1 through 7 before moving this task file to
 `task/done/`:
 
 - [ ] **Policy and skills:**
@@ -311,10 +345,18 @@ Verify every file modified across Phases 1 through 6 before moving this task fil
     - [ ] `tui/src/core/script/env_source/conformance_tests/tests/test_subshell_windows.rs`
     - [ ] `tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`
 - [ ] **`cmdr/`:**
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/deferred_upgrade_happy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/deferred_upgrade_unhappy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mod.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_unhappy_paths.rs`
+- [ ] **Phase 7:**
+    - [ ] `tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/deferred_upgrade_happy_paths.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_unhappy_paths.rs`
+    - [ ] `tui/src/core/script/package_manager.rs`
 - [ ] **Task files:**
     - [ ] `task/task_fix_cross_platform_windows_tests.md`

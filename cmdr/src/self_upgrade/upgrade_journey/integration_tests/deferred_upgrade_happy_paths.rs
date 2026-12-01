@@ -34,16 +34,14 @@ use crate::{CrateName, CrateVersion, GateStatus, GateStatusError, JsoncScalar,
             RemoteVersionCheckGate, UpgradeActionOnExit, UpgradeConfig, UpgradePolicy,
             UpgradeStrategy, UserFeedbackChannel, self_upgrade::*};
 use r3bl_tui::{TempDirChildPath, TerminalInteractiveStatus, assert_eq2,
-               check_is_terminal_interactive, try_create_temp_dir};
+               check_is_terminal_interactive, generate_async_isolated_process_test,
+               generate_isolated_process_test, try_create_temp_dir};
 use serial_test::serial;
-use std::{env,
-          io::ErrorKind,
-          process::{Command, Stdio},
+use std::{io::{self, ErrorKind, Write},
+          process::{Output, Stdio},
           time::Duration};
 
-const ISOLATED_NON_TTY_PROMPT_ENV_VAR: &str = "R3BL_TEST_DEFERRED_NON_TTY_PROMPT";
-const NON_TTY_SYNC_TEST_FILTER: &str = "self_upgrade::upgrade_journey::integration_tests::deferred_upgrade_happy_paths::test_prompt_to_upgrade_in_non_tty_returns_skipped_non_interactive_sync";
-const NON_TTY_ASYNC_TEST_FILTER: &str = "self_upgrade::upgrade_journey::integration_tests::deferred_upgrade_happy_paths::test_prompt_to_upgrade_in_non_tty_returns_skipped_non_interactive_async";
+const NON_TTY_PROMPT_CONTROLLED_OK: &str = "NON_TTY_PROMPT_CONTROLLED_OK";
 
 #[test]
 #[serial]
@@ -82,23 +80,23 @@ async fn test_inflight_check_joined_at_exit_with_notify_only_stays_not_in_cooldo
     scenario_inflight_check_joined_at_exit_with_notify_only_stays_not_in_cooldown();
 }
 
-#[test]
-fn test_prompt_to_upgrade_in_non_tty_returns_skipped_non_interactive_sync() {
-    if env::var(ISOLATED_NON_TTY_PROMPT_ENV_VAR).is_ok() {
-        run_non_tty_prompt_worker();
-        return;
-    }
-    run_non_tty_prompt_coordinator(NON_TTY_SYNC_TEST_FILTER);
-}
+generate_isolated_process_test!(
+    test_prompt_to_upgrade_in_non_tty_returns_skipped_non_interactive_sync,
+    assert_non_tty_prompt_controlled_succeeded,
+    run_non_tty_prompt_controlled_sync,
+    Stdio::null(),
+    Stdio::piped(),
+    Stdio::piped()
+);
 
-#[tokio::test]
-async fn test_prompt_to_upgrade_in_non_tty_returns_skipped_non_interactive_async() {
-    if env::var(ISOLATED_NON_TTY_PROMPT_ENV_VAR).is_ok() {
-        run_non_tty_prompt_worker();
-        return;
-    }
-    run_non_tty_prompt_coordinator(NON_TTY_ASYNC_TEST_FILTER);
-}
+generate_async_isolated_process_test!(
+    test_prompt_to_upgrade_in_non_tty_returns_skipped_non_interactive_async,
+    assert_non_tty_prompt_controlled_succeeded,
+    run_non_tty_prompt_controlled_async,
+    Stdio::null(),
+    Stdio::piped(),
+    Stdio::piped()
+);
 
 fn scenario_in_cooldown_skips_with_zero_http_calls() {
     // Arrange.
@@ -262,43 +260,38 @@ fn scenario_inflight_check_joined_at_exit_with_notify_only_stays_not_in_cooldown
     }
 }
 
-/// Spawns `test_filter` inside a headless child process with [`stdin`] bound to
-/// `/dev/null` and [`stdout`]/[`stderr`] piped so [`check_is_terminal_interactive`]
-/// reliably sees a non-TTY environment even when `cargo test` runs inside an interactive
-/// terminal.
+/// Controller assertion shared by the sync and async non-TTY prompt isolated tests.
+///
+/// Verifies that the headless controlled subprocess (spawned with [`Stdio::null`] for
+/// [`stdin`] and [`Stdio::piped`] for [`stdout`]/[`stderr`]) exited cleanly and printed
+/// [`NON_TTY_PROMPT_CONTROLLED_OK`].
 ///
 /// [`stderr`]: std::io::stderr
 /// [`stdin`]: std::io::stdin
 /// [`stdout`]: std::io::stdout
-fn run_non_tty_prompt_coordinator(test_filter: &str) {
-    let output = Command::new(env::current_exe().unwrap())
-        .env(ISOLATED_NON_TTY_PROMPT_ENV_VAR, "1")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .arg("--exact")
-        .arg(test_filter)
-        .arg("--nocapture")
-        .output()
-        .expect("Failed to spawn isolated non-TTY prompt worker subprocess");
-
+fn assert_non_tty_prompt_controlled_succeeded(output: Output) {
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        output.status.success() && stdout.contains("1 passed"),
-        "Isolated non-TTY prompt worker failed ({}):\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}",
+        output.status.success() && stdout.contains(NON_TTY_PROMPT_CONTROLLED_OK),
+        "Isolated non-TTY prompt controlled process failed ({}):\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}",
         output.status,
     );
 }
 
-fn run_non_tty_prompt_worker() {
+async fn run_non_tty_prompt_controlled_async() {
+    tokio::task::yield_now().await;
+    run_non_tty_prompt_controlled_sync();
+}
+
+fn run_non_tty_prompt_controlled_sync() {
     // Arrange.
     assert!(
         matches!(
             check_is_terminal_interactive(),
             TerminalInteractiveStatus::NotAvailable(_)
         ),
-        "Non-TTY prompt worker must not run with an interactive terminal"
+        "Non-TTY prompt controlled process must not run with an interactive terminal"
     );
     PerProcessStartLatch::reset_for_testing();
     let temp_dir = try_create_temp_dir().unwrap();
@@ -354,4 +347,7 @@ fn run_non_tty_prompt_worker() {
             "Expected Completed(SkippedNonInteractive) in non-TTY subprocess, got {other:?}"
         ),
     }
+
+    println!("{NON_TTY_PROMPT_CONTROLLED_OK}");
+    io::stdout().flush().ok();
 }
