@@ -1,7 +1,7 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-//! Runs [`self_upgrade`] integration tests against fake `rustup` and `cargo` executables
-//! instead of touching the host machine's real Rust toolchain.
+//! Runs [`self_upgrade`] integration tests against fake `rustup` and `cargo` executables,
+//! in a protected sandbox, instead of touching the host machine's real Rust toolchain.
 //!
 //! # Why do we need this?
 //!
@@ -17,12 +17,43 @@
 //! are completely sealed off (don't produce side effects) from the host OS (Linux, macOS,
 //! Windows) environment:
 //!
-//! - [`MockToolchainBehavior`]: Chooses which scenario the fake `rustup` and `cargo`
-//!   binaries simulate ([`EmptyPath`], [`Happy`], [`RustupNonZeroAfterProbe`], or
-//!   [`CargoBuildErrorOscNonZero`]).
+//! - [`MockToolchain`]: Chooses which scenario the fake `rustup` and `cargo` binaries
+//!   simulate ([`Happy`], [`RustupNonZeroAfterProbe`], or [`CargoBuildErrorOscNonZero`]).
+//!   Pass `None` to [`MockToolchainSandbox::new`] to leave `PATH` without any toolchain
+//!   installed.
 //! - [`MockToolchainSandbox`]: Sets up the temporary directories, installs the fake
 //!   binaries, launches the isolated controlled subprocess, and reads back every CLI call
 //!   the controlled process made.
+//!
+//! ```no_run
+//! use super::test_fixtures::{MockToolchain, MockToolchainSandbox};
+//!
+//! const TEST_FILTER: &str =
+//!     "self_upgrade::upgrade_journey::integration_tests::my_mod::test_fallback";
+//!
+//! #[test]
+//! fn test_fallback() {
+//!     // 1. Controlled branch: runs inside the sealed sandbox with fake binaries.
+//!     if MockToolchainSandbox::is_controlled_process() {
+//!         // Run `UpgradeJourney::new(config).start()` and assert the expected outcome.
+//!         return;
+//!     }
+//!
+//!     // 2. Controller branch: creates the sandbox and spawns this test as a child.
+//!     let sandbox = MockToolchainSandbox::new(Some(MockToolchain::Happy));
+//!     sandbox.run_controlled_process(TEST_FILTER);
+//!
+//!     // 3. Verify the exact CLI invocations recorded by the mock binaries.
+//!     assert_eq!(
+//!         sandbox.read_invocations(),
+//!         vec![
+//!             "rustup --version",
+//!             "rustup toolchain install nightly --force",
+//!             "cargo +nightly install r3bl-cmdr --version 9.9.9 --force",
+//!         ]
+//!     );
+//! }
+//! ```
 //!
 //! ## Controller / Controlled Orchestration & Env-Var IPC
 //!
@@ -36,9 +67,9 @@
 //! 1. **Controller (parent test process):** When `cargo test` enters a test,
 //!    [`ENV_VAR_KEY_ISOLATED_PROCESS`] is unset, so
 //!    [`MockToolchainSandbox::is_controlled_process`] returns `false`. The test creates a
-//!    [`MockToolchainSandbox::new`] for the desired [`MockToolchainBehavior`] and calls
-//!    [`MockToolchainSandbox::run_controlled_process`], which spawns a child copy of the
-//!    test binary via [`spawn_isolated_process_with`] with
+//!    [`MockToolchainSandbox::new`] for the desired [`MockToolchain`] (or `None` for an
+//!    empty `PATH`) and calls [`MockToolchainSandbox::run_controlled_process`], which
+//!    spawns a child copy of the test binary via [`spawn_isolated_process_with`] with
 //!    [`ENV_VAR_KEY_ISOLATED_PROCESS`] set to `"1"` and the sealed environment below.
 //! 2. **Controlled (child test process):** Re-entering the same `#[test]` sees
 //!    [`MockToolchainSandbox::is_controlled_process`] return `true` and executes
@@ -57,7 +88,7 @@
 //! instructions through two environment variables defined in [`ipc_protocol`], which the
 //! controlled process and its spawned `Command` / [`PTY`] children inherit automatically:
 //!
-//! - [`ENV_VAR_KEY_MOCK_BEHAVIOR`]: Tells the fake binary which [`MockToolchainBehavior`]
+//! - [`ENV_VAR_KEY_MOCK_BEHAVIOR`]: Tells the fake binary which [`MockToolchain`]
 //!   scenario to simulate when invoked.
 //! - [`ENV_VAR_KEY_MOCK_LOG_PATH`]: Points to the sandbox's `invocations.log` file, where
 //!   each invocation appends `"<bin_name> <args...>"` for
@@ -65,7 +96,7 @@
 //!
 //! ```text
 //! Controller (outer `cargo test` process; ENV_VAR_KEY_ISOLATED_PROCESS unset)
-//!   ├── MockToolchainSandbox::new(MockToolchainBehavior::...)
+//!   ├── MockToolchainSandbox::new(Some(MockToolchain::...))  // or None for empty PATH
 //!   │     ├── Creates TempDir/{bin, rustup_home, cargo_home, invocations.log}
 //!   │     └── Writes cached mock binary → bin/rustup{EXE_SUFFIX}, bin/cargo{EXE_SUFFIX}
 //!   └── MockToolchainSandbox::run_controlled_process(test_filter)
@@ -95,28 +126,28 @@
 //! [`MockToolchainSandbox`] combines three isolation layers so a test can never leak into
 //! the host environment:
 //!
-//! 1. **Hermetic `PATH`** ([`hermetic_env`]): Replaces `PATH` completely instead of
-//!    prepending onto the host's `PATH`.
+//! 1. **Hermetic `PATH`** ([`MockToolchainSandbox::build_hermetic_path`]): Replaces
+//!    `PATH` completely instead of prepending onto the host's `PATH`.
 //!    - 🐧 **Linux** & 🍎 **macOS**: Sets `PATH` to `<temp_dir>/bin` alone (the compiled
 //!      binary needs no shell or `/usr/bin` utilities).
 //!    - 🪟 **Windows**: Sets `PATH` to `<temp_dir>/bin;<SystemRoot>\System32` (provides
 //!      `conhost.exe` for [`ConPTY`] while completely excluding `.cargo\bin`).
-//! 2. **Quarantined `RUSTUP_HOME` & `CARGO_HOME`** ([`hermetic_env`]): Redirects both
-//!    into empty disposable folders inside `temp_dir`, so even if a real toolchain binary
-//!    were somehow launched, `~/.rustup` and `~/.cargo` remain untouched.
+//! 2. **Quarantined `RUSTUP_HOME` & `CARGO_HOME`**
+//!    ([`MockToolchainSandbox::apply_sandbox_env`]): Redirects both into empty disposable
+//!    folders inside `temp_dir`, so even if a real toolchain binary were somehow
+//!    launched, `~/.rustup` and `~/.cargo` remain untouched.
 //! 3. **Native compiled binary** ([`mock_binary_compiler`]): Ensures both
 //!    [`std::process::Command`] and [`PtySessionBuilder`] resolve the mock binaries
 //!    identically on every operating system.
 //!
-//! [`CargoBuildErrorOscNonZero`]: MockToolchainBehavior::CargoBuildErrorOscNonZero
+//! [`CargoBuildErrorOscNonZero`]: MockToolchain::CargoBuildErrorOscNonZero
 //! [`ConPTY`]:
 //!     https://learn.microsoft.com/en-us/windows/console/creating-a-pseudoconsole-session
-//! [`EmptyPath`]: MockToolchainBehavior::EmptyPath
 //! [`ENV_VAR_KEY_ISOLATED_PROCESS`]: r3bl_tui::ENV_VAR_KEY_ISOLATED_PROCESS
 //! [`ENV_VAR_KEY_MOCK_BEHAVIOR`]: ipc_protocol::ENV_VAR_KEY_MOCK_BEHAVIOR
 //! [`ENV_VAR_KEY_MOCK_LOG_PATH`]: ipc_protocol::ENV_VAR_KEY_MOCK_LOG_PATH
 //! [`generate_isolated_process_test!`]: macro@r3bl_tui::generate_isolated_process_test
-//! [`Happy`]: MockToolchainBehavior::Happy
+//! [`Happy`]: MockToolchain::Happy
 //! [`install_via_rustup_happy_paths`]:
 //!     mod@crate::self_upgrade::integration_tests::install_via_rustup_happy_paths
 //! [`install_via_rustup_unhappy_paths`]:
@@ -124,7 +155,7 @@
 //! [`OnceLock`]: std::sync::OnceLock
 //! [`PTY`]: https://en.wikipedia.org/wiki/Pseudoterminal
 //! [`PtySessionBuilder`]: r3bl_tui::core::pty::PtySessionBuilder
-//! [`RustupNonZeroAfterProbe`]: MockToolchainBehavior::RustupNonZeroAfterProbe
+//! [`RustupNonZeroAfterProbe`]: MockToolchain::RustupNonZeroAfterProbe
 //! [`self_upgrade`]: mod@crate::self_upgrade
 //! [`spawn_isolated_process_with`]: r3bl_tui::spawn_isolated_process_with
 //! [`stdio`]: std::io
@@ -133,30 +164,12 @@
 use r3bl_tui::{ENV_VAR_KEY_ISOLATED_PROCESS, OSC_PROGRESS_END, OSC_PROGRESS_START,
                OscSequence, TempDir, pc, spawn_isolated_process_with,
                try_create_temp_dir, try_set_file_executable};
-use std::{env, fs, path::PathBuf};
-
-// -------------------------------------------------------------------------------------------------
-// Top-level Public Entry Points
-// -------------------------------------------------------------------------------------------------
-
-/// Behavior simulated by the mock `rustup` and `cargo` executables inside a
-/// [`MockToolchainSandbox`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MockToolchainBehavior {
-    /// Leave `bin_dir` empty so no `rustup` or `cargo` binary exists on `PATH`.
-    EmptyPath,
-
-    /// Both `rustup` and `cargo` succeed (`0`) and emit realistic progress and `OSC 9;4`
-    /// output.
-    Happy,
-
-    /// `rustup --version` succeeds (`0`); `rustup toolchain install ...` exits `1`.
-    RustupNonZeroAfterProbe,
-
-    /// `rustup` succeeds (`0`); `cargo` emits `OSC 9;4;1;50` + `OSC 9;4;2;0` and exits
-    /// `1`.
-    CargoBuildErrorOscNonZero,
-}
+use std::{env,
+          ffi::OsString,
+          fs,
+          path::{Path, PathBuf},
+          process::Command,
+          sync::OnceLock};
 
 /// Disposable, hermetic sandbox for running `install_via_rustup_*` controlled
 /// subprocesses without any possibility of touching the host's `rustup`, `cargo`,
@@ -168,19 +181,19 @@ pub struct MockToolchainSandbox {
     rustup_home: PathBuf,
     cargo_home: PathBuf,
     invocations_log: PathBuf,
-    behavior: MockToolchainBehavior,
+    maybe_toolchain: Option<MockToolchain>,
 }
 
 impl MockToolchainSandbox {
     /// Creates a new sandbox populated with native mock `rustup` and `cargo` executables
-    /// for `behavior` (or an empty `bin_dir` when
-    /// `behavior == MockToolchainBehavior::EmptyPath`).
+    /// for `maybe_toolchain` (or an empty `bin_dir` when `None`, leaving no `rustup` or
+    /// `cargo` on `PATH`).
     ///
     /// # Panics
     ///
     /// Panics if the disposable temp directory or mock executables cannot be created.
     #[must_use]
-    pub fn new(behavior: MockToolchainBehavior) -> Self {
+    pub fn new(maybe_toolchain: Option<MockToolchain>) -> Self {
         let temp_dir = try_create_temp_dir().unwrap();
         let bin_dir = temp_dir.join("bin");
         let rustup_home = temp_dir.join("rustup_home");
@@ -191,7 +204,7 @@ impl MockToolchainSandbox {
 
         let invocations_log = temp_dir.join("invocations.log");
 
-        if behavior != MockToolchainBehavior::EmptyPath {
+        if maybe_toolchain.is_some() {
             mock_binary_compiler::install_mock_binaries(&bin_dir);
         }
 
@@ -201,7 +214,7 @@ impl MockToolchainSandbox {
             rustup_home,
             cargo_home,
             invocations_log,
-            behavior,
+            maybe_toolchain,
         }
     }
 
@@ -224,7 +237,7 @@ impl MockToolchainSandbox {
     pub fn run_controlled_process(&self, test_filter: &str) {
         let output = spawn_isolated_process_with(test_filter, |cmd| {
             cmd.arg("--exact");
-            hermetic_env::apply_sandbox_env(cmd, self);
+            self.apply_sandbox_env(cmd);
         });
 
         let stdout = String::from_utf8_lossy(&output.stdout);
@@ -250,77 +263,33 @@ impl MockToolchainSandbox {
             .map(ToOwned::to_owned)
             .collect()
     }
-}
-
-// -------------------------------------------------------------------------------------------------
-// Inner Modules (Functional Groupings)
-// -------------------------------------------------------------------------------------------------
-
-/// Env-var names and wire values shared between [`MockToolchainSandbox`] (controller)
-/// and the compiled mock binary (child).
-mod ipc_protocol {
-    use super::MockToolchainBehavior;
-
-    /// Env var key carrying the active [`MockToolchainBehavior`] wire value to the mock
-    /// binary.
-    pub const ENV_VAR_KEY_MOCK_BEHAVIOR: &str = "R3BL_MOCK_BEHAVIOR";
-
-    /// Env var key carrying the path to `invocations.log` where each mock invocation
-    /// appends its recorded command line.
-    pub const ENV_VAR_KEY_MOCK_LOG_PATH: &str = "R3BL_MOCK_LOG_PATH";
-
-    /// Wire strings interpolated into both [`MockToolchainBehavior::as_wire_str`] and
-    /// the generated mock binary source so parent and child can never drift.
-    pub const WIRE_EMPTY_PATH: &str = "empty_path";
-    pub const WIRE_HAPPY: &str = "happy";
-    pub const WIRE_RUSTUP_FAIL_AFTER_PROBE: &str = "rustup_fail_after_probe";
-    pub const WIRE_CARGO_BUILD_ERROR_OSC: &str = "cargo_build_error_osc";
-
-    impl MockToolchainBehavior {
-        #[must_use]
-        pub(super) const fn as_wire_str(self) -> &'static str {
-            match self {
-                Self::EmptyPath => WIRE_EMPTY_PATH,
-                Self::Happy => WIRE_HAPPY,
-                Self::RustupNonZeroAfterProbe => WIRE_RUSTUP_FAIL_AFTER_PROBE,
-                Self::CargoBuildErrorOscNonZero => WIRE_CARGO_BUILD_ERROR_OSC,
-            }
-        }
-    }
-}
-
-/// Hermetic environment construction (`PATH`, `RUSTUP_HOME`, `CARGO_HOME`, and IPC env
-/// vars) isolating controlled subprocesses from the host toolchain on every OS.
-mod hermetic_env {
-    use super::{MockToolchainSandbox, ipc_protocol};
-    #[cfg(windows)]
-    use std::path::PathBuf;
-    use std::{env, ffi::OsString, path::Path, process::Command};
 
     /// Applies the hermetic `PATH`, quarantined `RUSTUP_HOME`/`CARGO_HOME`, and mock
     /// IPC environment variables to `cmd`.
-    pub fn apply_sandbox_env(cmd: &mut Command, sandbox: &MockToolchainSandbox) {
-        let hermetic_path = build_hermetic_path(&sandbox.bin_dir);
-        cmd.env(
-            ipc_protocol::ENV_VAR_KEY_MOCK_BEHAVIOR,
-            sandbox.behavior.as_wire_str(),
-        )
-        .env(
-            ipc_protocol::ENV_VAR_KEY_MOCK_LOG_PATH,
-            &sandbox.invocations_log,
-        )
-        .env("PATH", &hermetic_path)
-        .env("RUSTUP_HOME", &sandbox.rustup_home)
-        .env("CARGO_HOME", &sandbox.cargo_home);
+    fn apply_sandbox_env(&self, cmd: &mut Command) {
+        let hermetic_path = self.build_hermetic_path();
+        if let Some(toolchain) = self.maybe_toolchain {
+            cmd.env(
+                ipc_protocol::ENV_VAR_KEY_MOCK_BEHAVIOR,
+                toolchain.as_wire_str(),
+            )
+            .env(
+                ipc_protocol::ENV_VAR_KEY_MOCK_LOG_PATH,
+                &self.invocations_log,
+            );
+        }
+        cmd.env("PATH", &hermetic_path)
+            .env("RUSTUP_HOME", &self.rustup_home)
+            .env("CARGO_HOME", &self.cargo_home);
     }
 
     /// Constructs a strictly hermetic `PATH` that excludes the developer's `~/.cargo/bin`
     /// (and any host `rustup`/`cargo` binaries) on every platform.
-    fn build_hermetic_path(bin_dir: &Path) -> OsString {
+    fn build_hermetic_path(&self) -> OsString {
         #[cfg(unix)]
         {
             // Compiled native mock binaries need no shell or system utilities on `PATH`.
-            env::join_paths([bin_dir]).unwrap()
+            env::join_paths([self.bin_dir.as_path()]).unwrap()
         }
 
         #[cfg(windows)]
@@ -331,7 +300,54 @@ mod hermetic_env {
                 .map(PathBuf::from)
                 .unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
             let system32 = system_root.join("System32");
-            env::join_paths([bin_dir, system32.as_path()]).unwrap()
+            env::join_paths([self.bin_dir.as_path(), system32.as_path()]).unwrap()
+        }
+    }
+}
+
+/// Scenario simulated by the mock `rustup` and `cargo` executables installed inside a
+/// [`MockToolchainSandbox`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MockToolchain {
+    /// Both `rustup` and `cargo` succeed (`0`) and emit realistic progress and `OSC 9;4`
+    /// output.
+    Happy,
+
+    /// `rustup --version` succeeds (`0`); `rustup toolchain install ...` exits `1`.
+    RustupNonZeroAfterProbe,
+
+    /// `rustup` succeeds (`0`); `cargo` emits `OSC 9;4;1;50` + `OSC 9;4;2;0` and exits
+    /// `1`.
+    CargoBuildErrorOscNonZero,
+}
+
+/// Env-var names and wire values shared between [`MockToolchainSandbox`] (controller)
+/// and the compiled mock binary (child).
+mod ipc_protocol {
+    #[allow(clippy::wildcard_imports)]
+    use super::*;
+
+    /// Env var key carrying the active [`MockToolchain`] wire value to the mock binary.
+    pub const ENV_VAR_KEY_MOCK_BEHAVIOR: &str = "R3BL_MOCK_BEHAVIOR";
+
+    /// Env var key carrying the path to `invocations.log` where each mock invocation
+    /// appends its recorded command line.
+    pub const ENV_VAR_KEY_MOCK_LOG_PATH: &str = "R3BL_MOCK_LOG_PATH";
+
+    /// Wire strings interpolated into both [`MockToolchain::as_wire_str`] and the
+    /// generated mock binary source so parent and child can never drift.
+    pub const WIRE_HAPPY: &str = "happy";
+    pub const WIRE_RUSTUP_FAIL_AFTER_PROBE: &str = "rustup_fail_after_probe";
+    pub const WIRE_CARGO_BUILD_ERROR_OSC: &str = "cargo_build_error_osc";
+
+    impl MockToolchain {
+        #[must_use]
+        pub(super) const fn as_wire_str(self) -> &'static str {
+            match self {
+                Self::Happy => WIRE_HAPPY,
+                Self::RustupNonZeroAfterProbe => WIRE_RUSTUP_FAIL_AFTER_PROBE,
+                Self::CargoBuildErrorOscNonZero => WIRE_CARGO_BUILD_ERROR_OSC,
+            }
         }
     }
 }
@@ -339,9 +355,8 @@ mod hermetic_env {
 /// On-demand `rustc` compilation (`OnceLock<Vec<u8>>`) and installation of the single
 /// cross-platform native mock `rustup` / `cargo` binary.
 mod mock_binary_compiler {
-    use super::{OSC_PROGRESS_END, OSC_PROGRESS_START, OscSequence, env, fs,
-                ipc_protocol, pc, try_create_temp_dir, try_set_file_executable};
-    use std::{ffi::OsString, path::Path, process::Command, sync::OnceLock};
+    #[allow(clippy::wildcard_imports)]
+    use super::*;
 
     /// Writes the cached native mock binary to `rustup{EXE_SUFFIX}` and
     /// `cargo{EXE_SUFFIX}` inside `bin_dir` and marks both executable.
