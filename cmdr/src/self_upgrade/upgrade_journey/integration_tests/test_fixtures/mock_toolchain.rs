@@ -27,19 +27,19 @@
 //! ## Controller / Controlled Orchestration & Env-Var IPC
 //!
 //! This sandbox follows the same self-spawning **Controller / Controlled** process
-//! isolation pattern documented in [`generate_isolated_process_test!`], but implements it
-//! directly via [`new_isolated_test_command`] and [`ENV_VAR_KEY_ISOLATED_PROCESS`] rather
-//! than invoking that macro (because [`generate_isolated_process_test!`] only configures
-//! [`stdio`], whereas this sandbox needs to inject a hermetic `PATH`, quarantined
-//! `RUSTUP_HOME`/`CARGO_HOME`, and mock binary IPC env vars):
+//! isolation pattern documented in [`generate_isolated_process_test!`], and delegates
+//! spawning to [`spawn_isolated_process_with`] rather than invoking that macro directly
+//! (because [`generate_isolated_process_test!`] only configures [`stdio`], whereas this
+//! sandbox needs to inject a hermetic `PATH`, quarantined `RUSTUP_HOME`/`CARGO_HOME`, and
+//! mock binary IPC env vars):
 //!
 //! 1. **Controller (parent test process):** When `cargo test` enters a test,
 //!    [`ENV_VAR_KEY_ISOLATED_PROCESS`] is unset, so
 //!    [`MockToolchainSandbox::is_controlled_process`] returns `false`. The test creates a
 //!    [`MockToolchainSandbox::new`] for the desired [`MockToolchainBehavior`] and calls
 //!    [`MockToolchainSandbox::run_controlled_process`], which spawns a child copy of the
-//!    test binary via [`new_isolated_test_command`] with [`ENV_VAR_KEY_ISOLATED_PROCESS`]
-//!    set to `"1"` and the sealed environment below.
+//!    test binary via [`spawn_isolated_process_with`] with
+//!    [`ENV_VAR_KEY_ISOLATED_PROCESS`] set to `"1"` and the sealed environment below.
 //! 2. **Controlled (child test process):** Re-entering the same `#[test]` sees
 //!    [`MockToolchainSandbox::is_controlled_process`] return `true` and executes
 //!    [`UpgradeJourney`] inside the sealed sandbox.
@@ -69,7 +69,7 @@
 //!   │     ├── Creates TempDir/{bin, rustup_home, cargo_home, invocations.log}
 //!   │     └── Writes cached mock binary → bin/rustup{EXE_SUFFIX}, bin/cargo{EXE_SUFFIX}
 //!   └── MockToolchainSandbox::run_controlled_process(test_filter)
-//!         │  Spawns `new_isolated_test_command()` (`--exact <test_filter>`) with:
+//!         │  Calls `spawn_isolated_process_with(test_filter, ...)` (`--exact`) with:
 //!         │  ├── ENV_VAR_KEY_ISOLATED_PROCESS            = "1"
 //!         │  ├── PATH                                    = hermetic (excludes ~/.cargo/bin)
 //!         │  ├── RUSTUP_HOME                             = TempDir/rustup_home
@@ -121,18 +121,18 @@
 //!     mod@crate::self_upgrade::integration_tests::install_via_rustup_happy_paths
 //! [`install_via_rustup_unhappy_paths`]:
 //!     mod@crate::self_upgrade::integration_tests::install_via_rustup_unhappy_paths
-//! [`new_isolated_test_command`]: r3bl_tui::new_isolated_test_command
 //! [`OnceLock`]: std::sync::OnceLock
 //! [`PTY`]: https://en.wikipedia.org/wiki/Pseudoterminal
 //! [`PtySessionBuilder`]: r3bl_tui::core::pty::PtySessionBuilder
 //! [`RustupNonZeroAfterProbe`]: MockToolchainBehavior::RustupNonZeroAfterProbe
 //! [`self_upgrade`]: mod@crate::self_upgrade
+//! [`spawn_isolated_process_with`]: r3bl_tui::spawn_isolated_process_with
 //! [`stdio`]: std::io
 //! [`UpgradeJourney`]: crate::self_upgrade::UpgradeJourney
 
 use r3bl_tui::{ENV_VAR_KEY_ISOLATED_PROCESS, OSC_PROGRESS_END, OSC_PROGRESS_START,
-               OscSequence, TempDir, new_isolated_test_command, pc,
-               suppress_wer_dialogs, try_create_temp_dir, try_set_file_executable};
+               OscSequence, TempDir, pc, spawn_isolated_process_with,
+               try_create_temp_dir, try_set_file_executable};
 use std::{env, fs, path::PathBuf};
 
 // -------------------------------------------------------------------------------------------------
@@ -222,17 +222,10 @@ impl MockToolchainSandbox {
     /// Panics if spawning the controlled process fails or if the controlled process does
     /// not pass.
     pub fn run_controlled_process(&self, test_filter: &str) {
-        suppress_wer_dialogs();
-        let mut cmd = new_isolated_test_command();
-        cmd.env(ENV_VAR_KEY_ISOLATED_PROCESS, "1")
-            .arg("--exact")
-            .arg(test_filter)
-            .arg("--nocapture");
-        hermetic_env::apply_sandbox_env(&mut cmd, self);
-
-        let output = cmd
-            .output()
-            .expect("Failed to spawn isolated mock toolchain controlled subprocess");
+        let output = spawn_isolated_process_with(test_filter, |cmd| {
+            cmd.arg("--exact");
+            hermetic_env::apply_sandbox_env(cmd, self);
+        });
 
         let stdout = String::from_utf8_lossy(&output.stdout);
         let stderr = String::from_utf8_lossy(&output.stderr);

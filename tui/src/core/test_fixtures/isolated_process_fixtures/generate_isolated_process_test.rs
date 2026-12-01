@@ -1,9 +1,12 @@
 // Copyright (c) 2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
 //! Spawns the current test executable in an isolated child process. See
-//! [`generate_isolated_process_test!`] for details.
+//! [`generate_isolated_process_test!`] and [`spawn_isolated_process_with`] for details.
 //!
 //! [`generate_isolated_process_test!`]: macro@crate::generate_isolated_process_test
+
+use crate::{new_isolated_test_command, suppress_wer_dialogs};
+use std::process::{Command, Output, Stdio};
 
 /// Generates a test that spawns itself in an isolated process to avoid global state
 /// contamination (environment variables, static variables, current working directory).
@@ -192,13 +195,8 @@ pub const ENV_VAR_KEY_ISOLATED_PROCESS: &str = "R3BL_ISOLATED_PROCESS";
 /// [`Output`].
 ///
 /// This is the controller-side logic shared by both [`generate_isolated_process_test!`]
-/// and [`generate_async_isolated_process_test!`]. It:
-/// 1. Calls [`suppress_wer_dialogs()`] to prevent Windows crash dialogs.
-/// 2. Builds a command via [`new_isolated_test_command()`] with `--test-threads 1
-///    --nocapture` and the given `test_name`.
-/// 3. Sets `RUST_BACKTRACE=1` and the isolation environment variable.
-/// 4. Configures [`stdin`], [`stdout`], [`stderr`] as specified by the caller.
-/// 5. Runs the command and returns the captured [`Output`].
+/// and [`generate_async_isolated_process_test!`]. It delegates to
+/// [`spawn_isolated_process_with`] to configure [`stdin`], [`stdout`], and [`stderr`].
 ///
 /// # Panics
 ///
@@ -206,28 +204,62 @@ pub const ENV_VAR_KEY_ISOLATED_PROCESS: &str = "R3BL_ISOLATED_PROCESS";
 ///
 /// [`generate_async_isolated_process_test!`]: crate::generate_async_isolated_process_test
 /// [`generate_isolated_process_test!`]: macro@crate::generate_isolated_process_test
-/// [`new_isolated_test_command()`]: crate::new_isolated_test_command
 /// [`Output`]: std::process::Output
 /// [`stderr`]: std::io::stderr
 /// [`stdin`]: std::io::stdin
 /// [`stdout`]: std::io::stdout
-/// [`suppress_wer_dialogs()`]: crate::suppress_wer_dialogs
 #[must_use]
 pub fn spawn_isolated_process(
     test_name: &str,
-    stdin: std::process::Stdio,
-    stdout: std::process::Stdio,
-    stderr: std::process::Stdio,
-) -> std::process::Output {
-    crate::suppress_wer_dialogs();
+    stdin: Stdio,
+    stdout: Stdio,
+    stderr: Stdio,
+) -> Output {
+    spawn_isolated_process_with(test_name, |cmd| {
+        cmd.stdin(stdin).stdout(stdout).stderr(stderr);
+    })
+}
 
-    let mut cmd = crate::new_isolated_test_command();
-    cmd.args(["--test-threads", "1", "--nocapture", test_name])
+/// Spawns the current test executable in an isolated child process with custom
+/// [`Command`] configuration and returns its [`Output`].
+///
+/// Use this directly when a test needs custom environment setup (such as a hermetic
+/// `PATH`, quarantined `RUSTUP_HOME`/`CARGO_HOME`, IPC env vars, or `--exact` filtering)
+/// beyond the [`Stdio`]-only arguments accepted by [`generate_isolated_process_test!`].
+///
+/// It:
+/// 1. Calls [`suppress_wer_dialogs()`] to prevent Windows crash dialogs.
+/// 2. Builds a command via [`new_isolated_test_command()`] with `--test-threads 1
+///    --nocapture`, `RUST_BACKTRACE=1`, and [`ENV_VAR_KEY_ISOLATED_PROCESS`]`=1`.
+/// 3. Invokes `configure_cmd` so the caller can add flags (such as `--exact`),
+///    environment variables, or [`Stdio`] overrides.
+/// 4. Appends `test_filter` as the final positional argument, runs the command, and
+///    returns the captured [`Output`].
+///
+/// # Panics
+///
+/// Panics if the child process cannot be spawned.
+///
+/// [`Command`]: std::process::Command
+/// [`generate_isolated_process_test!`]: macro@crate::generate_isolated_process_test
+/// [`new_isolated_test_command()`]: crate::new_isolated_test_command
+/// [`Output`]: std::process::Output
+/// [`Stdio`]: std::process::Stdio
+/// [`suppress_wer_dialogs()`]: crate::suppress_wer_dialogs
+#[must_use]
+pub fn spawn_isolated_process_with(
+    test_filter: &str,
+    configure_cmd: impl FnOnce(&mut Command),
+) -> Output {
+    suppress_wer_dialogs();
+
+    let mut cmd = new_isolated_test_command();
+    cmd.args(["--test-threads", "1", "--nocapture"])
         .env(ENV_VAR_KEY_ISOLATED_PROCESS, "1")
-        .env("RUST_BACKTRACE", "1")
-        .stdin(stdin)
-        .stdout(stdout)
-        .stderr(stderr);
+        .env("RUST_BACKTRACE", "1");
 
+    configure_cmd(&mut cmd);
+
+    cmd.arg(test_filter);
     cmd.output().expect("Failed to spawn child process")
 }

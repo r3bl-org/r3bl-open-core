@@ -305,8 +305,8 @@ pub fn get_package_manager() -> Option<PackageManager> { PackageManager::detect(
 #[cfg(test)]
 mod tests_package_manager {
     use super::*;
-    use crate::{ENV_VAR_KEY_ISOLATED_PROCESS, new_isolated_test_command,
-                suppress_wer_dialogs, try_create_temp_dir};
+    use crate::{ENV_VAR_KEY_ISOLATED_PROCESS, spawn_isolated_process_with,
+                try_create_temp_dir};
     #[cfg(unix)]
     use crate::try_set_file_executable;
     use std::{env, fs};
@@ -402,20 +402,11 @@ mod tests_package_manager {
 
         // Strictly hermetic `PATH` containing only `bin_dir` so host `sudo`, `apt`,
         // `pacman`, or `brew` can never be invoked.
-        suppress_wer_dialogs();
-        let mut cmd = new_isolated_test_command();
-        cmd.env(ENV_VAR_KEY_ISOLATED_PROCESS, "1")
-            .env("PATH", &bin_dir)
-            .arg("--exact")
-            .arg(INSTALL_NONEXISTENT_FILTER)
-            .arg("--nocapture");
-
-        #[cfg(unix)]
-        cmd.env(PKG_MGR_INVOCATIONS_LOG_ENV_VAR, &invocations_log);
-
-        let output = cmd
-            .output()
-            .expect("Failed to spawn isolated package_manager controlled subprocess");
+        let output = spawn_isolated_process_with(INSTALL_NONEXISTENT_FILTER, |cmd| {
+            cmd.arg("--exact").env("PATH", &bin_dir);
+            #[cfg(unix)]
+            cmd.env(PKG_MGR_INVOCATIONS_LOG_ENV_VAR, &invocations_log);
+        });
 
         let stdout = String::from_utf8_lossy(&output.stdout);
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -455,15 +446,9 @@ mod tests_package_manager {
         let empty_bin_dir = temp_dir.join("empty_bin");
         fs::create_dir_all(&empty_bin_dir).unwrap();
 
-        suppress_wer_dialogs();
-        let output = new_isolated_test_command()
-            .env(ENV_VAR_KEY_ISOLATED_PROCESS, "1")
-            .env("PATH", &empty_bin_dir)
-            .arg("--exact")
-            .arg(UNSUPPORTED_SYSTEM_FILTER)
-            .arg("--nocapture")
-            .output()
-            .expect("Failed to spawn empty-PATH package_manager controlled subprocess");
+        let output = spawn_isolated_process_with(UNSUPPORTED_SYSTEM_FILTER, |cmd| {
+            cmd.arg("--exact").env("PATH", &empty_bin_dir);
+        });
 
         let stdout = String::from_utf8_lossy(&output.stdout);
         let stderr = String::from_utf8_lossy(&output.stderr);
