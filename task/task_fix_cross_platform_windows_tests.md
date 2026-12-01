@@ -195,9 +195,7 @@ host's `PATH`, execution fell through to the host's real `rustup.exe`.
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MockToolchainBehavior {
-    /// No `rustup` or `cargo` binaries in `bin_dir` (simulates missing toolchain).
-    EmptyPath,
+pub enum MockToolchain {
     /// Both `rustup` and `cargo` succeed (`0`) and emit progress/OSC output.
     Happy,
     /// `rustup --version` exits `0`; `rustup toolchain install ...` exits `1`.
@@ -213,7 +211,7 @@ pub struct MockToolchainSandbox {
     rustup_home: PathBuf,
     cargo_home: PathBuf,
     invocations_log: PathBuf,
-    behavior: MockToolchainBehavior,
+    maybe_toolchain: Option<MockToolchain>,
 }
 ```
 
@@ -231,7 +229,7 @@ pub struct MockToolchainSandbox {
           `install_via_rustup_unhappy_paths.rs` delegate subprocess spawning and
           `invocations.log` reading exclusively through `MockToolchainSandbox`.
 
-3. **Single Cross-Platform Native Mock Binary (`mod ipc_protocol`, `mod hermetic_env`,
+3. **Single Cross-Platform Native Mock Binary (`mod ipc_protocol`,
    `mod mock_binary_compiler`):**
     - Compiles a zero-dependency Rust mock source once per test binary via
       `env::var_os("RUSTC").unwrap_or_else(|| OsString::from("rustc"))` into a
@@ -240,9 +238,9 @@ pub struct MockToolchainSandbox {
     - Each sandbox writes those cached bytes to `bin_dir/rustup{EXE_SUFFIX}` and
       `bin_dir/cargo{EXE_SUFFIX}` on **Linux, macOS, and Windows alike** (no shell-script
       vs `.exe` duplication). The mock binary inspects `argv[0]` (`file_stem` ->
-      `"rustup"` or `"cargo"`), appends its invocation line to
-      `R3BL_TEST_MOCK_TOOLCHAIN_INVOCATIONS_LOG`, writes stdout / raw `OSC 9;4` sequences,
-      flushes stdout, and exits with the behavior-appropriate code.
+      `"rustup"` or `"cargo"`), appends its invocation line to `R3BL_MOCK_LOG_PATH`,
+      writes stdout / raw `OSC 9;4` sequences, flushes stdout, and exits with the
+      behavior-appropriate code.
 
 - [ ] **Mandatory manual review (Phase 4):**
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
@@ -325,9 +323,13 @@ Windows):
 3. **Align `mock_toolchain.rs` & `package_manager.rs`:** Migrated
    `MockToolchainSandbox::run_controlled_process` and both `package_manager.rs` isolated
    tests onto `spawn_isolated_process_with`, aligned all naming and docs to `r3bl_tui`'s
-   **Controller / Controlled** terminology, and standardized IPC env var constants
+   **Controller / Controlled** terminology, standardized IPC env var constants
    (`ENV_VAR_KEY_ISOLATED_PROCESS`, `ipc_protocol::ENV_VAR_KEY_MOCK_BEHAVIOR`,
-   `ipc_protocol::ENV_VAR_KEY_MOCK_LOG_PATH`).
+   `ipc_protocol::ENV_VAR_KEY_MOCK_LOG_PATH`), renamed `MockToolchainBehavior` to
+   `MockToolchain` (modeling an empty `PATH` via `Option<MockToolchain>` in
+   `MockToolchainSandbox::new` and removing `EmptyPath` / `WIRE_EMPTY_PATH`), added a
+   `no_run` rustdoc usage example, and simplified inner-module imports to
+   `#[allow(clippy::wildcard_imports)] use super::*;`.
 
 ---
 

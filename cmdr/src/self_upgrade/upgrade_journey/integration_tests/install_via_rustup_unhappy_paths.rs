@@ -49,7 +49,7 @@ fn test_open_source_unreachable_archive_with_empty_path_returns_no_local_toolcha
         return;
     }
 
-    let sandbox = MockToolchainSandbox::new(MockToolchainBehavior::EmptyPath);
+    let sandbox = MockToolchainSandbox::new(None);
     sandbox.run_controlled_process(NO_TOOLCHAIN_FILTER);
 }
 
@@ -66,7 +66,7 @@ fn test_rustup_nonzero_exit_short_circuits_before_cargo() {
     }
 
     let sandbox =
-        MockToolchainSandbox::new(MockToolchainBehavior::RustupNonZeroAfterProbe);
+        MockToolchainSandbox::new(Some(MockToolchain::RustupNonZeroAfterProbe));
     sandbox.run_controlled_process(RUSTUP_NONZERO_FILTER);
     assert_eq2!(
         sandbox.read_invocations(),
@@ -90,7 +90,7 @@ fn test_cargo_build_error_osc_and_nonzero_exit_returns_upgrade_failed() {
     }
 
     let sandbox =
-        MockToolchainSandbox::new(MockToolchainBehavior::CargoBuildErrorOscNonZero);
+        MockToolchainSandbox::new(Some(MockToolchain::CargoBuildErrorOscNonZero));
     sandbox.run_controlled_process(CARGO_BUILD_ERROR_FILTER);
     assert_eq2!(
         sandbox.read_invocations(),

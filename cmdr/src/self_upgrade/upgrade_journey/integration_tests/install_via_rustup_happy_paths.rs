@@ -82,10 +82,9 @@ fn test_mid_stream_archive_get_500_falls_back_to_rustup_and_cargo_in_pty() {
 }
 
 /// Controller: runs `test_filter` inside a [`MockToolchainSandbox`] configured with
-/// [`MockToolchainBehavior::Happy`] and asserts all 3 toolchain invocations succeeded in
-/// order.
+/// [`MockToolchain::Happy`] and asserts all 3 toolchain invocations succeeded in order.
 fn run_install_via_rustup_happy_controller(test_filter: &str) {
-    let sandbox = MockToolchainSandbox::new(MockToolchainBehavior::Happy);
+    let sandbox = MockToolchainSandbox::new(Some(MockToolchain::Happy));
     sandbox.run_controlled_process(test_filter);
 
     // Verify the exact sequence of CLI invocations recorded by the mock toolchain.
