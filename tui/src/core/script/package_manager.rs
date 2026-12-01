@@ -305,13 +305,26 @@ pub fn get_package_manager() -> Option<PackageManager> { PackageManager::detect(
 #[cfg(test)]
 mod tests_package_manager {
     use super::*;
+    use crate::{ENV_VAR_KEY_ISOLATED_PROCESS, new_isolated_test_command,
+                suppress_wer_dialogs, try_create_temp_dir};
+    #[cfg(unix)]
+    use crate::try_set_file_executable;
+    use std::{env, fs};
+
+    #[cfg(unix)]
+    const PKG_MGR_INVOCATIONS_LOG_ENV_VAR: &str =
+        "R3BL_TEST_PACKAGE_MANAGER_INVOCATIONS_LOG";
+    const INSTALL_NONEXISTENT_FILTER: &str =
+        "core::script::package_manager::tests_package_manager::test_install_nonexistent_package";
+    const UNSUPPORTED_SYSTEM_FILTER: &str =
+        "core::script::package_manager::tests_package_manager::test_install_package_on_empty_path_returns_unsupported_system";
 
     #[test]
     fn test_package_manager_detection() {
-        // This test will succeed on any supported system
+        // This test will succeed on any supported system.
         let pkg_mgr = PackageManager::detect();
-        // On a typical development machine, we should find a package manager
-        // But in CI/containers, it might not be available, so we don't assert
+        // On a typical development machine, we should find a package manager.
+        // In minimal CI/containers it may be absent, so we do not assert `Some`.
         if let Some(pm) = pkg_mgr {
             println!("Detected package manager: {pm:?}");
         } else {
@@ -321,11 +334,11 @@ mod tests_package_manager {
 
     #[tokio::test]
     async fn test_check_if_package_is_installed() {
-        // bash should be installed on any Unix-like system
+        // `bash` should be installed on any Unix-like system.
         let package_name = "bash";
         let result = try_check_if_package_is_installed(package_name).await;
 
-        // Only check if we have a package manager available
+        // Only check if we have a package manager available.
         if let Ok(is_installed) = result {
             assert!(is_installed, "bash should be installed");
         }
@@ -334,10 +347,131 @@ mod tests_package_manager {
     #[tokio::test]
     async fn test_install_nonexistent_package() {
         let package_name = "this_package_definitely_does_not_exist_12345";
-        let result = try_install_package(package_name).await;
 
-        // This should fail because the package doesn't exist
-        assert!(result.is_err());
+        if env::var(ENV_VAR_KEY_ISOLATED_PROCESS).is_ok() {
+            let result = try_install_package(package_name).await;
+
+            #[cfg(unix)]
+            assert!(
+                matches!(
+                    result,
+                    Err(PackageManagerError::InstallFailed {
+                        package_name: ref failed_pkg,
+                        ref stderr,
+                        ..
+                    }) if failed_pkg == package_name
+                        && stderr.contains("Unable to locate package")
+                ),
+                "Expected PackageManagerError::InstallFailed, got {result:?}"
+            );
+
+            #[cfg(not(unix))]
+            assert!(
+                matches!(result, Err(PackageManagerError::UnsupportedSystem)),
+                "Expected PackageManagerError::UnsupportedSystem, got {result:?}"
+            );
+
+            return;
+        }
+
+        let temp_dir = try_create_temp_dir().unwrap();
+        let bin_dir = temp_dir.join("bin");
+        fs::create_dir_all(&bin_dir).unwrap();
+
+        #[cfg(unix)]
+        let invocations_log = {
+            let log_path = temp_dir.join("invocations.log");
+
+            let apt_get_path = bin_dir.join("apt-get");
+            fs::write(
+                &apt_get_path,
+                "#!/bin/sh\necho \"apt-get 2.9.0 (stub)\"\nexit 0\n",
+            )
+            .unwrap();
+            try_set_file_executable(&apt_get_path).unwrap();
+
+            let sudo_path = bin_dir.join("sudo");
+            let sudo_script = format!(
+                "#!/bin/sh\necho \"sudo $*\" >> \"${PKG_MGR_INVOCATIONS_LOG_ENV_VAR}\"\necho \"E: Unable to locate package $4\" >&2\nexit 100\n"
+            );
+            fs::write(&sudo_path, sudo_script).unwrap();
+            try_set_file_executable(&sudo_path).unwrap();
+
+            log_path
+        };
+
+        // Strictly hermetic `PATH` containing only `bin_dir` so host `sudo`, `apt`,
+        // `pacman`, or `brew` can never be invoked.
+        suppress_wer_dialogs();
+        let mut cmd = new_isolated_test_command();
+        cmd.env(ENV_VAR_KEY_ISOLATED_PROCESS, "1")
+            .env("PATH", &bin_dir)
+            .arg("--exact")
+            .arg(INSTALL_NONEXISTENT_FILTER)
+            .arg("--nocapture");
+
+        #[cfg(unix)]
+        cmd.env(PKG_MGR_INVOCATIONS_LOG_ENV_VAR, &invocations_log);
+
+        let output = cmd
+            .output()
+            .expect("Failed to spawn isolated package_manager worker subprocess");
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            output.status.success() && stdout.contains("1 passed"),
+            "Isolated package_manager worker failed ({}):\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}",
+            output.status,
+        );
+
+        #[cfg(unix)]
+        {
+            let logged_lines: Vec<String> = fs::read_to_string(&invocations_log)
+                .unwrap()
+                .lines()
+                .map(ToOwned::to_owned)
+                .collect();
+            assert_eq!(
+                logged_lines,
+                vec![format!("sudo apt install -y {package_name}")]
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn test_install_package_on_empty_path_returns_unsupported_system() {
+        if env::var(ENV_VAR_KEY_ISOLATED_PROCESS).is_ok() {
+            let result =
+                try_install_package("this_package_definitely_does_not_exist_12345").await;
+            assert!(
+                matches!(result, Err(PackageManagerError::UnsupportedSystem)),
+                "Expected PackageManagerError::UnsupportedSystem, got {result:?}"
+            );
+            return;
+        }
+
+        let temp_dir = try_create_temp_dir().unwrap();
+        let empty_bin_dir = temp_dir.join("empty_bin");
+        fs::create_dir_all(&empty_bin_dir).unwrap();
+
+        suppress_wer_dialogs();
+        let output = new_isolated_test_command()
+            .env(ENV_VAR_KEY_ISOLATED_PROCESS, "1")
+            .env("PATH", &empty_bin_dir)
+            .arg("--exact")
+            .arg(UNSUPPORTED_SYSTEM_FILTER)
+            .arg("--nocapture")
+            .output()
+            .expect("Failed to spawn empty-PATH package_manager worker subprocess");
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            output.status.success() && stdout.contains("1 passed"),
+            "Isolated empty-PATH package_manager worker failed ({}):\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}",
+            output.status,
+        );
     }
 
     #[test]

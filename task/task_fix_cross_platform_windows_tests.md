@@ -173,11 +173,11 @@ lines 188–197 of
 
 ---
 
-### Phase 4: Shared Hermetic Toolchain Sandbox & Native Windows `.exe` Stubs (Fixes 5 Failures)
+### Phase 4: Shared Hermetic Mock Toolchain Sandbox & Native Mock Binary (Fixes 5 Failures)
 
 **Target files:**
 
-- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/stub_toolchain.rs`
+- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
   _(new)_
 - `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mod.rs`
 - `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
@@ -188,14 +188,14 @@ for `.exe` binaries (ignoring `.cmd` scripts), and `CreateProcessW` in `portable
 cannot directly execute `.cmd` files. Because the tests prepended `temp_dir/bin` onto the
 host's `PATH`, execution fell through to the host's real `rustup.exe`.
 
-**Design (`test_fixtures/stub_toolchain.rs`):**
+**Design (`test_fixtures/mock_toolchain.rs`):**
 
-1. **Single shared fixture (`#[cfg(test)]`)** replacing the duplicated stub generators in
+1. **Single shared fixture (`#[cfg(test)]`)** replacing the duplicated mock generators in
    `install_via_rustup_happy_paths.rs` and `install_via_rustup_unhappy_paths.rs`:
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum StubToolchainMode {
+pub enum MockToolchainBehavior {
     /// No `rustup` or `cargo` binaries in `bin_dir` (simulates missing toolchain).
     EmptyPath,
     /// Both `rustup` and `cargo` succeed (`0`) and emit progress/OSC output.
@@ -206,20 +206,21 @@ pub enum StubToolchainMode {
     CargoBuildErrorOscNonZero,
 }
 
-pub struct HermeticToolchainSandbox {
-    pub temp_dir: TempDir,
-    pub bin_dir: PathBuf,
-    pub rustup_home: PathBuf,
-    pub cargo_home: PathBuf,
-    pub invocations_log: PathBuf,
-    pub mode: StubToolchainMode,
+#[derive(Debug)]
+pub struct MockToolchainSandbox {
+    _temp_dir: TempDir,
+    bin_dir: PathBuf,
+    rustup_home: PathBuf,
+    cargo_home: PathBuf,
+    invocations_log: PathBuf,
+    behavior: MockToolchainBehavior,
 }
 ```
 
-2. **3-Layer Host Isolation (`HermeticToolchainSandbox::spawn_isolated_worker`):**
+2. **3-Layer Host Isolation (`MockToolchainSandbox::run_isolated_worker`):**
     - **Layer 1 — Hermetic `PATH` on ALL OSes (never inherits host `PATH` or
       `~/.cargo/bin`):**
-        - Unix: `<bin_dir>:/usr/bin:/bin`
+        - Unix: `<bin_dir>` only
         - Windows: `<bin_dir>;<SystemRoot>\System32` (falling back to
           `C:\Windows\System32`)
     - **Layer 2 — Quarantined `RUSTUP_HOME` & `CARGO_HOME`:**
@@ -228,24 +229,23 @@ pub struct HermeticToolchainSandbox {
     - **Layer 3 — Single shared coordinator helper:**
         - Both `install_via_rustup_happy_paths.rs` and
           `install_via_rustup_unhappy_paths.rs` delegate subprocess spawning and
-          `invocations.log` reading exclusively through `HermeticToolchainSandbox`.
+          `invocations.log` reading exclusively through `MockToolchainSandbox`.
 
-3. **Platform Stub Generation:**
-    - **Unix (`#[cfg(unix)]`):** Writes executable `#!/bin/sh` scripts `bin_dir/rustup`
-      and `bin_dir/cargo` driven by `R3BL_TEST_TOOLCHAIN_STUB_MODE` and
-      `R3BL_TEST_TOOLCHAIN_INVOCATIONS_LOG`.
-    - **Windows (`#[cfg(windows)]`):** Compiles a ~30-line zero-dependency Rust stub
-      source once per test binary via
-      `env::var("RUSTC").unwrap_or_else(|_| "rustc".into())` into a `OnceLock<Vec<u8>>`
-      (compiling inside a disposable `try_create_temp_dir()` that drops immediately after
-      `fs::read`, leaving zero leaked temp directories). Each sandbox writes those cached
-      bytes to `bin_dir/rustup.exe` and `bin_dir/cargo.exe`. The stub inspects `argv[0]`
-      (`file_stem` -> `"rustup"` or `"cargo"`), appends its invocation line to
-      `R3BL_TEST_TOOLCHAIN_INVOCATIONS_LOG`, writes stdout / raw `OSC 9;4` sequences,
-      flushes stdout, and exits with the mode-appropriate code.
+3. **Single Cross-Platform Native Mock Binary (`mod ipc_protocol`, `mod hermetic_env`,
+   `mod mock_binary_compiler`):**
+    - Compiles a zero-dependency Rust mock source once per test binary via
+      `env::var_os("RUSTC").unwrap_or_else(|| OsString::from("rustc"))` into a
+      `OnceLock<Vec<u8>>` (compiling inside a disposable `try_create_temp_dir()` that
+      drops immediately after `fs::read`, leaving zero leaked temp directories).
+    - Each sandbox writes those cached bytes to `bin_dir/rustup{EXE_SUFFIX}` and
+      `bin_dir/cargo{EXE_SUFFIX}` on **Linux, macOS, and Windows alike** (no shell-script
+      vs `.exe` duplication). The mock binary inspects `argv[0]` (`file_stem` -> `"rustup"`
+      or `"cargo"`), appends its invocation line to
+      `R3BL_TEST_MOCK_TOOLCHAIN_INVOCATIONS_LOG`, writes stdout / raw `OSC 9;4` sequences,
+      flushes stdout, and exits with the behavior-appropriate code.
 
 - [ ] **Mandatory manual review (Phase 4):**
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/stub_toolchain.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mod.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_unhappy_paths.rs`
@@ -305,13 +305,15 @@ Verify every file modified across Phases 1 through 6 before moving this task fil
 - [ ] **Policy and skills:**
     - [ ] `.agents/skills/test-cross-platform/SKILL.md`
 - [ ] **`tui/`:**
+    - [ ] `tui/src/core/pty/pty_session/builder.rs`
     - [ ] `tui/src/core/terminal_io/capabilities/capabilities_impl.rs`
     - [ ] `tui/src/core/script/package_manager.rs`
     - [ ] `tui/src/core/script/env_source/conformance_tests/tests/test_subshell_windows.rs`
+    - [ ] `tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`
 - [ ] **`cmdr/`:**
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/deferred_upgrade_unhappy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mod.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/stub_toolchain.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_unhappy_paths.rs`
 - [ ] **Task files:**

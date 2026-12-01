@@ -223,6 +223,20 @@ impl PtySessionBuilder {
         let mut builder = portable_pty::CommandBuilder::new(self.command.clone());
         builder.args(&self.cli_args);
 
+        // XMARK: BUG workaround for upstream portable-pty (wezterm) crate on Windows.
+        // `portable_pty::CommandBuilder::new` overwrites inherited process env vars
+        // (including `PATH`) with static Windows Registry values (`HKLM` + `HKCU`).
+        // Re-apply the live process environment so shell profiles, `PATH` overrides,
+        // and hermetic test sandboxes behave identically to Unix and
+        // `std::process::Command`.
+        #[cfg(windows)]
+        {
+            builder.env_clear();
+            for (key, value) in std::env::vars_os() {
+                builder.env(key, value);
+            }
+        }
+
         for (key, value) in &self.env_vars {
             builder.env(key, value);
         }
