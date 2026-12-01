@@ -1,6 +1,6 @@
 ---
 name: design-cli-args
-description:
+description: >-
     Standards for designing `clap` CLI arguments across all `r3bl-open-core` and
     `r3bl-base` binaries: long-only flags, schema guard tests, flattened `Args` help
     hygiene, domain-vs-CLI adapter separation, consistent `CLI*` naming, `maybe_*` long

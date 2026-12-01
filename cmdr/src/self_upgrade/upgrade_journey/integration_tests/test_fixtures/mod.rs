@@ -12,14 +12,14 @@
 //!
 //! The parent [`integration_tests`] module uses `#[cfg(any(test, doc))]` (`test || doc`),
 //! keeping fixtures out of release builds while letting `cargo doc` resolve links to
-//! [`constants`] and [`jsonc_golden`][1].
+//! [`constants`], [`jsonc_golden`][1], and [`mock_toolchain`][2].
 //!
 //! However, `http_server` depends on [`mockito`], a `[dev-dependency]` that Cargo never
-//! links during `cargo doc`, and `mock_toolchain` is only compiled for test runs. Gating
-//! them with `#[cfg(test)]` narrows their condition to `(test || doc) && test == test`,
-//! so `cargo doc` skips them without missing-crate errors.
+//! links during `cargo doc`. Gating it with `#[cfg(test)]` narrows its condition to
+//! `(test || doc) && test == test`, so `cargo doc` skips it without missing-crate errors.
 //!
 //! [1]: mod@crate::self_upgrade::integration_tests::test_fixtures::jsonc_golden
+//! [2]: mod@crate::self_upgrade::integration_tests::test_fixtures::mock_toolchain
 //! [`constants`]: mod@crate::self_upgrade::integration_tests::test_fixtures::constants
 //! [`integration_tests`]: mod@crate::self_upgrade::integration_tests
 //! [`mockito`]: https://docs.rs/mockito
@@ -28,14 +28,12 @@
 
 pub mod constants;
 pub mod jsonc_golden;
+pub mod mock_toolchain;
 #[cfg(test)]
 pub mod http_server;
-#[cfg(test)]
-pub mod mock_toolchain;
 
 pub use constants::*;
 pub use jsonc_golden::*;
+pub use mock_toolchain::*;
 #[cfg(test)]
 pub use http_server::*;
-#[cfg(test)]
-pub use mock_toolchain::*;

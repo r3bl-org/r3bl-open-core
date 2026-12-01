@@ -177,7 +177,10 @@ lines 188–197 of
 
 **Target files:**
 
-- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
+- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/mod.rs`
+- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/constants.rs`
+- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/sandbox.rs`
+- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/mock_binary_compiler.rs`
   _(new)_
 - `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mod.rs`
 - `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
@@ -188,10 +191,11 @@ for `.exe` binaries (ignoring `.cmd` scripts), and `CreateProcessW` in `portable
 cannot directly execute `.cmd` files. Because the tests prepended `temp_dir/bin` onto the
 host's `PATH`, execution fell through to the host's real `rustup.exe`.
 
-**Design (`test_fixtures/mock_toolchain.rs`):**
+**Design (`test_fixtures/mock_toolchain/`):**
 
-1. **Single shared fixture (`#[cfg(test)]`)** replacing the duplicated mock generators in
-   `install_via_rustup_happy_paths.rs` and `install_via_rustup_unhappy_paths.rs`:
+1. **Single shared fixture (`#[cfg(any(test, doc))]` via parent)** replacing the
+   duplicated mock generators in `install_via_rustup_happy_paths.rs` and
+   `install_via_rustup_unhappy_paths.rs`:
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -229,7 +233,7 @@ pub struct MockToolchainSandbox {
           `install_via_rustup_unhappy_paths.rs` delegate subprocess spawning and
           `invocations.log` reading exclusively through `MockToolchainSandbox`.
 
-3. **Single Cross-Platform Native Mock Binary (`mod ipc_protocol`,
+3. **Single Cross-Platform Native Mock Binary (`mod constants`,
    `mod mock_binary_compiler`):**
     - Compiles a zero-dependency Rust mock source once per test binary via
       `env::var_os("RUSTC").unwrap_or_else(|| OsString::from("rustc"))` into a
@@ -243,7 +247,10 @@ pub struct MockToolchainSandbox {
       behavior-appropriate code.
 
 - [ ] **Mandatory manual review (Phase 4):**
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/mod.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/constants.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/sandbox.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/mock_binary_compiler.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mod.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_unhappy_paths.rs`
@@ -301,7 +308,10 @@ Windows):
 
 - `tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`
 - `cmdr/src/self_upgrade/upgrade_journey/integration_tests/deferred_upgrade_happy_paths.rs`
-- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
+- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/mod.rs`
+- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/constants.rs`
+- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/sandbox.rs`
+- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/mock_binary_compiler.rs`
 - `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
 - `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_unhappy_paths.rs`
 - `tui/src/core/script/package_manager.rs`
@@ -320,16 +330,17 @@ Windows):
    `ISOLATED_NON_TTY_PROMPT_ENV_VAR`, test-filter constants, and manual
    `run_non_tty_prompt_coordinator` with `r3bl_tui::generate_isolated_process_test!` and
    `r3bl_tui::generate_async_isolated_process_test!`.
-3. **Align `mock_toolchain.rs` & `package_manager.rs`:** Migrated
+3. **Align `mock_toolchain/` & `package_manager.rs`:** Migrated
    `MockToolchainSandbox::run_controlled_process` and both `package_manager.rs` isolated
    tests onto `spawn_isolated_process_with`, aligned all naming and docs to `r3bl_tui`'s
    **Controller / Controlled** terminology, standardized IPC env var constants
-   (`ENV_VAR_KEY_ISOLATED_PROCESS`, `ipc_protocol::ENV_VAR_KEY_MOCK_BEHAVIOR`,
-   `ipc_protocol::ENV_VAR_KEY_MOCK_LOG_PATH`), renamed `MockToolchainBehavior` to
-   `MockToolchain` (modeling an empty `PATH` via `Option<MockToolchain>` in
-   `MockToolchainSandbox::new` and removing `EmptyPath` / `WIRE_EMPTY_PATH`), added a
-   `no_run` rustdoc usage example, and simplified inner-module imports to
-   `#[allow(clippy::wildcard_imports)] use super::*;`.
+   (`ENV_VAR_KEY_ISOLATED_PROCESS`, `constants::ENV_VAR_KEY_MOCK_BEHAVIOR`,
+   `constants::ENV_VAR_KEY_MOCK_LOG_PATH`), renamed `MockToolchainBehavior` to
+   `MockToolchain` with `MockToolchain::as_str()` (modeling an empty `PATH` via
+   `Option<MockToolchain>` in `MockToolchainSandbox::new`), exposed `mock_toolchain` to
+   `cargo doc` via `#[cfg(any(test, doc))]`, folded `hermetic_env` into private methods on
+   `MockToolchainSandbox`, and split `mock_toolchain.rs` into the `mock_toolchain/`
+   subfolder (`mod.rs`, `constants.rs`, `sandbox.rs`, `mock_binary_compiler.rs`).
 
 ---
 
@@ -344,7 +355,10 @@ Verify every file modified across Phases 1 through 7 before moving this task fil
 - [ ] **Shared test fixtures (`tui/` & `cmdr/`):**
     - [ ] `tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mod.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/mod.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/constants.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/sandbox.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/mock_binary_compiler.rs`
 - [ ] **Integration & unit tests (`tui/` & `cmdr/`):**
     - [ ] `tui/src/core/script/package_manager.rs`
     - [ ] `tui/src/core/script/env_source/conformance_tests/tests/test_subshell_windows.rs`
