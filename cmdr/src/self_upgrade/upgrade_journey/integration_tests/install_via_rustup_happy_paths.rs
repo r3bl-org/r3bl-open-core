@@ -9,18 +9,18 @@
 //! [`UpgradeSource::try_resolve`], [`UpgradeSource::try_fallback_to_source`], and
 //! [`run_source_build_with_spinner`] locate `rustup` and `cargo` via `$PATH`. Because
 //! modifying environment variables in-process is unsafe in multi-threaded test runners,
-//! these tests use the **Coordinator / Worker** pattern:
-//! 1. **Coordinator**: Uses [`MockToolchainSandbox`] to create mock `rustup` and
+//! these tests use the **Controller / Controlled** pattern:
+//! 1. **Controller**: Uses [`MockToolchainSandbox`] to create mock `rustup` and
 //!    `cargo` executables in a disposable `temp_dir/bin/` directory (formatting [`OSC`]
 //!    `9;4` sequences via [`OscSequence::ProgressUpdate`] and
 //!    [`OscSequence::ProgressCleared`]), replaces `PATH` with a hermetic path (plus
 //!    sandboxed `RUSTUP_HOME`/`CARGO_HOME`), and spawns a child test runner process with
 //!    [`ENV_VAR_KEY_ISOLATED_PROCESS`] set.
-//! 2. **Worker**: Runs [`UpgradeJourney::start`] (and
+//! 2. **Controlled**: Runs [`UpgradeJourney::start`] (and
 //!    [`DeferredUpgradeOutcome::handle_upgrade_on_exit`] for deferred auto mode) either
 //!    with a closed release archive port (`HEAD` unreachable) or against
 //!    [`archive_server::spawn_archive_get_error`] (`HEAD 200`, `GET *.tar.gz` HTTP 500
-//!    triggering [`UpgradeSource::try_fallback_to_source`]), driving the stub `rustup`
+//!    triggering [`UpgradeSource::try_fallback_to_source`]), driving the mock `rustup`
 //!    and `cargo` binaries through [`PtySessionBuilder`].
 //!
 //! [`archive_server::spawn_archive_get_error`]:
@@ -54,37 +54,39 @@ const MID_STREAM_GET_500_FILTER: &str = "self_upgrade::upgrade_journey::integrat
 
 #[test]
 fn test_immediate_head_unreachable_runs_rustup_and_cargo_in_pty() {
-    if MockToolchainSandbox::is_isolated_worker() {
-        run_head_unreachable_worker(UpgradeStrategy::Immediate);
+    if MockToolchainSandbox::is_controlled_process() {
+        run_head_unreachable_controlled(UpgradeStrategy::Immediate);
         return;
     }
-    run_install_via_rustup_happy_coordinator(IMMEDIATE_HEAD_UNREACHABLE_FILTER);
+    run_install_via_rustup_happy_controller(IMMEDIATE_HEAD_UNREACHABLE_FILTER);
 }
 
 #[test]
 fn test_deferred_auto_head_unreachable_runs_rustup_and_cargo_in_pty() {
-    if MockToolchainSandbox::is_isolated_worker() {
-        run_head_unreachable_worker(UpgradeStrategy::Deferred(UpgradeActionOnExit::Auto));
+    if MockToolchainSandbox::is_controlled_process() {
+        run_head_unreachable_controlled(UpgradeStrategy::Deferred(
+            UpgradeActionOnExit::Auto,
+        ));
         return;
     }
-    run_install_via_rustup_happy_coordinator(DEFERRED_HEAD_UNREACHABLE_FILTER);
+    run_install_via_rustup_happy_controller(DEFERRED_HEAD_UNREACHABLE_FILTER);
 }
 
 #[test]
 fn test_mid_stream_archive_get_500_falls_back_to_rustup_and_cargo_in_pty() {
-    if MockToolchainSandbox::is_isolated_worker() {
-        run_mid_stream_get_500_worker();
+    if MockToolchainSandbox::is_controlled_process() {
+        run_mid_stream_get_500_controlled();
         return;
     }
-    run_install_via_rustup_happy_coordinator(MID_STREAM_GET_500_FILTER);
+    run_install_via_rustup_happy_controller(MID_STREAM_GET_500_FILTER);
 }
 
-/// Coordinator: runs `test_filter` inside a [`MockToolchainSandbox`] configured with
+/// Controller: runs `test_filter` inside a [`MockToolchainSandbox`] configured with
 /// [`MockToolchainBehavior::Happy`] and asserts all 3 toolchain invocations succeeded in
 /// order.
-fn run_install_via_rustup_happy_coordinator(test_filter: &str) {
+fn run_install_via_rustup_happy_controller(test_filter: &str) {
     let sandbox = MockToolchainSandbox::new(MockToolchainBehavior::Happy);
-    sandbox.run_isolated_worker(test_filter);
+    sandbox.run_controlled_process(test_filter);
 
     // Verify the exact sequence of CLI invocations recorded by the mock toolchain.
     let logged_lines = sandbox.read_invocations();
@@ -98,24 +100,24 @@ fn run_install_via_rustup_happy_coordinator(test_filter: &str) {
     );
 }
 
-fn run_head_unreachable_worker(strategy: UpgradeStrategy) {
+fn run_head_unreachable_controlled(strategy: UpgradeStrategy) {
     // Obtain a guaranteed-closed local port so the release archive `HEAD` probe fails
     // and triggers the open-source `rustup` + `cargo install` fallback.
     let dead_url = placeholder_release_base_url().with_closed_socket_addr();
     let res_server_spawn =
         manifest_server::spawn_success(manifest_upgrade_available_open_source(&dead_url));
-    execute_and_assert_upgraded_worker(strategy, res_server_spawn);
+    execute_and_assert_upgraded_controlled(strategy, res_server_spawn);
 }
 
-fn run_mid_stream_get_500_worker() {
+fn run_mid_stream_get_500_controlled() {
     let res_server_spawn = archive_server::spawn_archive_get_error(
         CrateDistribution::OpenSource,
         blocks::HTTP_500_INTERNAL_SERVER_ERROR,
     );
-    execute_and_assert_upgraded_worker(UpgradeStrategy::Immediate, res_server_spawn);
+    execute_and_assert_upgraded_controlled(UpgradeStrategy::Immediate, res_server_spawn);
 }
 
-fn execute_and_assert_upgraded_worker(
+fn execute_and_assert_upgraded_controlled(
     strategy: UpgradeStrategy,
     res_server_spawn: ServerSpawnResult,
 ) {

@@ -217,7 +217,7 @@ pub struct MockToolchainSandbox {
 }
 ```
 
-2. **3-Layer Host Isolation (`MockToolchainSandbox::run_isolated_worker`):**
+2. **3-Layer Host Isolation (`MockToolchainSandbox::run_controlled_process`):**
     - **Layer 1 — Hermetic `PATH` on ALL OSes (never inherits host `PATH` or
       `~/.cargo/bin`):**
         - Unix: `<bin_dir>` only
@@ -226,7 +226,7 @@ pub struct MockToolchainSandbox {
     - **Layer 2 — Quarantined `RUSTUP_HOME` & `CARGO_HOME`:**
         - `.env("RUSTUP_HOME", &self.rustup_home)` (`<temp_dir>/rustup_home`)
         - `.env("CARGO_HOME", &self.cargo_home)` (`<temp_dir>/cargo_home`)
-    - **Layer 3 — Single shared coordinator helper:**
+    - **Layer 3 — Single shared controller helper:**
         - Both `install_via_rustup_happy_paths.rs` and
           `install_via_rustup_unhappy_paths.rs` delegate subprocess spawning and
           `invocations.log` reading exclusively through `MockToolchainSandbox`.
@@ -262,11 +262,11 @@ failure paths, while ensuring it never invokes real `sudo` / `apt` / `dnf` / `pa
 
 **Design:**
 
-Use the same Coordinator / Worker subprocess isolation pattern with a strictly hermetic
+Use the same Controller / Controlled subprocess isolation pattern with a strictly hermetic
 `PATH` (`PATH = <temp_dir/bin>` on Unix; `PATH = <temp_dir/bin>;<SystemRoot>\System32` on
 Windows):
 
-1. **Unix (`#[cfg(unix)]`):** Coordinator writes stub `#!/bin/sh` scripts in
+1. **Unix (`#[cfg(unix)]`):** Controller writes stub `#!/bin/sh` scripts in
    `temp_dir/bin/`:
     - `apt-get`: exits `0` on `--version` so `PackageManager::detect()` deterministically
       selects `PackageManager::Apt`.

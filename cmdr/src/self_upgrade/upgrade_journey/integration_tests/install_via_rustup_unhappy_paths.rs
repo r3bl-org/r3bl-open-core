@@ -11,7 +11,7 @@
 //! - Stub `cargo` emitting `OSC 9;4;2;0` ([`OscPtyEvent::BuildError`]) and exiting `1` ->
 //!   returns [`UpgradeError::SourceBuildExitedNonZero`].
 //!
-//! All failure paths run in an isolated Coordinator / Worker subprocess and leave no
+//! All failure paths run in an isolated Controller / Controlled subprocess and leave no
 //! cooldown timestamp file on disk ([`GateStatusError::MetadataReadFailed`] with
 //! [`ErrorKind::NotFound`]).
 //!
@@ -35,8 +35,8 @@ const CARGO_BUILD_ERROR_FILTER: &str = "self_upgrade::upgrade_journey::integrati
 
 #[test]
 fn test_open_source_unreachable_archive_with_empty_path_returns_no_local_toolchain() {
-    if MockToolchainSandbox::is_isolated_worker() {
-        run_open_source_failure_worker(|err| {
+    if MockToolchainSandbox::is_controlled_process() {
+        run_open_source_failure_controlled(|err| {
             assert!(matches!(
                 err,
                 UpgradeError::NoViableUpgradeSource {
@@ -50,13 +50,13 @@ fn test_open_source_unreachable_archive_with_empty_path_returns_no_local_toolcha
     }
 
     let sandbox = MockToolchainSandbox::new(MockToolchainBehavior::EmptyPath);
-    sandbox.run_isolated_worker(NO_TOOLCHAIN_FILTER);
+    sandbox.run_controlled_process(NO_TOOLCHAIN_FILTER);
 }
 
 #[test]
 fn test_rustup_nonzero_exit_short_circuits_before_cargo() {
-    if MockToolchainSandbox::is_isolated_worker() {
-        run_open_source_failure_worker(|err| {
+    if MockToolchainSandbox::is_controlled_process() {
+        run_open_source_failure_controlled(|err| {
             assert!(
                 matches!(err, UpgradeError::SourceBuildExitedNonZero { status } if !status.success()),
                 "Expected SourceBuildExitedNonZero, got {err:?}"
@@ -67,7 +67,7 @@ fn test_rustup_nonzero_exit_short_circuits_before_cargo() {
 
     let sandbox =
         MockToolchainSandbox::new(MockToolchainBehavior::RustupNonZeroAfterProbe);
-    sandbox.run_isolated_worker(RUSTUP_NONZERO_FILTER);
+    sandbox.run_controlled_process(RUSTUP_NONZERO_FILTER);
     assert_eq2!(
         sandbox.read_invocations(),
         vec![
@@ -79,8 +79,8 @@ fn test_rustup_nonzero_exit_short_circuits_before_cargo() {
 
 #[test]
 fn test_cargo_build_error_osc_and_nonzero_exit_returns_upgrade_failed() {
-    if MockToolchainSandbox::is_isolated_worker() {
-        run_open_source_failure_worker(|err| {
+    if MockToolchainSandbox::is_controlled_process() {
+        run_open_source_failure_controlled(|err| {
             assert!(
                 matches!(err, UpgradeError::SourceBuildExitedNonZero { status } if !status.success()),
                 "Expected SourceBuildExitedNonZero, got {err:?}"
@@ -91,7 +91,7 @@ fn test_cargo_build_error_osc_and_nonzero_exit_returns_upgrade_failed() {
 
     let sandbox =
         MockToolchainSandbox::new(MockToolchainBehavior::CargoBuildErrorOscNonZero);
-    sandbox.run_isolated_worker(CARGO_BUILD_ERROR_FILTER);
+    sandbox.run_controlled_process(CARGO_BUILD_ERROR_FILTER);
     assert_eq2!(
         sandbox.read_invocations(),
         vec![
@@ -102,7 +102,7 @@ fn test_cargo_build_error_osc_and_nonzero_exit_returns_upgrade_failed() {
     );
 }
 
-fn run_open_source_failure_worker(assert_err: impl FnOnce(&UpgradeError)) {
+fn run_open_source_failure_controlled(assert_err: impl FnOnce(&UpgradeError)) {
     // Arrange.
     PerProcessStartLatch::reset_for_testing();
     let dead_url = placeholder_release_base_url().with_closed_socket_addr();
