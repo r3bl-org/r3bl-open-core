@@ -415,13 +415,13 @@ mod tests_package_manager {
 
         let output = cmd
             .output()
-            .expect("Failed to spawn isolated package_manager worker subprocess");
+            .expect("Failed to spawn isolated package_manager controlled subprocess");
 
         let stdout = String::from_utf8_lossy(&output.stdout);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
             output.status.success() && stdout.contains("1 passed"),
-            "Isolated package_manager worker failed ({}):\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}",
+            "Isolated package_manager controlled process failed ({}):\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}",
             output.status,
         );
 
@@ -463,13 +463,13 @@ mod tests_package_manager {
             .arg(UNSUPPORTED_SYSTEM_FILTER)
             .arg("--nocapture")
             .output()
-            .expect("Failed to spawn empty-PATH package_manager worker subprocess");
+            .expect("Failed to spawn empty-PATH package_manager controlled subprocess");
 
         let stdout = String::from_utf8_lossy(&output.stdout);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
             output.status.success() && stdout.contains("1 passed"),
-            "Isolated empty-PATH package_manager worker failed ({}):\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}",
+            "Isolated empty-PATH package_manager controlled process failed ({}):\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}",
             output.status,
         );
     }

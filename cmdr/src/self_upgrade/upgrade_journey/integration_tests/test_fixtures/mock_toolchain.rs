@@ -21,27 +21,29 @@
 //!   binaries simulate ([`EmptyPath`], [`Happy`], [`RustupNonZeroAfterProbe`], or
 //!   [`CargoBuildErrorOscNonZero`]).
 //! - [`MockToolchainSandbox`]: Sets up the temporary directories, installs the fake
-//!   binaries, launches the isolated worker subprocess, and reads back every CLI call the
-//!   worker made.
+//!   binaries, launches the isolated controlled subprocess, and reads back every CLI call
+//!   the controlled process made.
 //!
-//! ## Coordinator / Worker Orchestration & Env-Var IPC
+//! ## Controller / Controlled Orchestration & Env-Var IPC
 //!
-//! This sandbox uses the same self-spawning **Controller / Controlled** process isolation
-//! model documented in [`generate_isolated_process_test!`] (called **Coordinator /
-//! Worker** across `self_upgrade` integration tests), extended to inject a hermetic
-//! `PATH`, quarantined `RUSTUP_HOME`/`CARGO_HOME`, and mock binary IPC env vars:
+//! This sandbox follows the same self-spawning **Controller / Controlled** process
+//! isolation pattern documented in [`generate_isolated_process_test!`], but implements it
+//! directly via [`new_isolated_test_command`] and [`ENV_VAR_KEY_ISOLATED_PROCESS`] rather
+//! than invoking that macro (because [`generate_isolated_process_test!`] only configures
+//! [`stdio`], whereas this sandbox needs to inject a hermetic `PATH`, quarantined
+//! `RUSTUP_HOME`/`CARGO_HOME`, and mock binary IPC env vars):
 //!
-//! 1. **Coordinator (parent test process):** When `cargo test` enters a test,
+//! 1. **Controller (parent test process):** When `cargo test` enters a test,
 //!    [`ENV_VAR_KEY_ISOLATED_PROCESS`] is unset, so
-//!    [`MockToolchainSandbox::is_isolated_worker`] returns `false`. The test creates a
+//!    [`MockToolchainSandbox::is_controlled_process`] returns `false`. The test creates a
 //!    [`MockToolchainSandbox::new`] for the desired [`MockToolchainBehavior`] and calls
-//!    [`MockToolchainSandbox::run_isolated_worker`], which spawns a child copy of the
+//!    [`MockToolchainSandbox::run_controlled_process`], which spawns a child copy of the
 //!    test binary via [`new_isolated_test_command`] with [`ENV_VAR_KEY_ISOLATED_PROCESS`]
 //!    set to `"1"` and the sealed environment below.
-//! 2. **Worker (child test process):** Re-entering the same `#[test]` sees
-//!    [`MockToolchainSandbox::is_isolated_worker`] return `true` and executes
+//! 2. **Controlled (child test process):** Re-entering the same `#[test]` sees
+//!    [`MockToolchainSandbox::is_controlled_process`] return `true` and executes
 //!    [`UpgradeJourney`] inside the sealed sandbox.
-//! 3. **Verification:** Back in the coordinator,
+//! 3. **Verification:** Back in the controller,
 //!    [`MockToolchainSandbox::read_invocations`] returns the ordered list of CLI calls
 //!    recorded by the fake binaries (see [`install_via_rustup_happy_paths`] and
 //!    [`install_via_rustup_unhappy_paths`] for complete callers).
@@ -51,9 +53,9 @@
 //! [`OnceLock`]. Each sandbox writes those cached bytes to both `rustup{EXE_SUFFIX}` and
 //! `cargo{EXE_SUFFIX}`, so every operating system runs the exact same native executable.
 //!
-//! Because every test shares that single compiled binary, the coordinator passes per-test
+//! Because every test shares that single compiled binary, the controller passes per-test
 //! instructions through two environment variables defined in [`ipc_protocol`], which the
-//! worker and its spawned `Command` / [`PTY`] children inherit automatically:
+//! controlled process and its spawned `Command` / [`PTY`] children inherit automatically:
 //!
 //! - [`ENV_VAR_KEY_MOCK_BEHAVIOR`]: Tells the fake binary which [`MockToolchainBehavior`]
 //!   scenario to simulate when invoked.
@@ -62,11 +64,11 @@
 //!   [`MockToolchainSandbox::read_invocations`] to verify.
 //!
 //! ```text
-//! Coordinator (outer `cargo test` process; ENV_VAR_KEY_ISOLATED_PROCESS unset)
+//! Controller (outer `cargo test` process; ENV_VAR_KEY_ISOLATED_PROCESS unset)
 //!   ├── MockToolchainSandbox::new(MockToolchainBehavior::...)
 //!   │     ├── Creates TempDir/{bin, rustup_home, cargo_home, invocations.log}
 //!   │     └── Writes cached mock binary → bin/rustup{EXE_SUFFIX}, bin/cargo{EXE_SUFFIX}
-//!   └── MockToolchainSandbox::run_isolated_worker(test_filter)
+//!   └── MockToolchainSandbox::run_controlled_process(test_filter)
 //!         │  Spawns `new_isolated_test_command()` (`--exact <test_filter>`) with:
 //!         │  ├── ENV_VAR_KEY_ISOLATED_PROCESS            = "1"
 //!         │  ├── PATH                                    = hermetic (excludes ~/.cargo/bin)
@@ -75,7 +77,7 @@
 //!         │  ├── ipc_protocol::ENV_VAR_KEY_MOCK_BEHAVIOR = "<wire_str>"
 //!         │  └── ipc_protocol::ENV_VAR_KEY_MOCK_LOG_PATH = "TempDir/invocations.log"
 //!         ▼
-//! Worker (inner child of the same test binary; ENV_VAR_KEY_ISOLATED_PROCESS = "1")
+//! Controlled (inner child of the same test binary; ENV_VAR_KEY_ISOLATED_PROCESS = "1")
 //!   └── Runs UpgradeJourney → invokes `rustup` / `cargo` (Command + PTY)
 //!         │  (inherits ENV_VAR_KEY_MOCK_BEHAVIOR and ENV_VAR_KEY_MOCK_LOG_PATH)
 //!         ▼
@@ -85,7 +87,7 @@
 //!   └── Prints stdout / OSC 9;4 sequences and exits 0 or 1
 //!         │
 //!         ▼
-//! Coordinator reads `sandbox.read_invocations()` and asserts exact CLI call order
+//! Controller reads `sandbox.read_invocations()` and asserts exact CLI call order
 //! ```
 //!
 //! # Defense-in-Depth Isolation
@@ -125,6 +127,7 @@
 //! [`PtySessionBuilder`]: r3bl_tui::core::pty::PtySessionBuilder
 //! [`RustupNonZeroAfterProbe`]: MockToolchainBehavior::RustupNonZeroAfterProbe
 //! [`self_upgrade`]: mod@crate::self_upgrade
+//! [`stdio`]: std::io
 //! [`UpgradeJourney`]: crate::self_upgrade::UpgradeJourney
 
 use r3bl_tui::{ENV_VAR_KEY_ISOLATED_PROCESS, OSC_PROGRESS_END, OSC_PROGRESS_START,
@@ -155,9 +158,9 @@ pub enum MockToolchainBehavior {
     CargoBuildErrorOscNonZero,
 }
 
-/// Disposable, hermetic sandbox for running `install_via_rustup_*` worker subprocesses
-/// without any possibility of touching the host's `rustup`, `cargo`, `~/.rustup`, or
-/// `~/.cargo`.
+/// Disposable, hermetic sandbox for running `install_via_rustup_*` controlled
+/// subprocesses without any possibility of touching the host's `rustup`, `cargo`,
+/// `~/.rustup`, or `~/.cargo`.
 #[derive(Debug)]
 pub struct MockToolchainSandbox {
     _temp_dir: TempDir,
@@ -202,19 +205,23 @@ impl MockToolchainSandbox {
         }
     }
 
-    /// Returns `true` when the current process is the isolated worker subprocess spawned
-    /// by [`Self::run_isolated_worker`] (indicated by [`ENV_VAR_KEY_ISOLATED_PROCESS`]).
+    /// Returns `true` when the current process is the controlled subprocess spawned by
+    /// [`Self::run_controlled_process`] (indicated by [`ENV_VAR_KEY_ISOLATED_PROCESS`]).
     #[must_use]
-    pub fn is_isolated_worker() -> bool { env::var(ENV_VAR_KEY_ISOLATED_PROCESS).is_ok() }
+    pub fn is_controlled_process() -> bool {
+        env::var(ENV_VAR_KEY_ISOLATED_PROCESS).is_ok()
+    }
 
-    /// Spawns the current test binary as an isolated worker for `test_filter`, sets
-    /// [`ENV_VAR_KEY_ISOLATED_PROCESS`] to `"1"`, applies the hermetic sandbox
-    /// environment, and asserts that the worker exits cleanly with `"1 passed"`.
+    /// Spawns the current test binary as an isolated controlled subprocess for
+    /// `test_filter`, sets [`ENV_VAR_KEY_ISOLATED_PROCESS`] to `"1"`, applies the
+    /// hermetic sandbox environment, and asserts that the controlled process exits
+    /// cleanly with `"1 passed"`.
     ///
     /// # Panics
     ///
-    /// Panics if spawning the worker fails or if the worker does not pass.
-    pub fn run_isolated_worker(&self, test_filter: &str) {
+    /// Panics if spawning the controlled process fails or if the controlled process does
+    /// not pass.
+    pub fn run_controlled_process(&self, test_filter: &str) {
         suppress_wer_dialogs();
         let mut cmd = new_isolated_test_command();
         cmd.env(ENV_VAR_KEY_ISOLATED_PROCESS, "1")
@@ -225,19 +232,19 @@ impl MockToolchainSandbox {
 
         let output = cmd
             .output()
-            .expect("Failed to spawn isolated mock toolchain worker subprocess");
+            .expect("Failed to spawn isolated mock toolchain controlled subprocess");
 
         let stdout = String::from_utf8_lossy(&output.stdout);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
             output.status.success() && stdout.contains("1 passed"),
-            "Isolated mock toolchain worker failed ({}):\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}",
+            "Isolated mock toolchain controlled process failed ({}):\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}",
             output.status,
         );
     }
 
     /// Reads the ordered list of CLI invocations recorded by the mock toolchain binaries
-    /// during [`Self::run_isolated_worker`].
+    /// during [`Self::run_controlled_process`].
     ///
     /// # Panics
     ///
@@ -256,7 +263,7 @@ impl MockToolchainSandbox {
 // Inner Modules (Functional Groupings)
 // -------------------------------------------------------------------------------------------------
 
-/// Env-var names and wire values shared between [`MockToolchainSandbox`] (coordinator)
+/// Env-var names and wire values shared between [`MockToolchainSandbox`] (controller)
 /// and the compiled mock binary (child).
 mod ipc_protocol {
     use super::MockToolchainBehavior;
@@ -290,7 +297,7 @@ mod ipc_protocol {
 }
 
 /// Hermetic environment construction (`PATH`, `RUSTUP_HOME`, `CARGO_HOME`, and IPC env
-/// vars) isolating worker subprocesses from the host toolchain on every OS.
+/// vars) isolating controlled subprocesses from the host toolchain on every OS.
 mod hermetic_env {
     use super::{MockToolchainSandbox, ipc_protocol};
     #[cfg(windows)]
