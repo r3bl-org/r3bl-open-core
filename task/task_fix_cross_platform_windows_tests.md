@@ -408,7 +408,7 @@ pub enum HermeticExecContextError {
 }
 
 #[derive(Debug)]
-pub struct HermeticExecContext { /* temp_dir, current_dir, bin_dir, env_state: EnvState */ }
+pub struct HermeticExecContext { /* temp_dir, current_working_dir, bin_dir, env_state: EnvState */ }
 
 impl HermeticExecContext {
     pub fn try_new(
@@ -417,10 +417,10 @@ impl HermeticExecContext {
     ) -> Result<Self, HermeticExecContextError>;
 
     #[must_use] pub fn temp_dir(&self) -> &Path;
-    #[must_use] pub fn current_dir(&self) -> &Path;
+    #[must_use] pub fn current_working_dir(&self) -> &Path;
     #[must_use] pub fn bin_dir(&self) -> &Path;
     #[must_use] pub fn maybe_home_dir(&self) -> Option<&Path>;
-    #[must_use] pub fn to_base_env(&self) -> BaseEnv;
+    #[must_use] pub fn to_env_map(&self) -> EnvMap;
 
     pub fn set_env_var(&mut self, key: impl Into<String>, val: impl Into<String>);
 
@@ -446,7 +446,8 @@ impl HermeticExecContext {
 - [x] Create
       `tui/src/core/script/hermetic_exec_context/{mod.rs, constants.rs, types.rs, context.rs}`
       with explicit `HermeticExecContext::try_new(env_scope, path_scope)` (no hidden
-      defaults or builder), sum-type `EnvState`, and lossless `to_base_env()`, and wire
+      defaults or builder), sum-type `EnvState`, and lossless `to_env_map()` (with
+      `impl From<&HermeticExecContext> for BaseEnv` in `env_source/args.rs`), and wire
       `mod hermetic_exec_context; pub use hermetic_exec_context::*;` into
       `tui/src/core/script/mod.rs`.
 - [x] Cross-reference `HermeticExecContext` from the `# Warning` doc section on
@@ -454,8 +455,8 @@ impl HermeticExecContext {
       thread-safe / async-safe alternative.
 - [x] Add unit and async command-execution tests covering `EnvScope` (`Hermetic` vs.
       `Inherit`), `PathScope` variants (`BinDirAndSystem` and `BinDirOnly`, including
-      Windows `SystemRoot` / `ComSpec` / `PATHEXT` baseline), `to_base_env()` interop with
-      `try_env_source` across both scopes, concurrent `current_dir` isolation without
+      Windows `SystemRoot` / `ComSpec` / `PATHEXT` baseline), `BaseEnv::from(&ctx)` interop with
+      `try_env_source` across both scopes, concurrent `current_working_dir` isolation without
       process `cwd` mutation, and staged binary execution.
 - [x] Migrate `mock_toolchain.rs`
       (`cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`)
@@ -484,6 +485,8 @@ Verify every file modified across Phases 1 through 8 before moving this task fil
     - [ ] `tui/src/core/script/env_source/filter.rs`
     - [ ] `tui/src/core/script/env_source/run_shell.rs`
     - [ ] `tui/src/core/script/env_source/conformance_tests/mod.rs`
+    - [ ] `tui/src/core/script/git/status_ops.rs`
+    - [ ] `cmdr/src/giti/branch/branch_checkout_command.rs`
     - [ ] `tui/src/core/script/hermetic_exec_context/mod.rs`
     - [ ] `tui/src/core/script/hermetic_exec_context/constants.rs`
     - [ ] `tui/src/core/script/hermetic_exec_context/types.rs`

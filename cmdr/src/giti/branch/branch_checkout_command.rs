@@ -7,7 +7,7 @@ use r3bl_tui::{BranchExists, ChooseFutureExt, CommandRunOutcome, CommandRunRepor
                readline_async::{HowToChoose, StyleSheet},
                try_checkout_existing_local_branch, try_choose,
                try_get_current_branch_name, try_get_local_branches,
-               try_is_working_directory_clean, vp_height};
+               try_is_working_tree_clean, vp_height};
 
 /// The main function for `giti branch checkout` command.
 ///
@@ -86,7 +86,7 @@ mod command_execute {
         }
 
         // Early return if there are modified files.
-        if let Ok(RepoStatus::Dirty) = try_is_working_directory_clean().await.result {
+        if let Ok(RepoStatus::Dirty) = try_is_working_tree_clean().await.result {
             let it = CommandRunReport::Noop(
                 ui_str::modified_files_display::warn_modified_files_exist_msg(
                     branch_name,

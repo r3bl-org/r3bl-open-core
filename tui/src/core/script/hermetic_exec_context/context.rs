@@ -1,7 +1,7 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
 use super::{EnvScope, EnvState, HermeticExecContextError, PathScope, constants};
-use crate::{BaseEnv, EnvMap, TempDir, TokioCommand, VarsOsExt, try_create_temp_dir,
+use crate::{EnvMap, TempDir, TokioCommand, VarsOsExt, try_create_temp_dir,
             try_set_file_executable};
 use std::{env,
           ffi::OsStr,
@@ -12,22 +12,21 @@ use std::{env,
 /// An execution context for running a command in an isolated child process.
 ///
 /// Use [`HermeticExecContext::try_new`] to create an instance of this struct with
-/// explicit [`EnvScope`] and [`PathScope`] policies. It applies its working-directory and
-/// environment settings to commands run in child processes without mutating the parent
-/// process, and works on Linux, macOS, and Windows without root privileges. It also
-/// creates a [`Self::temp_dir`], inside of which exist the following:
+/// explicit [`EnvScope`] and [`PathScope`] policies. It applies its current working
+/// directory and environment settings to commands run in child processes without mutating
+/// the parent process, and works on Linux, macOS, and Windows without root privileges. It
+/// also creates a temporary directory ([`Self::temp_dir`]), inside of which it creates
+/// the following:
 ///
-/// 1. A working directory ([`Self::current_dir`]).
+/// 1. A current working directory ([`Self::current_working_dir`]).
 /// 2. A directory for staged executables ([`Self::bin_dir`]).
-/// 3. When constructed with [`EnvScope::Hermetic`], quarantined `home/` and `tmp/`
-///    subdirectories (plus `xdg_config/`, `xdg_data/`, and `xdg_cache/` on Unix).
+/// 3. When constructed with [`EnvScope::Hermetic`]:
+///     - Quarantined `home/` ([`Self::maybe_home_dir`]).
+///     - Quarantined `tmp/` directory.
+///     - Only on Unix: `xdg_config/`, `xdg_data/`, and `xdg_cache/`.
 ///
-/// This struct uses [RAII] ([`Drop`]) to manage a disposable temporary directory
-/// ([`Self::temp_dir`]) that is automatically deleted with all of its contents when this
-/// struct goes out of scope.
-///
-/// For shell-script evaluation via [`try_env_source`], call [`Self::to_base_env`] to
-/// convert the context's environment into a [`BaseEnv`] without dropping any overrides.
+/// This struct uses [RAII] ([`Drop`]) to manage this temporary directory, which is
+/// automatically deleted with all of its contents when this struct goes out of scope.
 ///
 /// # Isolation Model
 ///
@@ -37,8 +36,8 @@ use std::{env,
 /// 1. **Process-global `cwd` mutation:** Macros like [`try_create_temp_dir_and_cd!`] call
 ///    [`std::env::set_current_dir`], which mutates the parent process and races across
 ///    concurrent Tokio tasks or parallel test threads. Instead, each command configured
-///    by this context runs in a child process whose working directory is
-///    [`Self::current_dir`].
+///    by this context runs in a child process whose current working directory is
+///    [`Self::current_working_dir`].
 /// 2. **Ambient environment leakage:** Commands run in child processes (`git`, `cargo`,
 ///    shells) inherit the parent process's `PATH`, `HOME`, `~/.config`, and
 ///    `~/.cargo/bin`, making runs non-deterministic or causing accidental host side
@@ -64,21 +63,19 @@ use std::{env,
 ///     )?;
 ///     ctx.set_env_var("MY_FLAG", "1");
 ///
-///     // Runs in `ctx.current_dir()` with quarantined `HOME`, `TMPDIR`, and `PATH`.
+///     // Runs in `ctx.current_working_dir()` with quarantined `HOME`, `TMPDIR`, and `PATH`.
 ///     let stdout = ctx.tokio_command("sh").args(["-c", "pwd"]).run().await?;
 ///     println!("{}", String::from_utf8_lossy(&stdout));
 ///     Ok(())
 /// }
 /// ```
 ///
-/// [`BaseEnv`]: crate::BaseEnv
 /// [`try_create_temp_dir_and_cd!`]: macro@crate::try_create_temp_dir_and_cd
-/// [`try_env_source`]: crate::try_env_source
 /// [RAII]: https://en.wikipedia.org/wiki/Resource_acquisition_is_initialization
 #[derive(Debug)]
 pub struct HermeticExecContext {
     temp_dir: TempDir,
-    current_dir: PathBuf,
+    current_working_dir: PathBuf,
     bin_dir: PathBuf,
     env_state: EnvState,
 }
@@ -100,8 +97,8 @@ impl HermeticExecContext {
     ) -> Result<Self, HermeticExecContextError> {
         let temp_dir =
             try_create_temp_dir().map_err(HermeticExecContextError::CreateTempDir)?;
-        let current_dir =
-            Self::try_create_dir(temp_dir.join(constants::CURRENT_DIR_NAME))?;
+        let current_working_dir =
+            Self::try_create_dir(temp_dir.join(constants::CURRENT_WORKING_DIR_NAME))?;
         let bin_dir = Self::try_create_dir(temp_dir.join(constants::BIN_DIR_NAME))?;
         let path_val = Self::try_build_path_value(path_scope, &bin_dir)?;
 
@@ -121,7 +118,7 @@ impl HermeticExecContext {
 
         Ok(Self {
             temp_dir,
-            current_dir,
+            current_working_dir,
             bin_dir,
             env_state,
         })
@@ -132,10 +129,11 @@ impl HermeticExecContext {
     #[must_use]
     pub fn temp_dir(&self) -> &Path { self.temp_dir.as_ref() }
 
-    /// Returns the child process's working directory inside [`Self::temp_dir`] stamped
-    /// via `Command::current_dir` by [`Self::std_command`] and [`Self::tokio_command`].
+    /// Returns the child process's current working directory inside [`Self::temp_dir`]
+    /// stamped via `Command::current_dir` by [`Self::std_command`] and
+    /// [`Self::tokio_command`].
     #[must_use]
-    pub fn current_dir(&self) -> &Path { self.current_dir.as_path() }
+    pub fn current_working_dir(&self) -> &Path { self.current_working_dir.as_path() }
 
     /// Returns the `bin/` directory inside [`Self::temp_dir`] where staged binaries and
     /// scripts are installed.
@@ -153,23 +151,21 @@ impl HermeticExecContext {
         }
     }
 
-    /// Converts this context's environment into a [`BaseEnv`] for [`try_env_source`]:
+    /// Returns the resolved [`EnvMap`] for commands run in child processes in this
+    /// context:
     ///
-    /// - [`EnvScope::Hermetic`]: Clones the sanitized [`EnvMap`] into
-    ///   [`BaseEnv::Hermetic`].
+    /// - [`EnvScope::Hermetic`]: Clones the sanitized [`EnvMap`].
     /// - [`EnvScope::Inherit`]: Snapshots the parent process's environment
     ///   (`env::vars_os()`) merged with this context's `PATH` and [`Self::set_env_var`]
-    ///   overrides into [`BaseEnv::Hermetic`] so no overrides are lost.
-    ///
-    /// [`try_env_source`]: crate::try_env_source
+    ///   overrides so no overrides are lost.
     #[must_use]
-    pub fn to_base_env(&self) -> BaseEnv {
+    pub fn to_env_map(&self) -> EnvMap {
         match &self.env_state {
-            EnvState::Hermetic { env_map, .. } => BaseEnv::Hermetic(env_map.clone()),
+            EnvState::Hermetic { env_map, .. } => env_map.clone(),
             EnvState::Inherit { overrides } => {
                 let mut merged = env::vars_os().into_env_map();
                 merged.extend(overrides.iter().map(|(k, v)| (k.clone(), v.clone())));
-                BaseEnv::Hermetic(merged)
+                merged
             }
         }
     }
@@ -232,8 +228,9 @@ impl HermeticExecContext {
         self.try_write_staged_executable(file_name, content.as_bytes())
     }
 
-    /// Creates a [`TokioCommand`] configured with `current_dir(self.current_dir())` and
-    /// this context's environment settings (ready for [`Run::run`]).
+    /// Creates a [`TokioCommand`] configured with
+    /// `current_dir(self.current_working_dir())` and this context's environment settings
+    /// (ready for [`Run::run`]).
     ///
     /// [`Run::run`]: crate::Run::run
     #[must_use]
@@ -244,7 +241,7 @@ impl HermeticExecContext {
     }
 
     /// Creates a [`std::process::Command`] configured with
-    /// `current_dir(self.current_dir())` and this context's environment settings.
+    /// `current_dir(self.current_working_dir())` and this context's environment settings.
     #[must_use]
     pub fn std_command(&self, program: impl AsRef<OsStr>) -> Command {
         let mut cmd = Command::new(program);
@@ -252,15 +249,15 @@ impl HermeticExecContext {
         cmd
     }
 
-    /// Stamps `current_dir(self.current_dir())` and this context's environment settings
-    /// onto `cmd`.
+    /// Stamps `current_dir(self.current_working_dir())` and this context's environment
+    /// settings onto `cmd`.
     pub fn apply_to_tokio_command(&self, cmd: &mut TokioCommand) {
-        cmd.current_dir(&self.current_dir);
+        cmd.current_dir(&self.current_working_dir);
         self.apply_env_to_tokio_command(cmd);
     }
 
     /// Stamps only this context's environment settings onto `cmd` without changing its
-    /// working directory.
+    /// current working directory.
     pub fn apply_env_to_tokio_command(&self, cmd: &mut TokioCommand) {
         match &self.env_state {
             EnvState::Hermetic { env_map, .. } => {
@@ -273,16 +270,16 @@ impl HermeticExecContext {
         }
     }
 
-    /// Stamps `current_dir(self.current_dir())` and this context's environment settings
-    /// onto `cmd`.
+    /// Stamps `current_dir(self.current_working_dir())` and this context's environment
+    /// settings onto `cmd`.
     pub fn apply_to_std_command(&self, cmd: &mut Command) {
-        cmd.current_dir(&self.current_dir);
+        cmd.current_dir(&self.current_working_dir);
         self.apply_env_to_std_command(cmd);
     }
 
     /// Stamps only this context's environment settings onto `cmd` without changing its
-    /// working directory (for callers such as [`spawn_isolated_process_with`] that
-    /// preserve the test runner's working directory).
+    /// current working directory (for callers such as [`spawn_isolated_process_with`]
+    /// that preserve the test runner's current working directory).
     ///
     /// [`spawn_isolated_process_with`]: crate::spawn_isolated_process_with
     pub fn apply_env_to_std_command(&self, cmd: &mut Command) {
@@ -467,7 +464,6 @@ mod tests {
     use super::*;
     #[cfg(unix)]
     use crate::Run;
-    use crate::{OutputFormat, try_env_source};
 
     fn collect_cmd_envs(cmd: &Command) -> Vec<(String, Option<String>)> {
         cmd.get_envs()
@@ -492,15 +488,13 @@ mod tests {
             ctx.set_env_var("TEST_INIT_KEY", "init_val");
 
             temp_path = ctx.temp_dir().to_path_buf();
-            assert!(ctx.current_dir().is_dir());
+            assert!(ctx.current_working_dir().is_dir());
             assert!(ctx.bin_dir().is_dir());
             assert!(ctx.maybe_home_dir().is_some_and(Path::is_dir));
 
             ctx.set_env_var("TEST_POST_KEY", "post_val");
 
-            let BaseEnv::Hermetic(env_map) = ctx.to_base_env() else {
-                panic!("Expected BaseEnv::Hermetic for EnvScope::Hermetic");
-            };
+            let env_map = ctx.to_env_map();
             assert_eq!(
                 env_map.get("TEST_INIT_KEY").map(String::as_str),
                 Some("init_val")
@@ -588,7 +582,8 @@ mod tests {
 
     #[cfg(unix)]
     #[tokio::test]
-    async fn test_staged_script_executes_in_current_dir_without_mutating_process_cwd() {
+    async fn test_staged_script_executes_in_current_working_dir_without_mutating_process_cwd()
+     {
         let parent_cwd_before = env::current_dir().unwrap();
         let ctx =
             HermeticExecContext::try_new(EnvScope::Hermetic, PathScope::BinDirAndSystem)
@@ -602,12 +597,12 @@ mod tests {
 
         let stdout_bytes = ctx.tokio_command("my-tool").run().await.unwrap();
         let stdout = String::from_utf8(stdout_bytes).unwrap();
-        let expected_cwd = fs::canonicalize(ctx.current_dir()).unwrap();
+        let expected_cwd = fs::canonicalize(ctx.current_working_dir()).unwrap();
         let expected_home = ctx.maybe_home_dir().unwrap();
 
         assert!(
             stdout.contains(&format!("cwd={}", expected_cwd.display())),
-            "Expected child process cwd in current_dir, got:\n{stdout}"
+            "Expected child process cwd in current_working_dir, got:\n{stdout}"
         );
         assert!(
             stdout.contains("user=hermetic"),
@@ -618,64 +613,8 @@ mod tests {
             "Expected quarantined HOME, got:\n{stdout}"
         );
 
-        // Parent process working directory must remain completely untouched.
+        // Parent process current working directory must remain completely untouched.
         assert_eq!(env::current_dir().unwrap(), parent_cwd_before);
-    }
-
-    #[test]
-    fn test_to_base_env_integrates_with_try_env_source_in_both_scopes() {
-        // 1. `EnvScope::Hermetic` passes the sanitized baseline to `try_env_source`.
-        let hermetic_ctx =
-            HermeticExecContext::try_new(EnvScope::Hermetic, PathScope::BinDirAndSystem)
-                .unwrap();
-        #[cfg(unix)]
-        let (file_name, contents) = ("profile.sh", "export HERMETIC_EXPORTED=42\n");
-        #[cfg(windows)]
-        let (file_name, contents) =
-            ("profile.bat", "@echo off\r\nset HERMETIC_EXPORTED=42\r\n");
-
-        let script_path = hermetic_ctx.current_dir().join(file_name);
-        fs::write(&script_path, contents).unwrap();
-
-        let dotenv_out = try_env_source(
-            &script_path,
-            OutputFormat::Dotenv,
-            hermetic_ctx.to_base_env(),
-        )
-        .unwrap();
-        assert!(
-            dotenv_out.contains("HERMETIC_EXPORTED=\"42\""),
-            "Expected HERMETIC_EXPORTED in dotenv output, got:\n{dotenv_out}"
-        );
-
-        // 2. `EnvScope::Inherit` with overrides preserves `set_env_var` in `to_base_env`.
-        let mut inherit_ctx =
-            HermeticExecContext::try_new(EnvScope::Inherit, PathScope::BinDirAndSystem)
-                .unwrap();
-        inherit_ctx.set_env_var("SEEDED_FROM_CTX", "hello");
-        #[cfg(unix)]
-        let (inherit_file, inherit_contents) = (
-            "inherit.sh",
-            "export DERIVED_FROM_CTX=\"$SEEDED_FROM_CTX-world\"\n",
-        );
-        #[cfg(windows)]
-        let (inherit_file, inherit_contents) = (
-            "inherit.bat",
-            "@echo off\r\nset DERIVED_FROM_CTX=%SEEDED_FROM_CTX%-world\r\n",
-        );
-        let inherit_script = inherit_ctx.current_dir().join(inherit_file);
-        fs::write(&inherit_script, inherit_contents).unwrap();
-
-        let inherit_out = try_env_source(
-            &inherit_script,
-            OutputFormat::Dotenv,
-            inherit_ctx.to_base_env(),
-        )
-        .unwrap();
-        assert!(
-            inherit_out.contains("DERIVED_FROM_CTX=\"hello-world\""),
-            "Expected override to survive to_base_env() in Inherit mode, got:\n{inherit_out}"
-        );
     }
 
     #[test]
@@ -689,15 +628,15 @@ mod tests {
 
         ctx.set_env_var("EXTRA_KEY", "extra");
 
-        // Verify both `std_command` and `tokio_command` stamp `current_dir` and
+        // Verify both `std_command` and `tokio_command` stamp `current_working_dir` and
         // overrides.
         let std_cmd = ctx.std_command("dummy");
-        assert_eq!(std_cmd.get_current_dir(), Some(ctx.current_dir()));
+        assert_eq!(std_cmd.get_current_dir(), Some(ctx.current_working_dir()));
 
         let tokio_cmd = ctx.tokio_command("dummy");
         assert_eq!(
             tokio_cmd.as_std().get_current_dir(),
-            Some(ctx.current_dir())
+            Some(ctx.current_working_dir())
         );
 
         for envs in [
