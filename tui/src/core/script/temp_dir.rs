@@ -87,9 +87,8 @@ pub fn try_create_temp_dir() -> Result<TempDir, TempDirError> {
 /// means that when one test changes the current working directory, it affects all other
 /// tests that run after it.
 ///
-/// For spawning child commands inside an isolated working directory and environment
-/// without mutating the current process's working directory, prefer
-/// [`HermeticExecContext`].
+/// For running commands in an isolated child process without mutating the parent
+/// process's working directory, prefer [`HermeticExecContext`].
 ///
 /// [`HermeticExecContext`]: crate::HermeticExecContext
 #[macro_export]

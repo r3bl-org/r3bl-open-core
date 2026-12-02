@@ -39,6 +39,28 @@ This consolidated skill covers all aspects of writing high-quality rustdoc:
 
 ---
 
+## Two-Layer Rule: Rust `std` Baseline + R3BL Overlay
+
+Write and review rustdocs in **two distinct layers**, in this exact order:
+
+1. **Layer 1 (Baseline: Rust `std` lib style):** First, write rustdoc prose, structure,
+   and section headings in the style of the Rust standard library (`std::fs::File`,
+   `std::process::Command`, `std::vec::Vec`, `std::sync::MutexGuard`):
+    - Open with a crisp, separate 1-sentence summary paragraph describing what the item
+      *is* (or *does* for methods and functions).
+    - Follow with calm, plain declarative sentences using explicit subjects (avoid dense
+      parenthetical run-ons in summary lines).
+    - Document drop, ownership, and lifecycle behavior clearly.
+    - Use standard Rustdoc sections (`# Examples`, `# Errors`, `# Panics`, `# Safety`).
+2. **Layer 2 (Overlay: R3BL conventions):** Next, layer this skill's repo-specific
+   conventions on top of that `std` baseline: reference-style intra-doc links placed at
+   the bottom of each comment block, no connecting dashes/en dashes/em dashes, backticked
+   wire/OS acronyms vs. plain prose initialisms, pedagogical links (e.g., `[RAII]`),
+   `<kbd>` keystrokes, font-safe Unicode box diagrams, inverted pyramid organization, and
+   `cargo rustdoc-fmt` formatting.
+
+---
+
 ## Voice & Tone
 
 **r3bl is serious & meaningful & precise. r3bl is also fun.**
@@ -1437,6 +1459,8 @@ than a `main` function:
 
 Before committing documentation:
 
+- [ ] Two-layer check applied: written in Rust `std` lib style first, with R3BL
+      conventions layered on top
 - [ ] Opening lines describe what the item IS (traits: "A trait for...", structs: "A/An X
       that...")
 - [ ] First paragraph is separate (used as summary in module listings, IDE tooltips,

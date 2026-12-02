@@ -25,15 +25,15 @@ pub enum CommandRunReport<T: Debug + Display> {
         /* command-specific details */ T,
     ),
 
-    /// Command ran, and produced success `request_shutdown` code.
+    /// Command ran in a child process and exited with a zero exit status.
     Run(
         /* success message */ InlineString,
         /* command-specific details */ T,
         /* command */ TokioCommand,
     ),
 
-    /// Command ran and produced non-zero `request_shutdown` code. Or it failed to run,
-    /// and never got the chance to generate an `request_shutdown` code.
+    /// Command ran in a child process and exited with a non-zero exit status, or failed
+    /// to spawn a child process.
     Fail(
         /* error message */ InlineString,
         /* command */ TokioCommand,

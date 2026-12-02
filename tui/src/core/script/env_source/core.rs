@@ -9,10 +9,10 @@ use std::{env::vars_os, path::PathBuf};
 
 /// Main public API entry point for cross-platform, cross-shell, [`source`].
 ///
-/// Evaluates a shell script by running an isolated shell, captures environment variable
-/// mutations, compares them against the initial environment (before the script is run),
-/// and serializes the changes as a [`String`], formatted with the specified
-/// [`OutputFormat`].
+/// Evaluates a shell script by running a shell command in an isolated child process,
+/// captures environment variable mutations, compares them against the initial environment
+/// (before the script is run), and serializes the changes as a [`String`], formatted with
+/// the specified [`OutputFormat`].
 ///
 /// # Use Case
 ///
@@ -63,9 +63,9 @@ use std::{env::vars_os, path::PathBuf};
 /// Shell Execution & Env Capture ──► Diff Computation ──► Serialization
 /// ```
 ///
-/// 1. Shell Execution & Env Capture: Runs an isolated shell (`sh` on POSIX, `cmd.exe` on
-///    Windows) to evaluate the script file, and parses the captured environment output
-///    into an [`EnvMap`] (see [`try_source_and_export_env`]).
+/// 1. Shell Execution & Env Capture: Runs a shell command in an isolated child process
+///    (`sh` on POSIX, `cmd.exe` on Windows) to evaluate the script file, and parses the
+///    captured environment output into an [`EnvMap`] (see [`try_source_and_export_env`]).
 /// 2. Diff Computation: Computes additions, modifications, and deletions against the
 ///    initial environment ([`BaseEnv`]), filtering out internal shell variables (see
 ///    [`diff::compute_env_diff`] and [`filter_env_map`]).
@@ -105,7 +105,7 @@ use std::{env::vars_os, path::PathBuf};
 ///
 /// # Errors
 ///
-/// Returns an error if spawning or executing the shell process fails.
+/// Returns an error if spawning the child shell process fails.
 ///
 /// [`BaseEnv`]: crate::BaseEnv
 /// [`bass`]: https://github.com/edc/bass

@@ -3,12 +3,13 @@
 use std::{io::{Error as IoError, Result as IoResult},
           process::Output};
 
-/// Represents the tri-state outcome of executing an operating system process.
+/// Represents the tri-state outcome of running a command in a child process.
 ///
 /// This enum cleanly separates the following 3 states:
-/// 1. Success - Processes that ran to completion with zero exit status.
-/// 2. Failure - Processes that ran to completion with non-zero exit status.
-/// 3. Failure - Process spawn failures (such as binary not found or permission denied).
+/// 1. Success: child process ran to completion with zero exit status.
+/// 2. Failure: child process ran to completion with non-zero exit status.
+/// 3. Failure: OS failed to spawn the child process (such as binary not found or
+///    permission denied).
 ///
 /// # Design
 ///
@@ -33,7 +34,7 @@ use std::{io::{Error as IoError, Result as IoResult},
 ///         eprintln!("Command failed with status: {}", output.status);
 ///     }
 ///     ProcessExecutionOutcome::SpawnFailed(err) => {
-///         eprintln!("Failed to spawn command: {err}");
+///         eprintln!("Failed to spawn child process for command: {err}");
 ///     }
 /// }
 /// ```
@@ -42,11 +43,11 @@ use std::{io::{Error as IoError, Result as IoResult},
 /// [`Output`]: std::process::Output
 #[derive(Debug)]
 pub enum ProcessExecutionOutcome {
-    /// Process was successfully spawned and exited with zero status (success).
+    /// Child process was successfully spawned and exited with zero status (success).
     Success(Output),
-    /// Process was successfully spawned, but exited with non-zero status.
+    /// Child process was successfully spawned, and exited with non-zero status.
     NonZeroExit(Output),
-    /// OS failed to spawn or execute the process (such as binary not found or permission
+    /// OS failed to spawn the child process (such as binary not found or permission
     /// denied).
     SpawnFailed(IoError),
 }

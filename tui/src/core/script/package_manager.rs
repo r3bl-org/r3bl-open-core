@@ -10,8 +10,8 @@ pub enum PackageManagerError {
     #[error("No supported package manager detected on this system")]
     UnsupportedSystem,
 
-    /// Failed to spawn the package manager check or install command.
-    #[error("Failed to spawn package manager command '{program}'")]
+    /// Failed to spawn a child process for the package manager check or install command.
+    #[error("Failed to spawn a child process for package manager command '{program}'")]
     SpawnFailed {
         /// Program name invoked.
         program: String,
@@ -20,7 +20,8 @@ pub enum PackageManagerError {
         src_err: std::io::Error,
     },
 
-    /// Package installation command exited with a non-zero status.
+    /// Child process running the package installation command exited with a non-zero
+    /// status.
     #[error("Failed to install package '{package_name}' (status {status}): {stderr}")]
     InstallFailed {
         /// Package name requested for installation.
@@ -176,8 +177,8 @@ pub fn is_command_available(command_name: &str) -> bool {
 /// # Errors
 ///
 /// Returns [`PackageManagerError::UnsupportedSystem`] if no supported package manager is
-/// detected, or [`PackageManagerError::SpawnFailed`] if the check command fails to
-/// execute.
+/// detected, or [`PackageManagerError::SpawnFailed`] if spawning a child process for the
+/// check command fails.
 pub async fn try_check_if_package_is_installed(
     package_name: &str,
 ) -> Result<bool, PackageManagerError> {
@@ -242,9 +243,11 @@ pub async fn try_check_if_package_is_installed(
 ///
 /// Returns [`PackageManagerError`] if:
 /// - No supported package manager is detected
-///   ([`PackageManagerError::UnsupportedSystem`])
-/// - Spawning the install command fails ([`PackageManagerError::SpawnFailed`])
-/// - The package installation exits non-zero ([`PackageManagerError::InstallFailed`])
+///   ([`PackageManagerError::UnsupportedSystem`]).
+/// - Spawning a child process for the install command fails
+///   ([`PackageManagerError::SpawnFailed`]).
+/// - The child process running the package installation exits non-zero
+///   ([`PackageManagerError::InstallFailed`]).
 pub async fn try_install_package(package_name: &str) -> Result<(), PackageManagerError> {
     let pkg_mgr =
         PackageManager::detect().ok_or(PackageManagerError::UnsupportedSystem)?;
