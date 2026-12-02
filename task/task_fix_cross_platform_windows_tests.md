@@ -455,9 +455,9 @@ impl HermeticExecContext {
       thread-safe / async-safe alternative.
 - [x] Add unit and async command-execution tests covering `EnvScope` (`Hermetic` vs.
       `Inherit`), `PathScope` variants (`BinDirAndSystem` and `BinDirOnly`, including
-      Windows `SystemRoot` / `ComSpec` / `PATHEXT` baseline), `BaseEnv::from(&ctx)` interop with
-      `try_env_source` across both scopes, concurrent `current_working_dir` isolation without
-      process `cwd` mutation, and staged binary execution.
+      Windows `SystemRoot` / `ComSpec` / `PATHEXT` baseline), `BaseEnv::from(&ctx)`
+      interop with `try_env_source` across both scopes, concurrent `current_working_dir`
+      isolation without process `cwd` mutation, and staged binary execution.
 - [x] Migrate `mock_toolchain.rs`
       (`cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`)
       and `tui/src/core/script/package_manager.rs`'s isolated tests onto
@@ -587,13 +587,13 @@ impl From<&HermeticExecContext> for BaseEnv {
 Rewrite the `HermeticExecContext` struct-level rustdocs (and `mod.rs` summary) following
 the Two-Layer Rule (Rust `std` baseline + R3BL `write-documentation` overlay):
 
-1. **Opening 1-sentence summary:** State plainly what `HermeticExecContext` *is*: a
+1. **Opening 1-sentence summary:** State plainly what `HermeticExecContext` _is_: a
    temporary directory layout and environment configuration for [`std::process::Command`]
    and [`TokioCommand`] builders.
 2. **`# Lifecycle` (explicit causal chain of who does what):**
-    - `HermeticExecContext::try_new` creates `temp_dir` (`current_working_dir`,
-      `bin_dir`, plus `home/`, `tmp/`, and Unix `xdg_*` under `EnvScope::Hermetic`) and
-      initializes `env_state`.
+    - `HermeticExecContext::try_new` creates `temp_dir` (`current_working_dir`, `bin_dir`,
+      plus `home/`, `tmp/`, and Unix `xdg_*` under `EnvScope::Hermetic`) and initializes
+      `env_state`.
     - Staging methods (`try_install_script`, `try_install_native_binary`,
       `try_create_subdir`) populate files and directories, and `ctx.env_state.set(...)`
       adds or overrides environment variables.
@@ -602,9 +602,9 @@ the Two-Layer Rule (Rust `std` baseline + R3BL `write-documentation` overlay):
       `ctx.env_state.apply_to_std_command(cmd)` or `apply_to_tokio_command(cmd)` stamps
       only the environment onto an existing command builder).
     - **Caller + OS:** `HermeticExecContext` never spawns, awaits, or supervises
-      processes. The caller executes the configured command (for example via `Run::run`
-      or `Command::output`) and **must keep `ctx` in scope until the child process
-      exits**, after which [`Drop`] deletes `temp_dir`.
+      processes. The caller executes the configured command (for example via `Run::run` or
+      `Command::output`) and **must keep `ctx` in scope until the child process exits**,
+      after which [`Drop`] deletes `temp_dir`.
 3. **`# Scope` (focused purview: what it does vs. does not do):**
     - **Does:** Avoid parent-process `std::env::set_current_dir` races across concurrent
       Tokio tasks or parallel test threads, and isolate `PATH`, `HOME`, `TMPDIR`, and XDG
@@ -649,30 +649,270 @@ the Two-Layer Rule (Rust `std` baseline + R3BL `write-documentation` overlay):
 
 ---
 
+### Phase 10: `EnvVarTable` Rename, `ExecEnv`, & `HermeticExecContextConfig` `+` DSL
+
+Rename `EnvMap` -> `EnvVarTable` across `r3bl_tui`, remove the unused legacy
+`tui/src/core/script/environment.rs` module, rename `types.rs` -> `config.rs`, rename
+`EnvState` / `env_state` -> `ExecEnv` / `env` (`env_vars`, `env_vars_overrides`,
+`to_env_var_table`), introduce `HermeticExecContextConfig` with fail-closed defaults
+(`EnvPolicy::Hermetic` + `PathPolicy::BinDirOnly` via `From<()>`), and adopt the `+`-only
+Elegant Constructor DSL (`impl Into<HermeticExecContextConfig>`, matching
+`PtySessionConfig` in `tui/src/core/pty/pty_session/config.rs`, with no tuple `From`
+impls).
+
+**Target files:**
+
+- `tui/src/core/common/type_aliases.rs`
+- `tui/src/core/common/os_string_ext.rs`
+- `tui/src/core/script/environment.rs` _(delete)_
+- `tui/src/core/script/mod.rs`
+- `tui/src/core/script/command_impl/command_run.rs`
+- `tui/src/core/script/hermetic_exec_context/config.rs` _(renamed from `types.rs`)_
+- `tui/src/core/script/hermetic_exec_context/mod.rs`
+- `tui/src/core/script/hermetic_exec_context/context.rs`
+- `tui/src/core/script/env_source/args.rs`
+- `tui/src/core/script/env_source/core.rs`
+- `tui/src/core/script/env_source/diff.rs`
+- `tui/src/core/script/env_source/filter.rs`
+- `tui/src/core/script/env_source/parser.rs`
+- `tui/src/core/script/env_source/run_shell.rs`
+- `tui/src/core/script/env_source/conformance_tests/test_fixtures.rs`
+- `tui/src/core/script/package_manager.rs`
+- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
+
+#### Exact Public Types & Signatures
+
+**1. `EnvVarTable` (`tui/src/core/common/type_aliases.rs` & `os_string_ext.rs`):**
+
+```rust
+pub type EnvVarTable = HashMap<String, String>;
+
+pub trait VarsOsExt {
+    fn into_env_var_table(self) -> EnvVarTable;
+}
+```
+
+And in `tui/src/core/script/env_source/filter.rs`:
+
+```rust
+pub fn filter_env_var_table(env_vars: &mut EnvVarTable, format: OutputFormat);
+```
+
+**2. `config.rs` (`tui/src/core/script/hermetic_exec_context/config.rs`):**
+
+Renames `EnvState` to `ExecEnv` (retaining `set`, `apply_to_std_command`,
+`apply_to_tokio_command`, and renaming `to_env_map` -> `to_env_var_table`) alongside
+`HermeticExecContextError`, and adds `HermeticExecContextConfig` +
+`mod impl_elegant_constructor_dsl_pattern` (no `Default` / `#[default]` derives;
+fail-closed defaults live solely in `From<()>`):
+
+```rust
+#[derive(Debug)]
+pub enum ExecEnv {
+    Hermetic { home_dir: PathBuf, env_vars: EnvVarTable },
+    Inherit { env_vars_overrides: EnvVarTable },
+}
+
+impl ExecEnv {
+    pub fn set(&mut self, key: impl Into<String>, val: impl Into<String>);
+    pub fn apply_to_std_command(&self, cmd: &mut std::process::Command);
+    pub fn apply_to_tokio_command(&self, cmd: &mut TokioCommand);
+    #[must_use]
+    pub fn to_env_var_table(&self) -> EnvVarTable;
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EnvPolicy {
+    /// Clears inherited env and seeds a quarantined OS baseline.
+    Hermetic,
+
+    /// Keeps inherited env and applies only `PATH` + [`ExecEnv::set`] overrides.
+    Inherit,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PathPolicy {
+    /// `bin_dir` + minimal OS system dirs (`/usr/bin:/bin` or `System32;SystemRoot`).
+    BinDirAndSystem,
+
+    /// `bin_dir` only on Unix, or `bin_dir;System32` on Windows.
+    BinDirOnly,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HermeticExecContextConfig {
+    /// Whether child processes clear or inherit the parent environment.
+    pub env_policy: EnvPolicy,
+    /// How `PATH` is constructed from [`HermeticExecContext::bin_dir`].
+    pub path_policy: PathPolicy,
+}
+```
+
+**3. `+`-Only Elegant Constructor DSL (`mod impl_elegant_constructor_dsl_pattern` in
+`config.rs`):**
+
+```rust
+impl From<()> for HermeticExecContextConfig {
+    fn from((): ()) -> Self {
+        Self {
+            env_policy: EnvPolicy::Hermetic,
+            path_policy: PathPolicy::BinDirOnly,
+        }
+    }
+}
+impl From<EnvPolicy> for HermeticExecContextConfig {
+    fn from(env_policy: EnvPolicy) -> Self {
+        Self { env_policy, ..Self::from(()) }
+    }
+}
+impl From<PathPolicy> for HermeticExecContextConfig {
+    fn from(path_policy: PathPolicy) -> Self {
+        Self { path_policy, ..Self::from(()) }
+    }
+}
+
+impl Add<PathPolicy> for EnvPolicy { type Output = HermeticExecContextConfig; ... }
+impl Add<EnvPolicy> for PathPolicy { type Output = HermeticExecContextConfig; ... }
+
+impl Add<EnvPolicy> for HermeticExecContextConfig { type Output = Self; ... }
+impl Add<PathPolicy> for HermeticExecContextConfig { type Output = Self; ... }
+impl AddAssign<EnvPolicy> for HermeticExecContextConfig { ... }
+impl AddAssign<PathPolicy> for HermeticExecContextConfig { ... }
+```
+
+**4. Field & Constructor Signature (`tui/src/core/script/hermetic_exec_context/context.rs`):**
+
+```rust
+#[derive(Debug)]
+pub struct HermeticExecContext {
+    pub temp_dir: TempDir,
+    pub current_working_dir: PathBuf,
+    pub bin_dir: PathBuf,
+    pub env: ExecEnv,
+    _witness: Witness,
+}
+
+/// # Construction
+impl HermeticExecContext {
+    pub fn try_new(
+        config: impl Into<HermeticExecContextConfig>,
+    ) -> Result<Self, HermeticExecContextError>;
+}
+```
+
+**5. Call-Site Examples:**
+
+- `HermeticExecContext::try_new(())?` -> `EnvPolicy::Hermetic` + `PathPolicy::BinDirOnly`
+- `HermeticExecContext::try_new(EnvPolicy::Inherit)?` -> `EnvPolicy::Inherit` +
+  `PathPolicy::BinDirOnly`
+- `HermeticExecContext::try_new(PathPolicy::BinDirAndSystem)?` -> `EnvPolicy::Hermetic` +
+  `PathPolicy::BinDirAndSystem`
+- `HermeticExecContext::try_new(EnvPolicy::Inherit + PathPolicy::BinDirAndSystem)?` ->
+  both axes explicitly relaxed
+- `ctx.env.set("TARGET", "world");` / `ctx.env.apply_to_std_command(cmd);` /
+  `ctx.env.to_env_var_table()`
+
+#### Steps
+
+- [ ] Delete unused legacy `tui/src/core/script/environment.rs`, detach `mod environment;`
+      and `pub use environment::*;` from `tui/src/core/script/mod.rs`, and update the
+      `envs => ...` doctest in `tui/src/core/script/command_impl/command_run.rs` to use
+      `[("PATH", "/usr/bin")]`.
+- [ ] Rename `EnvMap` -> `EnvVarTable` across `tui/src/core/`:
+    - `tui/src/core/common/type_aliases.rs`: `pub type EnvVarTable = HashMap<String, String>;`.
+    - `tui/src/core/common/os_string_ext.rs`: `VarsOsExt::into_env_var_table`,
+      `test_vars_os_into_env_var_table`, local `env_vars`.
+    - `tui/src/core/script/env_source/{args,core,diff,filter,parser,run_shell}.rs` and
+      `conformance_tests/test_fixtures.rs`: `EnvVarTable`, `filter_env_var_table`,
+      `test_filter_env_var_table`, `BaseEnv::Hermetic(EnvVarTable)`, and local `env_vars`
+      bindings.
+- [ ] Rename `tui/src/core/script/hermetic_exec_context/types.rs` to
+      `tui/src/core/script/hermetic_exec_context/config.rs` and update
+      `tui/src/core/script/hermetic_exec_context/mod.rs`
+      (`mod config; pub use config::*;`).
+- [ ] In `config.rs`:
+    - Rename `EnvState` -> `ExecEnv` with `Hermetic { home_dir, env_vars: EnvVarTable }`,
+      `Inherit { env_vars_overrides: EnvVarTable }`, and `to_env_var_table() -> EnvVarTable`
+      (updating rustdocs and intra-doc links).
+    - Add `pub struct HermeticExecContextConfig`
+      (`#[derive(Debug, Clone, Copy, PartialEq, Eq)]`, no `Default` / `#[default]` derives
+      on `EnvPolicy`, `PathPolicy`, or `HermeticExecContextConfig`).
+    - Implement `mod impl_elegant_constructor_dsl_pattern` (`From<()>` as the single
+      definition of fail-closed `Hermetic + BinDirOnly`, `From<EnvPolicy>`,
+      `From<PathPolicy>`, commutative `Add` between `EnvPolicy` and `PathPolicy`, and
+      `Add` / `AddAssign` on `HermeticExecContextConfig`; no tuple `From` impls).
+    - Add branch-targeted unit tests covering all custom `From`, `Add`, and `AddAssign`
+      impls (zero derive test bloat).
+- [ ] Update `tui/src/core/script/hermetic_exec_context/context.rs`:
+    - Rename field `pub env_state: EnvState` to `pub env: ExecEnv` and align locals
+      (`env_vars`, `env_vars_overrides`).
+    - Change `HermeticExecContext::try_new` to take
+      `config: impl Into<HermeticExecContextConfig>`.
+    - Update struct/method rustdocs, both `no_run` `# Examples` doctests, and unit tests
+      to use `ctx.env`, `ExecEnv`, `EnvVarTable`, the `+` DSL, and fail-closed defaults.
+- [ ] Migrate callers in `tui/src/core/script/env_source/args.rs`,
+      `tui/src/core/script/package_manager.rs`, and
+      `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
+      to use `ctx.env` / `ExecEnv` / `to_env_var_table()` and pass
+      `PathPolicy::BinDirAndSystem`, `EnvPolicy::Inherit`, or
+      `EnvPolicy::Inherit + PathPolicy::BinDirAndSystem` to
+      `HermeticExecContext::try_new`.
+- [ ] Run `./check.fish --fmt`, `./check.fish --quick`,
+      `cargo check -q --message-format=short --tests -p r3bl_tui -p r3bl-cmdr`, targeted
+      unit/doctests, `cargo doc --no-deps -q -p r3bl_tui -p r3bl-cmdr`, and audit
+      `git diff`.
+- [ ] **Mandatory manual review (Phase 10):**
+    - [ ] `tui/src/core/common/type_aliases.rs`
+    - [ ] `tui/src/core/common/os_string_ext.rs`
+    - [ ] `tui/src/core/script/environment.rs` _(deleted)_
+    - [ ] `tui/src/core/script/mod.rs`
+    - [ ] `tui/src/core/script/command_impl/command_run.rs`
+    - [ ] `tui/src/core/script/hermetic_exec_context/config.rs`
+    - [ ] `tui/src/core/script/hermetic_exec_context/mod.rs`
+    - [ ] `tui/src/core/script/hermetic_exec_context/context.rs`
+    - [ ] `tui/src/core/script/env_source/args.rs`
+    - [ ] `tui/src/core/script/env_source/core.rs`
+    - [ ] `tui/src/core/script/env_source/diff.rs`
+    - [ ] `tui/src/core/script/env_source/filter.rs`
+    - [ ] `tui/src/core/script/env_source/parser.rs`
+    - [ ] `tui/src/core/script/env_source/run_shell.rs`
+    - [ ] `tui/src/core/script/env_source/conformance_tests/test_fixtures.rs`
+    - [ ] `tui/src/core/script/package_manager.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
+
+---
+
 ### Mandatory Manual Review
 
-Verify every file modified across Phases 1 through 9 before moving this task file to
+Verify every file modified across Phases 1 through 10 before moving this task file to
 `task/done/`:
 
 - [ ] **Production code (`tui/`):**
+    - [ ] `tui/src/core/common/type_aliases.rs`
+    - [ ] `tui/src/core/common/os_string_ext.rs`
     - [ ] `tui/src/core/pty/pty_session/builder.rs`
     - [ ] `tui/src/core/terminal_io/capabilities/capabilities_impl.rs`
 - [ ] **Script execution environment (`tui/` & `cmdr/`):**
     - [ ] `tui/src/core/script/mod.rs`
+    - [ ] `tui/src/core/script/environment.rs` _(deleted)_
     - [ ] `tui/src/core/script/temp_dir.rs`
     - [ ] `tui/src/core/script/command_impl/command_run.rs`
     - [ ] `tui/src/core/script/command_impl/command_run_report.rs`
     - [ ] `tui/src/core/script/command_impl/process_execution_outcome.rs`
     - [ ] `tui/src/core/script/env_source/args.rs`
     - [ ] `tui/src/core/script/env_source/core.rs`
+    - [ ] `tui/src/core/script/env_source/diff.rs`
     - [ ] `tui/src/core/script/env_source/filter.rs`
+    - [ ] `tui/src/core/script/env_source/parser.rs`
     - [ ] `tui/src/core/script/env_source/run_shell.rs`
     - [ ] `tui/src/core/script/env_source/conformance_tests/mod.rs`
+    - [ ] `tui/src/core/script/env_source/conformance_tests/test_fixtures.rs`
     - [ ] `tui/src/core/script/git/status_ops.rs`
     - [ ] `cmdr/src/giti/branch/branch_checkout_command.rs`
     - [ ] `tui/src/core/script/hermetic_exec_context/mod.rs`
     - [ ] `tui/src/core/script/hermetic_exec_context/constants.rs`
-    - [ ] `tui/src/core/script/hermetic_exec_context/types.rs`
+    - [ ] `tui/src/core/script/hermetic_exec_context/config.rs` _(renamed from
+          `types.rs`)_
     - [ ] `tui/src/core/script/hermetic_exec_context/context.rs`
 - [ ] **Shared test fixtures (`tui/` & `cmdr/`):**
     - [ ] `tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`

@@ -8,11 +8,6 @@ use std::{env,
           path::{Path, PathBuf},
           process::Command};
 
-/// Zero-sized private token preventing struct-literal construction of
-/// [`HermeticExecContext`] outside [`HermeticExecContext::try_new`].
-#[derive(Debug)]
-struct Witness;
-
 /// A temporary directory layout and environment configuration for
 /// [`std::process::Command`] and [`TokioCommand`] builders.
 ///
@@ -25,14 +20,15 @@ struct Witness;
 ///    and [`Self::try_create_subdir`]) populate files and directories inside
 ///    [`Self::temp_dir`]. [`EnvState::set`] adds or overrides environment variables on
 ///    [`Self::env_state`].
-/// 3. [`Self::tokio_command`] and [`Self::std_command`] copy [`Self::current_working_dir`]
-///    and [`Self::env_state`] onto a new command builder without borrowing `self`. Call
-///    [`EnvState::apply_to_std_command`] or [`EnvState::apply_to_tokio_command`] on
-///    `ctx.env_state` to stamp only the environment onto an existing command builder.
+/// 3. [`Self::tokio_command`] and [`Self::std_command`] copy
+///    [`Self::current_working_dir`] and [`Self::env_state`] onto a new command builder
+///    without borrowing `self`. Call [`EnvState::apply_to_std_command`] or
+///    [`EnvState::apply_to_tokio_command`] on `ctx.env_state` to stamp only the
+///    environment onto an existing command builder.
 /// 4. **Caller and OS:** This struct never spawns, awaits, or supervises processes. The
 ///    caller executes the configured command (for example via [`Run::run`] or
-///    [`Command::output`]) and **must keep `ctx` in scope until the child process exits**,
-///    after which [`Drop`] ([RAII]) deletes [`Self::temp_dir`].
+///    [`Command::output`]) and **must keep `ctx` in scope until the child process
+///    exits**, after which [`Drop`] ([RAII]) deletes [`Self::temp_dir`].
 ///
 /// # Scope
 ///
@@ -117,7 +113,12 @@ pub struct HermeticExecContext {
     _witness: Witness,
 }
 
-/// # Construction
+/// Zero-sized private token preventing struct-literal construction of
+/// [`HermeticExecContext`] outside [`HermeticExecContext::try_new`].
+#[derive(Debug)]
+struct Witness;
+
+/// Construction
 impl HermeticExecContext {
     /// Creates a disposable temporary directory layout and constructs an execution
     /// context with the explicit `env_policy` and `path_policy` policies.
@@ -163,7 +164,7 @@ impl HermeticExecContext {
     }
 }
 
-/// # Staging Directories and Executables
+/// Staging Directories and Executables
 impl HermeticExecContext {
     /// Writes `content` to `file_name` inside [`Self::bin_dir`] and marks the file
     /// executable.
@@ -211,7 +212,7 @@ impl HermeticExecContext {
     }
 }
 
-/// # Creating Commands
+/// Creating Commands
 impl HermeticExecContext {
     /// Creates a [`TokioCommand`] configured with
     /// `current_dir(&self.current_working_dir)` and [`Self::env_state`] (ready for
@@ -448,18 +449,14 @@ mod tests {
                 collect_cmd_envs(&hermetic_std_cmd),
                 collect_cmd_envs(hermetic_tokio_cmd.as_std()),
             ] {
-                assert!(
-                    cmd_envs.contains(&(
-                        "TEST_INIT_KEY".to_owned(),
-                        Some("init_val".to_owned())
-                    ))
-                );
-                assert!(
-                    cmd_envs.contains(&(
-                        "TEST_POST_KEY".to_owned(),
-                        Some("post_val".to_owned())
-                    ))
-                );
+                assert!(cmd_envs.contains(&(
+                    "TEST_INIT_KEY".to_owned(),
+                    Some("init_val".to_owned())
+                )));
+                assert!(cmd_envs.contains(&(
+                    "TEST_POST_KEY".to_owned(),
+                    Some("post_val".to_owned())
+                )));
             }
 
             let env_map = ctx.env_state.to_env_map();
