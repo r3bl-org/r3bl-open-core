@@ -86,6 +86,12 @@ pub fn try_create_temp_dir() -> Result<TempDir, TempDirError> {
 /// in parallel in `cargo test`. `cargo test` runs all the tests in a single process. This
 /// means that when one test changes the current working directory, it affects all other
 /// tests that run after it.
+///
+/// For spawning child commands inside an isolated working directory and environment
+/// without mutating the current process's working directory, prefer
+/// [`HermeticExecContext`].
+///
+/// [`HermeticExecContext`]: crate::HermeticExecContext
 #[macro_export]
 macro_rules! try_create_temp_dir_and_cd {
     ($sub_dir:expr) => {{

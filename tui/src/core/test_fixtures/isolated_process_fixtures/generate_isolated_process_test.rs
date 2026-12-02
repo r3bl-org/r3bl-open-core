@@ -102,7 +102,7 @@ macro_rules! generate_isolated_process_test {
         $(#[$meta])*
         #[test]
         fn $test_name() {
-            if std::env::var($crate::ENV_VAR_KEY_ISOLATED_PROCESS).is_ok() {
+            if $crate::is_isolated_process() {
                 let _unused = $controlled_fn();
                 std::process::exit(0);
             }
@@ -173,7 +173,7 @@ macro_rules! generate_async_isolated_process_test {
         $(#[$meta])*
         #[tokio::test]
         async fn $test_name() {
-            if std::env::var($crate::ENV_VAR_KEY_ISOLATED_PROCESS).is_ok() {
+            if $crate::is_isolated_process() {
                 let _unused = $controlled_fn().await;
                 std::process::exit(0);
             }
@@ -188,8 +188,16 @@ macro_rules! generate_async_isolated_process_test {
 
 /// Environment variable used to signal that the current process is the controlled
 /// (isolated) child. The controller sets this before spawning; the controlled checks it
-/// on entry.
+/// on entry via [`is_isolated_process`].
 pub const ENV_VAR_KEY_ISOLATED_PROCESS: &str = "R3BL_ISOLATED_PROCESS";
+
+/// Returns `true` when the current process is the controlled (isolated) child spawned by
+/// [`spawn_isolated_process`] or [`spawn_isolated_process_with`] (indicated by
+/// [`ENV_VAR_KEY_ISOLATED_PROCESS`] being set).
+#[must_use]
+pub fn is_isolated_process() -> bool {
+    std::env::var(ENV_VAR_KEY_ISOLATED_PROCESS).is_ok()
+}
 
 /// Spawns the current test executable in an isolated child process and returns its
 /// [`Output`].

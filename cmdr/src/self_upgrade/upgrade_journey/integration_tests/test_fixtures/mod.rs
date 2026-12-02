@@ -3,7 +3,7 @@
 // XMARK: Nested #[cfg] attributes combine with logical AND.
 
 //! Shared HTTP response payloads, manifest helpers, [`mockito`]-backed local HTTP
-//! server fixtures, and hermetic mock toolchain sandboxes for [`integration_tests`].
+//! server fixtures, and hermetic mock toolchain runners for [`integration_tests`].
 //!
 //! # Hierarchical `cfg` Gating
 //!

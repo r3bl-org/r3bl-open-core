@@ -10,12 +10,12 @@
 //! [`run_source_build_with_spinner`] locate `rustup` and `cargo` via `$PATH`. Because
 //! modifying environment variables in-process is unsafe in multi-threaded test runners,
 //! these tests use the **Controller / Controlled** pattern:
-//! 1. **Controller**: Uses [`MockToolchainSandbox`] to create mock `rustup` and
-//!    `cargo` executables in a disposable `temp_dir/bin/` directory (formatting [`OSC`]
-//!    `9;4` sequences via [`OscSequence::ProgressUpdate`] and
-//!    [`OscSequence::ProgressCleared`]), replaces `PATH` with a hermetic path (plus
-//!    sandboxed `RUSTUP_HOME`/`CARGO_HOME`), and spawns a child test runner process with
-//!    [`ENV_VAR_KEY_ISOLATED_PROCESS`] set.
+//! 1. **Controller**: Uses [`MockToolchain::Happy`] via
+//!    [`MockToolchain::run_isolated_test`] to create mock `rustup` and `cargo`
+//!    executables in a disposable `temp_dir/bin/` directory (formatting [`OSC`] `9;4`
+//!    sequences via [`OscSequence::ProgressUpdate`] and [`OscSequence::ProgressCleared`]),
+//!    replaces `PATH` with a hermetic path (plus quarantined `RUSTUP_HOME`/`CARGO_HOME`),
+//!    and spawns a child test runner process with [`ENV_VAR_KEY_ISOLATED_PROCESS`] set.
 //! 2. **Controlled**: Runs [`UpgradeJourney::start`] (and
 //!    [`DeferredUpgradeOutcome::handle_upgrade_on_exit`] for deferred auto mode) either
 //!    with a closed release archive port (`HEAD` unreachable) or against
@@ -28,7 +28,9 @@
 //! [`DeferredUpgradeOutcome::handle_upgrade_on_exit`]:
 //!     crate::self_upgrade::DeferredUpgradeOutcome::handle_upgrade_on_exit
 //! [`ENV_VAR_KEY_ISOLATED_PROCESS`]: r3bl_tui::ENV_VAR_KEY_ISOLATED_PROCESS
-//! [`MockToolchainSandbox`]: super::test_fixtures::MockToolchainSandbox
+//! [`MockToolchain::Happy`]: super::test_fixtures::MockToolchain::Happy
+//! [`MockToolchain::run_isolated_test`]:
+//!     super::test_fixtures::MockToolchain::run_isolated_test
 //! [`OSC`]: r3bl_tui::OscSequence
 //! [`OscSequence::ProgressCleared`]: r3bl_tui::OscSequence::ProgressCleared
 //! [`OscSequence::ProgressUpdate`]: r3bl_tui::OscSequence::ProgressUpdate
@@ -54,43 +56,39 @@ const MID_STREAM_GET_500_FILTER: &str = "self_upgrade::upgrade_journey::integrat
 
 #[test]
 fn test_immediate_head_unreachable_runs_rustup_and_cargo_in_pty() {
-    if MockToolchainSandbox::is_controlled_process() {
-        run_head_unreachable_controlled(UpgradeStrategy::Immediate);
-        return;
-    }
-    run_install_via_rustup_happy_controller(IMMEDIATE_HEAD_UNREACHABLE_FILTER);
+    MockToolchain::Happy.run_isolated_test(
+        IMMEDIATE_HEAD_UNREACHABLE_FILTER,
+        || run_head_unreachable_controlled(UpgradeStrategy::Immediate),
+        assert_all_three_invocations,
+    );
 }
 
 #[test]
 fn test_deferred_auto_head_unreachable_runs_rustup_and_cargo_in_pty() {
-    if MockToolchainSandbox::is_controlled_process() {
-        run_head_unreachable_controlled(UpgradeStrategy::Deferred(
-            UpgradeActionOnExit::Auto,
-        ));
-        return;
-    }
-    run_install_via_rustup_happy_controller(DEFERRED_HEAD_UNREACHABLE_FILTER);
+    MockToolchain::Happy.run_isolated_test(
+        DEFERRED_HEAD_UNREACHABLE_FILTER,
+        || {
+            run_head_unreachable_controlled(UpgradeStrategy::Deferred(
+                UpgradeActionOnExit::Auto,
+            ));
+        },
+        assert_all_three_invocations,
+    );
 }
 
 #[test]
 fn test_mid_stream_archive_get_500_falls_back_to_rustup_and_cargo_in_pty() {
-    if MockToolchainSandbox::is_controlled_process() {
-        run_mid_stream_get_500_controlled();
-        return;
-    }
-    run_install_via_rustup_happy_controller(MID_STREAM_GET_500_FILTER);
+    MockToolchain::Happy.run_isolated_test(
+        MID_STREAM_GET_500_FILTER,
+        run_mid_stream_get_500_controlled,
+        assert_all_three_invocations,
+    );
 }
 
-/// Controller: runs `test_filter` inside a [`MockToolchainSandbox`] configured with
-/// [`MockToolchain::Happy`] and asserts all 3 toolchain invocations succeeded in order.
-fn run_install_via_rustup_happy_controller(test_filter: &str) {
-    let sandbox = MockToolchainSandbox::new(Some(MockToolchain::Happy));
-    sandbox.run_controlled_process(test_filter);
-
-    // Verify the exact sequence of CLI invocations recorded by the mock toolchain.
-    let logged_lines = sandbox.read_invocations();
+/// Controller verifier: asserts all 3 toolchain invocations succeeded in order.
+fn assert_all_three_invocations(recorded_commands: Vec<String>) {
     assert_eq2!(
-        logged_lines,
+        recorded_commands,
         vec![
             "rustup --version",
             "rustup toolchain install nightly --force",

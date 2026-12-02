@@ -178,10 +178,7 @@ pub fn try_source_and_export_env_unix(
     let mut cmd = Command::new("/bin/sh");
 
     // Configure hermetic initial environment if provided.
-    if let BaseEnv::Hermetic(init_env_map) = base_env {
-        cmd.env_clear();
-        cmd.envs(init_env_map);
-    }
+    base_env.apply_to_std_command(&mut cmd);
 
     cmd.arg("-c")
         .arg(concat!(
@@ -262,10 +259,7 @@ pub fn try_source_and_export_env_windows(
     let mut cmd = Command::new("cmd.exe");
 
     // Configure hermetic initial environment if provided.
-    if let BaseEnv::Hermetic(mock_env) = base_env {
-        cmd.env_clear();
-        cmd.envs(mock_env);
-    }
+    base_env.apply_to_std_command(&mut cmd);
 
     // This strange block is gated to Windows because the function is allowed to be
     // compiled for docs (which compile in Linux).

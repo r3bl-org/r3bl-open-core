@@ -35,70 +35,70 @@ const CARGO_BUILD_ERROR_FILTER: &str = "self_upgrade::upgrade_journey::integrati
 
 #[test]
 fn test_open_source_unreachable_archive_with_empty_path_returns_no_local_toolchain() {
-    if MockToolchainSandbox::is_controlled_process() {
-        run_open_source_failure_controlled(|err| {
-            assert!(matches!(
-                err,
-                UpgradeError::NoViableUpgradeSource {
-                    crate_distribution: CrateDistribution::OpenSource,
-                    reason: NoViableSourceReason::NoLocalToolchain,
-                    ..
-                }
-            ));
-        });
-        return;
-    }
-
-    let sandbox = MockToolchainSandbox::new(None);
-    sandbox.run_controlled_process(NO_TOOLCHAIN_FILTER);
+    MockToolchain::Absent.run_isolated_test(
+        NO_TOOLCHAIN_FILTER,
+        || {
+            run_open_source_failure_controlled(|err| {
+                assert!(matches!(
+                    err,
+                    UpgradeError::NoViableUpgradeSource {
+                        crate_distribution: CrateDistribution::OpenSource,
+                        reason: NoViableSourceReason::NoLocalToolchain,
+                        ..
+                    }
+                ));
+            });
+        },
+        |recorded_commands| assert!(recorded_commands.is_empty()),
+    );
 }
 
 #[test]
 fn test_rustup_nonzero_exit_short_circuits_before_cargo() {
-    if MockToolchainSandbox::is_controlled_process() {
-        run_open_source_failure_controlled(|err| {
-            assert!(
-                matches!(err, UpgradeError::SourceBuildExitedNonZero { status } if !status.success()),
-                "Expected SourceBuildExitedNonZero, got {err:?}"
+    MockToolchain::RustupNonZeroAfterProbe.run_isolated_test(
+        RUSTUP_NONZERO_FILTER,
+        || {
+            run_open_source_failure_controlled(|err| {
+                assert!(
+                    matches!(err, UpgradeError::SourceBuildExitedNonZero { status } if !status.success()),
+                    "Expected SourceBuildExitedNonZero, got {err:?}"
+                );
+            });
+        },
+        |recorded_commands| {
+            assert_eq2!(
+                recorded_commands,
+                vec![
+                    "rustup --version",
+                    "rustup toolchain install nightly --force",
+                ]
             );
-        });
-        return;
-    }
-
-    let sandbox =
-        MockToolchainSandbox::new(Some(MockToolchain::RustupNonZeroAfterProbe));
-    sandbox.run_controlled_process(RUSTUP_NONZERO_FILTER);
-    assert_eq2!(
-        sandbox.read_invocations(),
-        vec![
-            "rustup --version",
-            "rustup toolchain install nightly --force",
-        ]
+        },
     );
 }
 
 #[test]
 fn test_cargo_build_error_osc_and_nonzero_exit_returns_upgrade_failed() {
-    if MockToolchainSandbox::is_controlled_process() {
-        run_open_source_failure_controlled(|err| {
-            assert!(
-                matches!(err, UpgradeError::SourceBuildExitedNonZero { status } if !status.success()),
-                "Expected SourceBuildExitedNonZero, got {err:?}"
+    MockToolchain::CargoBuildErrorOscNonZero.run_isolated_test(
+        CARGO_BUILD_ERROR_FILTER,
+        || {
+            run_open_source_failure_controlled(|err| {
+                assert!(
+                    matches!(err, UpgradeError::SourceBuildExitedNonZero { status } if !status.success()),
+                    "Expected SourceBuildExitedNonZero, got {err:?}"
+                );
+            });
+        },
+        |recorded_commands| {
+            assert_eq2!(
+                recorded_commands,
+                vec![
+                    "rustup --version",
+                    "rustup toolchain install nightly --force",
+                    "cargo +nightly install r3bl-cmdr --version 9.9.9 --force",
+                ]
             );
-        });
-        return;
-    }
-
-    let sandbox =
-        MockToolchainSandbox::new(Some(MockToolchain::CargoBuildErrorOscNonZero));
-    sandbox.run_controlled_process(CARGO_BUILD_ERROR_FILTER);
-    assert_eq2!(
-        sandbox.read_invocations(),
-        vec![
-            "rustup --version",
-            "rustup toolchain install nightly --force",
-            "cargo +nightly install r3bl-cmdr --version 9.9.9 --force",
-        ]
+        },
     );
 }
 

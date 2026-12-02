@@ -173,14 +173,11 @@ lines 188–197 of
 
 ---
 
-### Phase 4: Shared Hermetic Mock Toolchain Sandbox & Native Mock Binary (Fixes 5 Failures)
+### Phase 4: Shared Hermetic Mock Toolchain Runner & Native Mock Binary (Fixes 5 Failures)
 
 **Target files:**
 
-- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/mod.rs`
-- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/constants.rs`
-- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/sandbox.rs`
-- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/mock_binary_compiler.rs`
+- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
   _(new)_
 - `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mod.rs`
 - `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
@@ -191,7 +188,7 @@ for `.exe` binaries (ignoring `.cmd` scripts), and `CreateProcessW` in `portable
 cannot directly execute `.cmd` files. Because the tests prepended `temp_dir/bin` onto the
 host's `PATH`, execution fell through to the host's real `rustup.exe`.
 
-**Design (`test_fixtures/mock_toolchain/`):**
+**Design (`test_fixtures/mock_toolchain.rs`):**
 
 1. **Single shared fixture (`#[cfg(any(test, doc))]` via parent)** replacing the
    duplicated mock generators in `install_via_rustup_happy_paths.rs` and
@@ -206,40 +203,36 @@ pub enum MockToolchain {
     RustupNonZeroAfterProbe,
     /// `rustup` exits `0`; `cargo` emits `OSC 9;4;1;50` + `OSC 9;4;2;0` and exits `1`.
     CargoBuildErrorOscNonZero,
-}
-
-#[derive(Debug)]
-pub struct MockToolchainSandbox {
-    _temp_dir: TempDir,
-    bin_dir: PathBuf,
-    rustup_home: PathBuf,
-    cargo_home: PathBuf,
-    invocations_log: PathBuf,
-    maybe_toolchain: Option<MockToolchain>,
+    /// Leaves `bin/` empty so no `rustup` or `cargo` executable exists on `PATH`.
+    Absent,
 }
 ```
 
-2. **3-Layer Host Isolation (`MockToolchainSandbox::run_controlled_process`):**
+2. **3-Layer Host Isolation (`MockToolchain::run_isolated_test`):**
     - **Layer 1 — Hermetic `PATH` on ALL OSes (never inherits host `PATH` or
       `~/.cargo/bin`):**
         - Unix: `<bin_dir>` only
         - Windows: `<bin_dir>;<SystemRoot>\System32` (falling back to
           `C:\Windows\System32`)
     - **Layer 2 — Quarantined `RUSTUP_HOME` & `CARGO_HOME`:**
-        - `.env("RUSTUP_HOME", &self.rustup_home)` (`<temp_dir>/rustup_home`)
-        - `.env("CARGO_HOME", &self.cargo_home)` (`<temp_dir>/cargo_home`)
-    - **Layer 3 — Single shared controller helper:**
+        - `RUSTUP_HOME` -> `<temp_dir>/rustup_home`
+        - `CARGO_HOME` -> `<temp_dir>/cargo_home`
+    - **Layer 3 — Single shared closure-based entry point:**
         - Both `install_via_rustup_happy_paths.rs` and
-          `install_via_rustup_unhappy_paths.rs` delegate subprocess spawning and
-          `invocations.log` reading exclusively through `MockToolchainSandbox`.
+          `install_via_rustup_unhappy_paths.rs` call
+          `MockToolchain::<Variant>.run_isolated_test(test_filter, controlled_fn, controller_verify_fn)`,
+          which encapsulates `is_isolated_process()` dispatch internally, creates a
+          disposable `HermeticExecContext`, runs the isolated subprocess, asserts
+          `"1 passed"`, reads `invocations.log`, drops the temp dir, and passes the
+          recorded CLI commands to `controller_verify_fn`.
 
 3. **Single Cross-Platform Native Mock Binary (`mod constants`,
-   `mod mock_binary_compiler`):**
+   `mod compile_mock_binary`):**
     - Compiles a zero-dependency Rust mock source once per test binary via
       `env::var_os("RUSTC").unwrap_or_else(|| OsString::from("rustc"))` into a
       `OnceLock<Vec<u8>>` (compiling inside a disposable `try_create_temp_dir()` that
       drops immediately after `fs::read`, leaving zero leaked temp directories).
-    - Each sandbox writes those cached bytes to `bin_dir/rustup{EXE_SUFFIX}` and
+    - Each non-`Absent` run writes those cached bytes to `bin_dir/rustup{EXE_SUFFIX}` and
       `bin_dir/cargo{EXE_SUFFIX}` on **Linux, macOS, and Windows alike** (no shell-script
       vs `.exe` duplication). The mock binary inspects `argv[0]` (`file_stem` ->
       `"rustup"` or `"cargo"`), appends its invocation line to `R3BL_MOCK_LOG_PATH`,
@@ -247,10 +240,7 @@ pub struct MockToolchainSandbox {
       behavior-appropriate code.
 
 - [ ] **Mandatory manual review (Phase 4):**
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/mod.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/constants.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/sandbox.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/mock_binary_compiler.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mod.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_unhappy_paths.rs`
@@ -308,10 +298,7 @@ Windows):
 
 - `tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`
 - `cmdr/src/self_upgrade/upgrade_journey/integration_tests/deferred_upgrade_happy_paths.rs`
-- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/mod.rs`
-- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/constants.rs`
-- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/sandbox.rs`
-- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/mock_binary_compiler.rs`
+- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
 - `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
 - `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_unhappy_paths.rs`
 - `tui/src/core/script/package_manager.rs`
@@ -319,7 +306,8 @@ Windows):
 **Changes:**
 
 1. **Shared `r3bl_tui` spawning primitive:** Renamed `ISOLATED_PROCESS_ENV_VAR` to
-   `ENV_VAR_KEY_ISOLATED_PROCESS` (`"R3BL_ISOLATED_PROCESS"`) and added
+   `ENV_VAR_KEY_ISOLATED_PROCESS` (`"R3BL_ISOLATED_PROCESS"`), added
+   `is_isolated_process()`, and added
    `spawn_isolated_process_with(test_filter, configure_cmd)` in
    `generate_isolated_process_test.rs`, with `spawn_isolated_process` delegating to it.
    Every isolated subprocess caller now automatically inherits `suppress_wer_dialogs()`,
@@ -330,84 +318,73 @@ Windows):
    `ISOLATED_NON_TTY_PROMPT_ENV_VAR`, test-filter constants, and manual
    `run_non_tty_prompt_coordinator` with `r3bl_tui::generate_isolated_process_test!` and
    `r3bl_tui::generate_async_isolated_process_test!`.
-3. **Align `mock_toolchain/` & `package_manager.rs`:** Migrated
-   `MockToolchainSandbox::run_controlled_process` and both `package_manager.rs` isolated
-   tests onto `spawn_isolated_process_with`, aligned all naming and docs to `r3bl_tui`'s
-   **Controller / Controlled** terminology, standardized IPC env var constants
-   (`ENV_VAR_KEY_ISOLATED_PROCESS`, `constants::ENV_VAR_KEY_MOCK_BEHAVIOR`,
-   `constants::ENV_VAR_KEY_MOCK_LOG_PATH`), renamed `MockToolchainBehavior` to
-   `MockToolchain` with `MockToolchain::as_str()` (modeling an empty `PATH` via
-   `Option<MockToolchain>` in `MockToolchainSandbox::new`), exposed `mock_toolchain` to
-   `cargo doc` via `#[cfg(any(test, doc))]`, folded `hermetic_env` into private methods on
-   `MockToolchainSandbox`, and split `mock_toolchain.rs` into the `mock_toolchain/`
-   subfolder (`mod.rs`, `constants.rs`, `sandbox.rs`, `mock_binary_compiler.rs`).
+3. **Align `mock_toolchain.rs` & `package_manager.rs`:** Migrated
+   `MockToolchain::run_isolated_test` and both `package_manager.rs` isolated tests onto
+   `spawn_isolated_process_with` and `is_isolated_process()`, aligned all naming and docs
+   to `r3bl_tui`'s **Controller / Controlled** terminology, standardized IPC env var
+   constants (`ENV_VAR_KEY_ISOLATED_PROCESS`, `ENV_VAR_KEY_MOCK_BEHAVIOR`,
+   `ENV_VAR_KEY_MOCK_LOG_PATH`), simplified the fixture into a single flat
+   `test_fixtures/mock_toolchain.rs` exposing `MockToolchain` (`Happy`,
+   `RustupNonZeroAfterProbe`, `CargoBuildErrorOscNonZero`, `Absent`) with a closure-based
+   `run_isolated_test(test_filter, controlled_fn, controller_verify_fn)` method (no
+   wrapper struct), and exposed `mock_toolchain` to `cargo doc` via
+   `#[cfg(any(test, doc))]`.
 
 ---
 
 ### Phase 8: Promote `HermeticExecContext` into `tui/src/core/script/`
 
 Promote the general-purpose RAII directory (`cwd`, `bin/`, `home/`, `tmp/`) and
-process-environment containment layer out of `MockToolchainSandbox` into `r3bl_tui`
+process-environment containment layer out of `mock_toolchain.rs` into `r3bl_tui`
 (`tui/src/core/script/hermetic_exec_context/`), aligned directly with `env_source`'s
 [`BaseEnv`] (`Hermetic` vs. `Inherit`) and `EnvMap`.
 
 #### Exact Public Types & Signatures
 
-**1. Shared `BaseEnv` command applicators (`tui/src/core/script/env_source/args.rs`):**
+**1. Shared `BaseEnv` command applicator (`tui/src/core/script/env_source/args.rs`):**
 
 ```rust
 impl BaseEnv {
     /// Applies this base environment to a [`std::process::Command`] (`env_clear()` +
     /// `envs(map)` when [`BaseEnv::Hermetic`]; no-op when [`BaseEnv::Inherit`]).
     pub fn apply_to_std_command(&self, cmd: &mut std::process::Command);
-
-    /// Applies this base environment to a [`TokioCommand`] (`env_clear()` + `envs(map)`
-    /// when [`BaseEnv::Hermetic`]; no-op when [`BaseEnv::Inherit`]).
-    pub fn apply_to_tokio_command(&self, cmd: &mut TokioCommand);
 }
 ```
 
 **2. `HermeticExecContext` (`tui/src/core/script/hermetic_exec_context/`):**
 
 ```rust
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EnvScope {
-    /// Clears ambient host env (`BaseEnv::Hermetic`) and seeds a deterministic OS
-    /// baseline pointing into `<root>/{home,tmp}`:
+    /// Clears ambient host env (`env_clear()`) and seeds a deterministic OS baseline
+    /// pointing into disposable `home/` and `tmp/` subfolders inside
+    /// `HermeticExecContext::temp_dir`:
     /// - Unix: `HOME`, `TMPDIR`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`,
     ///   `USER="hermetic"`, `LOGNAME="hermetic"`, `PATH`
     /// - Windows: `USERPROFILE`, `TEMP`, `TMP`, `USERNAME="hermetic"`, `SystemRoot`,
     ///   `ComSpec`, `PATHEXT`, `PATH`
-    #[default]
     Hermetic,
 
-    /// Inherits the ambient parent process environment (`BaseEnv::Inherit`), overriding
-    /// `PATH` (per [`PathScope`]) and any explicit `.env_var(...)` keys.
+    /// Inherits the ambient parent process environment, overriding only `PATH` (per
+    /// [`PathScope`]) and any explicit `set_env_var(...)` keys.
     Inherit,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PathScope {
-    /// `<root>/bin` + minimal OS system dirs (`/usr/bin:/bin` on Unix;
+    /// `HermeticExecContext::bin_dir` + minimal OS system dirs (`/usr/bin:/bin` on Unix;
     /// `<SystemRoot>\System32;<SystemRoot>` on Windows).
-    #[default]
-    SystemBaseline,
+    BinDirAndSystem,
 
-    /// `<root>/bin` alone on Unix; `<root>/bin;<SystemRoot>\System32` on Windows
-    /// (`System32` provides `conhost.exe` for Windows `ConPTY`).
+    /// `HermeticExecContext::bin_dir` alone on Unix; `<bin_dir>;<SystemRoot>\System32` on
+    /// Windows (`System32` provides `conhost.exe` for Windows `ConPTY`).
     BinDirOnly,
-
-    /// Prepends `<root>/bin` onto the host's `PATH`.
-    PrependToHost,
-
-    /// Leaves the host's `PATH` unchanged.
-    InheritHost,
 }
 
 #[derive(Debug, thiserror::Error, miette::Diagnostic)]
 pub enum HermeticExecContextError {
-    #[error("Failed to create hermetic execution context root directory")]
-    CreateRootTempDir(#[source] TempDirError),
+    #[error("Failed to create temporary directory for hermetic execution context")]
+    CreateTempDir(#[source] TempDirError),
     #[error("Failed to create directory '{}'", path.display())]
     CreateDir {
         path: PathBuf,
@@ -424,33 +401,28 @@ pub enum HermeticExecContextError {
     SetExecutable {
         path: PathBuf,
         #[source]
-        src_err: FsOpError,
+        src_err: FilePermissionsError,
     },
     #[error("Failed to join PATH entries for hermetic execution context")]
     JoinPaths(#[source] std::env::JoinPathsError),
 }
 
-#[derive(Debug, Clone, Default)]
-pub struct HermeticExecContextBuilder { /* env_scope, path_scope, env_overrides: EnvMap */ }
-
-impl HermeticExecContextBuilder {
-    #[must_use] pub fn env_scope(self, scope: EnvScope) -> Self;
-    #[must_use] pub fn path_scope(self, scope: PathScope) -> Self;
-    #[must_use] pub fn env_var(self, key: impl Into<String>, val: impl Into<String>) -> Self;
-    pub fn try_build(self) -> Result<HermeticExecContext, HermeticExecContextError>;
-}
-
 #[derive(Debug)]
-pub struct HermeticExecContext { /* temp_dir, work_dir, bin_dir, maybe_home_dir, base_env: BaseEnv, inherit_overrides: EnvMap */ }
+pub struct HermeticExecContext { /* temp_dir, current_dir, bin_dir, env_state: EnvState */ }
 
 impl HermeticExecContext {
-    #[must_use] pub fn builder() -> HermeticExecContextBuilder;
+    pub fn try_new(
+        env_scope: EnvScope,
+        path_scope: PathScope,
+    ) -> Result<Self, HermeticExecContextError>;
 
-    #[must_use] pub fn root_dir(&self) -> &Path;
-    #[must_use] pub fn work_dir(&self) -> &Path;
+    #[must_use] pub fn temp_dir(&self) -> &Path;
+    #[must_use] pub fn current_dir(&self) -> &Path;
     #[must_use] pub fn bin_dir(&self) -> &Path;
     #[must_use] pub fn maybe_home_dir(&self) -> Option<&Path>;
-    #[must_use] pub fn as_base_env(&self) -> &BaseEnv;
+    #[must_use] pub fn to_base_env(&self) -> BaseEnv;
+
+    pub fn set_env_var(&mut self, key: impl Into<String>, val: impl Into<String>);
 
     pub fn try_create_subdir(&self, rel_path: impl AsRef<Path>) -> Result<PathBuf, HermeticExecContextError>;
     pub fn try_install_native_binary(&self, stem: &str, exe_bytes: &[u8]) -> Result<PathBuf, HermeticExecContextError>;
@@ -459,6 +431,7 @@ impl HermeticExecContext {
     #[must_use] pub fn tokio_command(&self, program: impl AsRef<OsStr>) -> TokioCommand;
     #[must_use] pub fn std_command(&self, program: impl AsRef<OsStr>) -> std::process::Command;
     pub fn apply_to_tokio_command(&self, cmd: &mut TokioCommand);
+    pub fn apply_env_to_tokio_command(&self, cmd: &mut TokioCommand);
     pub fn apply_to_std_command(&self, cmd: &mut std::process::Command);
     pub fn apply_env_to_std_command(&self, cmd: &mut std::process::Command);
 }
@@ -466,26 +439,29 @@ impl HermeticExecContext {
 
 #### Steps
 
-- [ ] Add `BaseEnv::apply_to_std_command` and `BaseEnv::apply_to_tokio_command` in
-      `tui/src/core/script/env_source/args.rs`, cross-link `HermeticExecContext` in
-      `BaseEnv`'s rustdocs, and reuse `base_env.apply_to_std_command(&mut cmd)` inside
+- [x] Add `BaseEnv::apply_to_std_command` in `tui/src/core/script/env_source/args.rs`,
+      cross-link `HermeticExecContext` in `BaseEnv`'s rustdocs, and reuse
+      `base_env.apply_to_std_command(&mut cmd)` inside
       `tui/src/core/script/env_source/run_shell.rs`.
-- [ ] Create
-      `tui/src/core/script/hermetic_exec_context/{mod.rs, types.rs, hermetic_exec_context_impl.rs}`
-      and wire `mod hermetic_exec_context; pub use hermetic_exec_context::*;` into
+- [x] Create
+      `tui/src/core/script/hermetic_exec_context/{mod.rs, constants.rs, types.rs, context.rs}`
+      with explicit `HermeticExecContext::try_new(env_scope, path_scope)` (no hidden
+      defaults or builder), sum-type `EnvState`, and lossless `to_base_env()`, and wire
+      `mod hermetic_exec_context; pub use hermetic_exec_context::*;` into
       `tui/src/core/script/mod.rs`.
-- [ ] Cross-reference `HermeticExecContext` from the `# Warning` doc section on
+- [x] Cross-reference `HermeticExecContext` from the `# Warning` doc section on
       `try_create_temp_dir_and_cd!` in `tui/src/core/script/temp_dir.rs` as the
       thread-safe / async-safe alternative.
-- [ ] Add unit and async command-execution tests covering `EnvScope` (`Hermetic` vs.
-      `Inherit`), `PathScope` variants (including Windows `SystemRoot` / `ComSpec` /
-      `PATHEXT` baseline), `as_base_env()` interop with `try_env_source`, concurrent
-      `work_dir` isolation without process `cwd` mutation, and staged binary execution.
-- [ ] Migrate `MockToolchainSandbox`
-      (`cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/`)
+- [x] Add unit and async command-execution tests covering `EnvScope` (`Hermetic` vs.
+      `Inherit`), `PathScope` variants (`BinDirAndSystem` and `BinDirOnly`, including
+      Windows `SystemRoot` / `ComSpec` / `PATHEXT` baseline), `to_base_env()` interop with
+      `try_env_source` across both scopes, concurrent `current_dir` isolation without
+      process `cwd` mutation, and staged binary execution.
+- [x] Migrate `mock_toolchain.rs`
+      (`cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`)
       and `tui/src/core/script/package_manager.rs`'s isolated tests onto
-      `HermeticExecContext`, removing duplicated `TempDir`, `bin_dir`,
-      `build_hermetic_path`, and `chmod` logic.
+      `HermeticExecContext` and `is_isolated_process()`, removing the wrapper struct and
+      duplicated `TempDir`, `bin_dir`, `build_hermetic_path`, and `chmod` logic.
 
 ---
 
@@ -503,18 +479,15 @@ Verify every file modified across Phases 1 through 8 before moving this task fil
     - [ ] `tui/src/core/script/env_source/args.rs`
     - [ ] `tui/src/core/script/env_source/run_shell.rs`
     - [ ] `tui/src/core/script/hermetic_exec_context/mod.rs`
+    - [ ] `tui/src/core/script/hermetic_exec_context/constants.rs`
     - [ ] `tui/src/core/script/hermetic_exec_context/types.rs`
-    - [ ] `tui/src/core/script/hermetic_exec_context/hermetic_exec_context_impl.rs`
+    - [ ] `tui/src/core/script/hermetic_exec_context/context.rs`
 - [ ] **Shared test fixtures (`tui/` & `cmdr/`):**
     - [ ] `tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mod.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/mod.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/constants.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/sandbox.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain/mock_binary_compiler.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
 - [ ] **Integration & unit tests (`tui/` & `cmdr/`):**
     - [ ] `tui/src/core/script/package_manager.rs`
-    - [ ] `tui/src/core/script/env_source/conformance_tests/tests/test_subshell_windows.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/deferred_upgrade_happy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/deferred_upgrade_unhappy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
