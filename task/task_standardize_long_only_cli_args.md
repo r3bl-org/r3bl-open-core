@@ -95,7 +95,7 @@ rustdoc examples.
       `--output-format`)
     - `tui/src/core/script/env_source/formatters/powershell.rs` (`-i` / `-o` to
       `--input-file` / `--output-format`)
-- [x] Run `./check.fish --check` and targeted `cargo test -p r3bl-cmdr`.
+- [x] Run `./check.fish --quick` and targeted `cargo test -p r3bl-cmdr`.
 
 ### Phase 3: Update MCP and Build Tools
 
@@ -114,7 +114,7 @@ the schema guard, update docs, and reinstall both local binaries.
       `assert_no_custom_short_flags(&CLIArg::command())` in `verify_cli_schema()`.
 - [x] Reinstall both binaries per `AGENTS.md`: `cargo install --path build-infra --force`
       and `cargo install --path rust-analyzer-mcp-server --force`.
-- [x] Run `./check.fish --check` and targeted tests for `r3bl-rust-analyzer-mcp-server`
+- [x] Run `./check.fish --quick` and targeted tests for `r3bl-rust-analyzer-mcp-server`
       and `r3bl-build-infra`.
 
 ### Phase 4: Mirror Policy to `r3bl-base`

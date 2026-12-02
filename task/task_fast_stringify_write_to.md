@@ -187,7 +187,7 @@ generator.
 
 ### Step 7: Quality Verification
 
-- Run `./check.fish --check`.
+- Run `./check.fish --quick`.
 - Run `./check.fish --clippy`.
 - Run `./check.fish --test`.
 - Run `./check.fish --quick-doc`.

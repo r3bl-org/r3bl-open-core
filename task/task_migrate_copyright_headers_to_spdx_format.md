@@ -145,7 +145,7 @@ format and correctly identify existing SPDX headers.
 
 ### Phase 4: Quality Checks & Verification
 
-1. Run `./check.fish --check` to ensure no syntax issues.
+1. Run `./check.fish --quick` to ensure no syntax issues.
 2. Run `./check.fish --fmt` (`cargo fmt` + `cargo rustdoc-fmt`).
 3. Run `./check.fish --clippy`.
 4. Run `./check.fish --quick-doc` to ensure rustdoc links and rendering remain intact.

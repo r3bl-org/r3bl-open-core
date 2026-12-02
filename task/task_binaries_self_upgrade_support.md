@@ -724,7 +724,7 @@ Manifest (`r3bl.com/versions.jsonc`)**:
 - [x] Standardize all debug constants across `r3bl-cmdr` and `r3bl_tui` following
       Convention B (`DEBUG_TUI`, `DEBUG_SCRIPT`, `DEBUG_CHOOSE`, `DEBUG_ANALYTICS_CLIENT`,
       `DEBUG_SELF_UPGRADE`).
-- [x] Verify workspace compiles (`./check.fish --check`), unit tests pass
+- [x] Verify workspace compiles (`./check.fish --quick`), unit tests pass
       (`cargo test -p r3bl-cmdr --lib self_upgrade`), and docs build cleanly
       (`./check.fish --quick-doc`).
 - [x] **Mandatory manual review:** Verify every file modified in this phase for correct
@@ -1293,7 +1293,7 @@ let outcome = journey.start(); // handle StartOutcome::UpgradedAndExit(Succeeded
     - [x] Update top-level schema examples and narrative in
           `task/task_binaries_self_upgrade_support.md` to reflect
           `"binaries_release_base_url"` in `versions.jsonc` and `R3BL_VERSIONS_JSONC_URL`.
-    - [x] Run `./check.fish --check`, `cargo rustdoc-fmt`,
+    - [x] Run `./check.fish --quick`, `cargo rustdoc-fmt`,
           `cargo doc -p r3bl-cmdr --no-deps`, and targeted `self_upgrade` unit tests.
 - [x] **Mandatory manual review:** Verify every file modified in this phase for correct
       implementation and ensure no regressions.
@@ -1379,7 +1379,7 @@ cmdr/src/self_upgrade/
       `mod upgrade_journey_public_api; pub use upgrade_journey_public_api::*;` with
       `mod upgrade_journey; pub use upgrade_journey::*;`, and delete
       `cmdr/src/self_upgrade/upgrade_journey_public_api.rs`.
-- [x] Run `./check.fish --check` and `./check.fish --fmt` to verify compilation,
+- [x] Run `./check.fish --quick` and `./check.fish --fmt` to verify compilation,
       formatting, and rustdoc links.
 - [x] **Mandatory manual review:** Verify every file modified in this phase for correct
       implementation and ensure no regressions.
@@ -1742,7 +1742,7 @@ pub(in crate::self_upgrade) fn spawn_deferred_check_thread(
       and add upward Control Plane / Execution Plane rustdoc links in
       `check/fetch_manifest.rs`, `check/cooldown.rs`, `upgrade/perform_upgrade.rs`, and
       `upgrade/prompt.rs`.
-- [x] Run `./check.fish --check`, `./check.fish --fmt`, and targeted `self_upgrade` unit
+- [x] Run `./check.fish --quick`, `./check.fish --fmt`, and targeted `self_upgrade` unit
       tests (`cargo test -p r3bl-cmdr --lib self_upgrade -q --message-format=short`) to
       verify compilation, formatting, rustdoc links, and test coverage.
 - [x] Eliminate the 9-variant `UpgradeCheckStatus` enum, return `DedicatedCheckOutcome`
@@ -1819,7 +1819,7 @@ pub(in crate::self_upgrade) fn spawn_deferred_check_thread(
         - Update `cmdr/src/self_upgrade/upgrade_journey/journey_integration_tests.rs` to
           assert directly on the returned `StartOutcome` (`ImmediateUpgradeOutcome`,
           `ContinueOutcome`) and `ExitOutcome` values.
-        - Run `./check.fish --check`, `./check.fish --fmt`, and targeted `self_upgrade`
+        - Run `./check.fish --quick`, `./check.fish --fmt`, and targeted `self_upgrade`
           unit tests
           (`cargo test -p r3bl-cmdr --lib self_upgrade -q --message-format=short`).
     - [x] **Step 8 (`Deferred` vs. `Immediate` Domain Naming Alignment)**:
@@ -1893,7 +1893,7 @@ pub(in crate::self_upgrade) fn spawn_deferred_check_thread(
               `cmdr/src/self_upgrade/check/fetch_manifest.rs` and update diagrams/rustdocs
               in `not_started.rs` and `typestates/state_machine.rs`.
         - **Step 9e (Verification)**:
-            - Run `cargo fmt --all`, `cargo rustdoc-fmt`, `./check.fish --check`, and unit
+            - Run `cargo fmt --all`, `cargo rustdoc-fmt`, `./check.fish --quick`, and unit
               tests for `std_thread_tokio_runner` and `self_upgrade`.
     - [x] **Step 10 (Rename `UpgradeJourneyStateMarker` -> `StateMarker`)**:
         - Rename `pub trait UpgradeJourneyStateMarker` -> `pub trait StateMarker` in
@@ -2163,7 +2163,7 @@ pub(in crate::self_upgrade) fn spawn_deferred_check_thread(
 **Comprehensive verification across the entire workspace**:
 
 - [ ] Audit workspace to ensure no unused imports or dead functions remain.
-- [ ] Run `./check.fish --check` across the entire workspace.
+- [ ] Run `./check.fish --quick` across the entire workspace.
 - [ ] Run `./check.fish --build` across the entire workspace.
 - [ ] Run `./check.fish --clippy` across the entire workspace.
 - [ ] Run `./check.fish --test` across the entire workspace.

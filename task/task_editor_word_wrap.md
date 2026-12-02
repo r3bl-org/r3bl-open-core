@@ -70,7 +70,7 @@ editor component.
       toggle when `engine.config_options.multiline_mode == LineMode::SingleLine`,
       resetting `vp_origin.col_index` to `c_col(0)` when switching to `WordWrapMode::On`,
       and invalidating render/wrap caches).
-- [ ] Run `./check.fish --check` and targeted unit tests for `WordWrapMode` and
+- [ ] Run `./check.fish --quick` and targeted unit tests for `WordWrapMode` and
       `EditorEvent::ToggleWordWrap`.
 - [ ] **Mandatory manual review:** Verify domain enum design and event mapping.
     - [ ] `tui/src/tui/editor/editor_engine/engine_struct.rs`
@@ -119,7 +119,7 @@ Build the grapheme-safe word-wrapping layout calculator and cache mapping logica
       `visual_to_logical_pos(CIndex, VPCol) -> CCaret`.
 - [ ] Store `pub wrap_layout_cache: Option<WrapLayoutCache>` on `EditorEngine` and clear
       it on content mutation or viewport width change.
-- [ ] Run `./check.fish --check` and unit tests covering ASCII word breaks, long unbroken
+- [ ] Run `./check.fish --quick` and unit tests covering ASCII word breaks, long unbroken
       URLs/tokens, empty lines, and 2-column emoji/CJK wrap boundaries.
 - [ ] **Mandatory manual review:** Verify wrap layout math and coordinate conversions.
     - [ ] `tui/src/tui/editor/editor_engine/word_wrap/mod.rs`
@@ -151,7 +151,7 @@ painting, and vertical navigation.
       segment (pressing <kbd>Home</kbd> twice reaches `c_col(0)` of the logical line,
       matching VS Code).
     - <kbd>PageUp</kbd> and <kbd>PageDown</kbd> step by `VPHeight` visual rows.
-- [ ] Run `./check.fish --check` and targeted editor engine rendering/navigation tests.
+- [ ] Run `./check.fish --quick` and targeted editor engine rendering/navigation tests.
 - [ ] **Mandatory manual review:** Verify wrapped rendering, selection, and caret motion.
     - [ ] `tui/src/tui/editor/editor_engine/engine_public_api.rs`
     - [ ] `tui/src/tui/editor/editor_buffer/render_cache.rs`

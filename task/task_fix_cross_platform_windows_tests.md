@@ -280,7 +280,7 @@ Windows):
 
 ### Phase 6: Local Verification & Full Cross-Platform Fleet Run
 
-1. Run `./check.fish --check` locally and audit `git diff` across all modified files.
+1. Run `./check.fish --quick` locally and audit `git diff` across all modified files.
 2. Execute `/test-cross-platform`:
     - Sync to `nazmul-mobile.local` (Linux), `nazmul-mac.local` (macOS), and
       `nazmul-win.local` (Windows) — verifying `node_modules` preservation and automatic
@@ -620,12 +620,12 @@ the Two-Layer Rule (Rust `std` baseline + R3BL `write-documentation` overlay):
 
 #### Steps
 
-- [ ] Promote `EnvState` to `pub enum EnvState` in
+- [x] Promote `EnvState` to `pub enum EnvState` in
       `tui/src/core/script/hermetic_exec_context/types.rs`, co-locate `set`,
       `apply_to_std_command`, `apply_to_tokio_command`, and `to_env_map` on
       `impl EnvState`, and update `EnvScope` doc links (`EnvState::Hermetic` and
       `EnvState::set`).
-- [ ] Update `tui/src/core/script/hermetic_exec_context/context.rs`:
+- [x] Update `tui/src/core/script/hermetic_exec_context/context.rs`:
     - Make `temp_dir`, `current_working_dir`, `bin_dir`, and `env_state` `pub` fields
       alongside a private zero-sized `_witness: Witness` field.
     - Remove the 10 redundant methods (`temp_dir`, `current_working_dir`, `bin_dir`,
@@ -636,15 +636,15 @@ the Two-Layer Rule (Rust `std` baseline + R3BL `write-documentation` overlay):
     - Rewrite `HermeticExecContext` rustdocs (`# Lifecycle`, `# Scope`, and 2 `# Examples`
       `no_run` doctests) and update unit tests to use direct field access and
       `ctx.env_state`.
-- [ ] Tighten `tui/src/core/script/hermetic_exec_context/mod.rs` summary to match the
+- [x] Tighten `tui/src/core/script/hermetic_exec_context/mod.rs` summary to match the
       focused purview and list `EnvState` under `types`.
-- [ ] Update callers in `tui/src/core/script/env_source/args.rs`,
+- [x] Update callers in `tui/src/core/script/env_source/args.rs`,
       `tui/src/core/script/package_manager.rs`, and
       `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
       to use `ctx.temp_dir`, `ctx.current_working_dir`, `ctx.bin_dir`,
       `ctx.env_state.set(...)`, `ctx.env_state.apply_to_std_command(cmd)`, and
       `ctx.env_state.to_env_map()`.
-- [ ] Run `./check.fish --fmt`, `./check.fish --check`, and audit `git diff` across all
+- [x] Run `./check.fish --fmt`, `./check.fish --quick`, and audit `git diff` across all
       modified files.
 
 ---

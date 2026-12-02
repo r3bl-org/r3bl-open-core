@@ -133,7 +133,7 @@ Migrate editor rendering to pass unclipped styled spans directly to the composit
     - Remove calls to `line.clip(vp_origin, max_display_col_count)`.
     - Emit styled spans directly for each visible line (`skip(vp_origin.row_index)` up to
       `max_display_row_count`).
-- [ ] Run `./check.fish --check` to verify compiler validation.
+- [ ] Run `./check.fish --quick` to verify compiler validation.
 - [ ] **Mandatory manual review:** Verify editor engine rendering changes.
     - [ ] `tui/src/tui/editor/editor_engine/engine_public_api.rs`
 
@@ -149,7 +149,7 @@ Eradicate the legacy pattern matching and string-slicing code.
 - [ ] Remove `StyleUSSpanLine::clip()` and `StyleUSSpanLine::get_plain_text_clipped()`
       from `tui/src/tui/syntax_highlighting/intermediate_types.rs`.
 - [ ] Clean up tests in `intermediate_types.rs` that tested `clip()`.
-- [ ] Run `./check.fish --check` and `./check.fish --clippy`.
+- [ ] Run `./check.fish --quick` and `./check.fish --clippy`.
 - [ ] **Mandatory manual review:** Verify clean removal of vestigial pattern matching.
     - [ ] `tui/src/tui/syntax_highlighting/mod.rs`
     - [ ] `tui/src/tui/syntax_highlighting/intermediate_types.rs`

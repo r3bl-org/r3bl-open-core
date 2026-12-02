@@ -14,7 +14,7 @@ description: Run comprehensive Rust code quality checks including compilation, l
 
 > [!IMPORTANT] **Do NOT run this skill or its heavy checks (`--test`, `--clippy`,
 > `--quick-doc`, `--full`) after minor or routine edits.** For routine edits and interim
-> review points, run ONLY fast checks (`./check.fish --check` and `./check.fish --fmt`).
+> review points, run ONLY fast checks (`./check.fish --quick` and `./check.fish --fmt`).
 >
 > **ALWAYS pass `BypassSandbox: true` to `run_command` whenever executing `./check.fish`**
 > (for all flags, whether run directly or inside a background subagent). Networked tests,
@@ -30,7 +30,7 @@ the primary conversation responsive and unblocked:
 1. **Always Bypass Sandbox for `check.fish`**: Every `./check.fish` invocation via
    `run_command` MUST set `BypassSandbox: true`, including fast checks and commands
    delegated to subagents.
-2. **Fast Synchronous Checks**: Lightweight checks like `./check.fish --check` (fast
+2. **Fast Synchronous Checks**: Lightweight checks like `./check.fish --quick` (fast
    typecheck) and `./check.fish --fmt` take only a few seconds and can run directly in the
    conversation (with `BypassSandbox: true`).
 3. **Long-Running Checks via Subagent**: Delegate time-consuming checks to a background
@@ -66,7 +66,7 @@ For granular control, use individual commands:
 
 | Command                    | What it runs                                           |
 | :------------------------- | :----------------------------------------------------- |
-| `./check.fish --check`     | `cargo check` (fast typecheck)                         |
+| `./check.fish --quick`     | `cargo check` (fast typecheck)                         |
 | `./check.fish --build`     | `cargo build` (compile production)                     |
 | `./check.fish --clippy`    | `cargo clippy --all-targets` (linting)                 |
 | `./check.fish --fmt`       | `cargo fmt` + `cargo rustdoc-fmt` on git-changed files |
@@ -82,7 +82,7 @@ If you need more control or want to run checks manually:
 ### 1. Fast Typecheck
 
 ```bash
-./check.fish --check
+./check.fish --quick
 # (runs: cargo check)
 ```
 
@@ -348,7 +348,7 @@ When performing quality checks or complex refactorings:
 2. **Milestone Review Pauses:** Stop and request a manual review after any meaningful
    progress (e.g., refactoring is complete and `cargo check` passes).
 3. **Validation First:** Never present broken code to the user. Always run
-   `./check.fish --check` or `cargo check` before asking for a review.
+   `./check.fish --quick` or `cargo check` before asking for a review.
 4. **Strict Documentation Preservation:** Maintain absolute byte-perfect integrity of
    surrounding documentation when performing surgical edits.
 5. **Mandatory Manual Review:** Follow the file-by-file `codium-insider` review workflow

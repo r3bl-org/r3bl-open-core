@@ -64,7 +64,7 @@ Follow this "slow and steady" workflow for all non-trivial changes:
   task file before starting implementation.
 - **Phase 2: Iterative Implementation:** In a clean or `/compact`-ed thread, load
   `task/<name>.md` (using `/r3bl-task update <name>`), write the code, run
-  `./check.fish --check` (which runs `cargo check -q --message-format=short`), and write
+  `./check.fish --quick` (which runs `cargo check -q --message-format=short`), and write
   tests.
 
 ### 2. Existing Task
@@ -88,7 +88,7 @@ during complex or long-running tasks, you MUST follow these loop-in-the-user rul
 2. **Milestone Stability:** Stop and ask for a review as soon as you achieve any stable
    milestone (e.g., code compiles after a refactor, a sub-module is renamed, or a complex
    regex operation is completed).
-3. **Validation before Review (Fast Checks Only):** Always run `./check.fish --check` (or
+3. **Validation before Review (Fast Checks Only):** Always run `./check.fish --quick` (or
    `cargo check -q --message-format=short`) locally BEFORE asking the user for a review.
    Never present "broken" progress.
     - **No Autonomous Heavy Checks:** Do NOT run heavy operations (`./check.fish --test`,
@@ -172,7 +172,7 @@ correct call sites. Do NOT write Python scripts.
    `multi_replace_file_content`) combined with AST-level semantic tools (`rust-analyzer`).
 3. **Optional Disposable Staging**: For extensive or multi-file changes, it is permissible
    to create a disposable copy (e.g., via BTRFS reflink `cp --reflink=auto`) where manual
-   changes are made and everything is checked for correctness (`./check.fish --check`,
+   changes are made and everything is checked for correctness (`./check.fish --quick`,
    `./check.fish --test`, `./check.fish --clippy`, `./check.fish --quick-doc`) before the
    changes are finalized in the real codebase.
 
@@ -411,7 +411,7 @@ validation, and tmpfs/ionice optimizations, all of which are lost with direct ca
 
 | Command                    | What it runs                                                               |
 | :------------------------- | :------------------------------------------------------------------------- |
-| `./check.fish --check`     | `cargo check` (fast typecheck)                                             |
+| `./check.fish --quick`     | `cargo check` (fast typecheck)                                             |
 | `./check.fish --build`     | `cargo build` (compile production)                                         |
 | `./check.fish --clippy`    | `cargo clippy --all-targets` (linting)                                     |
 | `./check.fish --fmt`       | `cargo fmt --all` + `cargo rustdoc-fmt` on git-changed files               |
@@ -433,7 +433,7 @@ routine edits, checks are organized into three tiers:
 
 | Tier                           | Commands                                                                                                | When to Run                                                              | Autonomous Execution Rule                                                                                                                                                                                                          |
 | :----------------------------- | :------------------------------------------------------------------------------------------------------ | :----------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Tier 1: Routine / Fast**     | `./check.fish --check`<br>`./check.fish --fmt`                                                          | After code edits, before asking for review                               | **Mandatory & autonomous**: Fast typecheck (~1–3s) must always pass before presenting review.                                                                                                                                      |
+| **Tier 1: Routine / Fast**     | `./check.fish --quick`<br>`./check.fish --fmt`                                                          | After code edits, before asking for review                               | **Mandatory & autonomous**: Fast typecheck (~1–3s) must always pass before presenting review.                                                                                                                                      |
 | **Tier 2: Targeted Unit Test** | `cargo test -q <test_name>`                                                                             | When actively adding or modifying a specific test                        | **Surgical only**: Run _only_ the specific test being worked on. Never run the entire workspace test suite autonomously.                                                                                                           |
 | **Tier 3: Heavy Suite**        | `./check.fish --test`<br>`./check.fish --clippy`<br>`./check.fish --quick-doc`<br>`./check.fish --full` | **Only on explicit user request** or final pre-commit / pre-PR milestone | **Strictly prohibited autonomously**: Never run after minor edits, typo fixes, or routine refactors unless explicitly prompted by the user (e.g. `/check`, `/clippy`, "run tests", "verify docs") or before final task completion. |
 
@@ -443,7 +443,7 @@ Long-running verification commands (such as `./check.fish --test`, `./check.fish
 `./check.fish --quick-doc`, and `./check.fish --full`) can take 1 to 2+ minutes. To
 prevent blocking the active conversation loop:
 
-- **Fast Checks**: Lightweight commands like `./check.fish --check` and
+- **Fast Checks**: Lightweight commands like `./check.fish --quick` and
   `./check.fish --fmt` take only a few seconds and may run directly.
 - **Long-Running Checks**: Delegate time-consuming checks to a background subagent (e.g.,
   using `invoke_subagent` with `TypeName: "self", Model: "inherit"`).

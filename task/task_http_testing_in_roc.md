@@ -699,7 +699,7 @@ them so the reusable module is cleanly separated from `self_upgrade` domain type
       `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/http_server.rs`
       and `constants.rs` so `manifest_server` and `archive_server` delegate to
       `r3bl_tui::MockHttpServer` and `r3bl_tui::http_wire`.
-- [x] Run `./check.fish --check` to verify both crates compile cleanly.
+- [x] Run `./check.fish --quick` to verify both crates compile cleanly.
 - [x] **Mandatory manual review:** Verify every file modified in this phase for correct
       implementation and ensure no regressions.
     - [x] `tui/src/core/test_fixtures/http_server_fixtures.rs`
@@ -775,7 +775,7 @@ integration tests) with `mockito`.
 - [x] Replace the inline `serve_one_http_response` `TcpListener` helpers in
       `cmdr/src/self_upgrade/check/fetch_manifest.rs` and
       `cmdr/src/self_upgrade/upgrade_journey/typestates/checking.rs` with `mockito`.
-- [x] Run `./check.fish --check` to verify `r3bl-cmdr` compiles cleanly.
+- [x] Run `./check.fish --quick` to verify `r3bl-cmdr` compiles cleanly.
 
 ### Phase 4: Linear `StartOutcome` & `StartGate`
 
@@ -823,7 +823,7 @@ thread/runtime init and panic diagnostics.
       `DeferredCheckSpawned` handle, and assert
       `ExitOutcome::CheckFailed(CheckThreadPanicked)` with preserved panic payload in the
       panic test.
-- [x] Run `./check.fish --check`, `./check.fish --fmt`, and targeted
+- [x] Run `./check.fish --quick`, `./check.fish --fmt`, and targeted
       `cargo test -p r3bl-cmdr -q self_upgrade` to verify compilation, formatting, and all
       unit/integration tests.
 
@@ -872,7 +872,7 @@ witness in `ExitOutcome`.
       `pub(super) mod per_process_start_latch;` + `mod thread_runner;` with plain `pub`
       items inside, and update direct call-site `use` imports and rustdoc links across
       `typestates/`, `integration_tests/`, `start_outcome.rs`, and `self_upgrade/mod.rs`.
-- [x] Run `./check.fish --check` to verify `r3bl-cmdr` compiles cleanly.
+- [x] Run `./check.fish --quick` to verify `r3bl-cmdr` compiles cleanly.
 
 ### Phase 6: Use-Case Integration Tests
 
@@ -986,7 +986,7 @@ barrel-exported from `upgrade_journey/mod.rs`, every test file (including newly 
       `invocations.log`) and `Completed(UpgradeFailed)`; stub `cargo` emits
       `OscPtyEvent::BuildError` (`OSC 9;4;2;0`) and exits `1` ->
       `Completed(UpgradeFailed)`.
-- [x] Run `./check.fish --check` and targeted `cargo test -p r3bl-cmdr -q self_upgrade` to
+- [x] Run `./check.fish --quick` and targeted `cargo test -p r3bl-cmdr -q self_upgrade` to
       verify compilation and all integration/unit tests pass.
 
 ### Phase 7: Add `mockito` Tests Across ROC
@@ -1018,7 +1018,7 @@ Add deterministic `mockito`-backed unit tests for all remaining HTTP client modu
       `crates.io/api/v1/crates/serde` test with `mockito` tests covering valid
       `{"crate": {"max_version": "1.0.228"}}` extraction, missing `"max_version"` JSON
       field error, and HTTP 500 error.
-- [x] Run `./check.fish --check` to verify compilation.
+- [x] Run `./check.fish --quick` to verify compilation.
 
 ### Phase 8: Eliminate Lossy Error Squashing Across ROC
 
@@ -1052,7 +1052,7 @@ in `http_client.rs`, `temp_dir.rs`, and `permissions.rs` (re-exported via
       `SetPermissionsFailed`) in `tui/src/core/script/permissions.rs` and update
       `set_permission()` and `try_set_file_executable()` to return
       `Result<(), FilePermissionsError>`.
-- [x] Run `./check.fish --check` to verify the entire workspace compiles cleanly (existing
+- [x] Run `./check.fish --quick` to verify the entire workspace compiles cleanly (existing
       `miette::Result` callers continue using bare `?`).
 
 #### Sub-phase 8.2: `JsoncParseError`, `FetchManifestError` & `!Eq` Check Outcomes
@@ -1084,7 +1084,7 @@ check-carrying outcome enums.
       `deferred_upgrade_happy_paths.rs`, and `deferred_upgrade_unhappy_paths.rs`
       (asserting real `reqwest::Error` status/connect properties instead of string
       diagnostics).
-- [x] Run `./check.fish --check` to verify compilation.
+- [x] Run `./check.fish --quick` to verify compilation.
 
 #### Sub-phase 8.3: `TokioRuntimeOutcome` & `ThreadRunnerError`
 
@@ -1109,7 +1109,7 @@ string-squashed `ThreadRunnerError` variants with `ThreadSpawnFailed`,
       in `cmdr/src/self_upgrade/upgrade_journey/typestates/completed.rs`, and convert any
       `assert_eq2!` comparisons on `UpgradeResolution` / `Completed` in integration tests
       to pattern matches.
-- [x] Run `./check.fish --check` to verify compilation.
+- [x] Run `./check.fish --quick` to verify compilation.
 
 #### Sub-phase 8.4: `UpgradeError` Overhaul (Delete `Other(String)`)
 
@@ -1132,7 +1132,7 @@ Delete `UpgradeError::Other(String)` completely and replace all
       `UpgradeError` variants (`DownloadHttpFailed`, `EmptyArchive`,
       `ArchiveExtractFailed`, `SourceBuildExitedNonZero`) instead of
       `UpgradeError::Other`.
-- [x] Run `./check.fish --check` to verify compilation across the workspace.
+- [x] Run `./check.fish --quick` to verify compilation across the workspace.
 
 ### Mandatory Manual Review
 

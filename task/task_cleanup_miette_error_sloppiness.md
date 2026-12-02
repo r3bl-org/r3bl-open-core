@@ -187,7 +187,7 @@ and dyn-compatible TUI plugin traits automatically via `miette::Report`'s blanke
 
 #### Automated Checks
 
-1. **After every sub-phase:** Run fast workspace typechecking via `./check.fish --check`.
+1. **After every sub-phase:** Run fast workspace typechecking via `./check.fish --quick`.
 2. **After modifying unit tests in a file:** Run only the targeted unit tests via
    `cargo test -p <crate> -q <test_name>`.
 3. **Cross-platform verification:** After platform-gated edits in Sub-phase 2.2, Sub-phase
@@ -907,7 +907,7 @@ Covers `cmdr/src/self_upgrade/jsonc_manifest/jsonc_manifest_struct.rs` and
       `make_get_request` and `make_post_request` to return
       `Result<Response, AnalyticsHttpError>` (updating unit tests to assert structured
       variants).
-- [x] Run `./check.fish --check` to verify compilation.
+- [x] Run `./check.fish --quick` to verify compilation.
 
 #### Sub-phase 1.2: tui Script HTTP & TempDir
 
@@ -928,7 +928,7 @@ Covers `temp_dir.rs`, `download.rs`, `github_api.rs`, and `crates_api.rs` in
       `Result<String, CratesApiError>`.
 - [x] Update unit tests in `temp_dir.rs`, `download.rs`, `github_api.rs`, and
       `crates_api.rs` to assert structured error variants.
-- [x] Run `./check.fish --check` to verify compilation.
+- [x] Run `./check.fish --quick` to verify compilation.
 
 ### Phase 2: Remaining Script Helpers
 
@@ -951,7 +951,7 @@ Covers `command_run.rs`, `environment.rs`, `package_manager.rs`, and `fs_path.rs
       `Result<_, PackageManagerError>`.
 - [x] Update `FsOpResult<T>` in `tui/src/core/script/fs_path.rs` to alias
       `Result<T, FsOpError>` directly instead of `miette::Result<T, FsOpError>`.
-- [x] Run `./check.fish --check` to verify compilation.
+- [x] Run `./check.fish --quick` to verify compilation.
 
 #### Sub-phase 2.2: Env-Source & Git Ops
 
@@ -970,7 +970,7 @@ Covers `env_source/` (`core.rs`, `run_shell.rs`, `conformance_tests/test_fixture
 - [x] Update `CommandRunResult::Fail(..., err.into())` conversions in
       `cmdr/src/giti/branch/{branch_new_command,branch_checkout_command,branch_delete_command}.rs`
       and simplify `.map_err(...)` to `?` in `build-infra/src/bin/cargo-rustdoc-fmt.rs`.
-- [x] Run `./check.fish --check` and
+- [x] Run `./check.fish --quick` and
       `cargo rustc -p r3bl_tui --target x86_64-pc-windows-gnu -- --emit=metadata`.
 
 ### Phase 3: Network I/O & KV Storage
@@ -992,7 +992,7 @@ and `kv.rs`).
       to return `Result<_, KvErrorCouldNot>`, remove `.into_diagnostic()` in
       `iterate_bucket`, and update `kv_tests::perform_db_operations_error_conditions` to
       traverse `std::error::Error::source`.
-- [x] Run `./check.fish --check` to verify compilation.
+- [x] Run `./check.fish --quick` to verify compilation.
 
 ### Phase 4: Logging & File I/O
 
@@ -1012,7 +1012,7 @@ string file helpers (`tui/src/core/stack_alloc_types/into_existing.rs`).
 - [x] Define `InlineStringFileError` in `tui/src/core/stack_alloc_types/into_existing.rs`
       and update `try_read_file_path_into_inline_string` and `try_write_str_to_file` to
       return `Result<(), InlineStringFileError>`.
-- [x] Run `./check.fish --check` to verify compilation.
+- [x] Run `./check.fish --quick` to verify compilation.
 
 ### Phase 5: Terminal I/O & Raw Mode
 
@@ -1036,7 +1036,7 @@ Covers `raw_mode_core.rs`, `raw_mode_unix.rs`, `raw_mode_windows.rs`,
       `get_size()` to return `Result<VPSize, TerminalSizeError>` (updating
       `TuiAvailability::Broken(e.into())` in `tui/src/readline_async/choose_api.rs`);
       derive `thiserror::Error` + `miette::Diagnostic` on `TerminalNotInteractiveReason`.
-- [x] Run `./check.fish --check` and
+- [x] Run `./check.fish --quick` and
       `cargo rustc -p r3bl_tui --target x86_64-pc-windows-gnu -- --emit=metadata`.
 
 #### Sub-phase 5.2: Mode Controller, Output & OSC
@@ -1056,7 +1056,7 @@ Covers `terminal_mode_controller.rs`, `output_device.rs`, `osc_sender.rs`, and
 - [x] Replace the lossy `From<miette::Report> for ReadlineError` in
       `tui/src/readline_async/readline_async_impl/types.rs` with typed
       `#[from] TerminalIoError` and `#[from] RawModeError` (or `From` bridges).
-- [x] Run `./check.fish --check` to verify compilation.
+- [x] Run `./check.fish --quick` to verify compilation.
 
 ### Phase 6: VT100, OfsBuf, PTY & RRT
 
@@ -1086,7 +1086,7 @@ Covers `vt_100_impl_clear_ops.rs`, `vt_100_shim_clear_ops.rs`,
       `ops_impl_ofs_buf/vt_100_impl_{char,line,scroll}_ops.rs`, plus the 5
       `#[cfg(any(test, doc))]` helpers in `test_fixtures_ofs_buf_vt_100.rs` to return
       `Result<(), OfsBufBoundsError>`.
-- [x] Run `./check.fish --check` to verify compilation.
+- [x] Run `./check.fish --quick` to verify compilation.
 
 #### Sub-phase 6.2: PTY Engine, Session & Mux
 
@@ -1107,7 +1107,7 @@ and `pty_mux/{process_manager.rs,output_renderer.rs,input_router/router.rs,mux.r
       `OutputRenderer::{render_from_active_buffer, render_initial_status_bar}`
       (`output_renderer.rs` -> return nothing), and `router::handle_input` (`router.rs` ->
       `Continuation`).
-- [x] Run `./check.fish --check` and
+- [x] Run `./check.fish --quick` and
       `cargo rustc -p r3bl_tui --target x86_64-pc-windows-gnu -- --emit=metadata`.
 
 #### Sub-phase 6.3: RRT & Mio Poller
@@ -1139,7 +1139,7 @@ RRT test `RRTWorker` implementations and callers.
       `process_isolated_tests/fixtures.rs`, and
       `process_isolated_tests/group_b_run_worker_loop.rs`) for `RRTWorkerAndInterrupt` and
       `type CreateError`.
-- [x] Run `./check.fish --check` to verify compilation.
+- [x] Run `./check.fish --quick` to verify compilation.
 
 ### Phase 7: TUI Engines, Layout & Readline
 
@@ -1171,7 +1171,7 @@ Covers `layout/`, `rgb_value.rs`, `tui_stylesheet.rs`, `has_focus.rs`,
       `handle_main_thread_signal`, `handle_render_signal`, `AppManager::render_app`),
       while keeping `App` (`app.rs`), `Component` (`component.rs`), `SurfaceRender`, and
       `MainEventLoopFuture` (`terminal_window_api.rs`) on `CommonResult`.
-- [x] Run `./check.fish --check` to verify compilation.
+- [x] Run `./check.fish --quick` to verify compilation.
 
 #### Sub-phase 7.2: Readline, Choose & Spinner
 
@@ -1190,7 +1190,7 @@ Covers `tui/src/readline_async/` modules and `choose_impl/crossterm_macros.rs`.
 - [x] Define `ChooseError` and update `FunctionComponent` (`function_component.rs`),
       `SelectComponent` (`select_component.rs`), `event_loop.rs`, and `ChooseFuture`
       (`choose_api.rs`), keeping `TuiAvailabilityChooseExt` on `miette::Result`.
-- [x] Run `./check.fish --check` to verify compilation.
+- [x] Run `./check.fish --quick` to verify compilation.
 
 #### Sub-phase 7.3: Gap Buffer, Editor & Dialog
 
@@ -1217,7 +1217,7 @@ Covers `zero_copy_gap_buffer/`, `md_parser_syn_hi_impl.rs`,
       `render_editor`, and remove fake `Result` from
       `DialogEngineApi::apply_event -> DialogEngineApplyResponse` (updating
       `dialog_component_struct.rs` to return `DialogEngineError` converted via `?`).
-- [x] Run `./check.fish --check` to verify compilation.
+- [x] Run `./check.fish --quick` to verify compilation.
 
 ### Phase 8: build-infra & CommonError Removal
 
@@ -1240,7 +1240,7 @@ Covers `cli_arg.rs`, `technical_term_dictionary.rs`, `cargo_fmt_runner.rs`, and
 - [x] Define `WorkspaceRootError` in `build-infra/src/common/workspace_utils.rs` and
       update `get_workspace_root` and `helpers::find_workspace_root_from` to return
       `Result<PathBuf, WorkspaceRootError>`.
-- [x] Run `./check.fish --check` and `cargo install --path build-infra --force`.
+- [x] Run `./check.fish --quick` and `cargo install --path build-infra --force`.
 
 #### Sub-phase 8.2: Delete CommonError & Audit
 
@@ -1255,7 +1255,7 @@ Covers `tui/src/core/common/common_result_and_error.rs` and
 - [x] Grep across `tui/src/`, `cmdr/src/`, `build-infra/src/`, and
       `rust-analyzer-mcp-server/src/` to verify `miette::Result`, `CommonResult`, and
       `miette::Report` appear solely at legitimate boundaries and `#[test]` functions.
-- [x] Run `./check.fish --check` and
+- [x] Run `./check.fish --quick` and
       `cargo rustc -p r3bl_tui --target x86_64-pc-windows-gnu -- --emit=metadata` to
       verify compilation.
 
@@ -1310,7 +1310,7 @@ fallible production free functions and inherent methods across the workspace wit
 - [x] Codify the `try_` prefix rule in
       `.agents/skills/design-philosophy/{SKILL.md,patterns.md}` and update the blueprint
       in `task/content_error_design_pattern_article.md`.
-- [x] Verify workspace compilation via `./check.fish --check`.
+- [x] Verify workspace compilation via `./check.fish --quick`.
 - [ ] Reinstall `r3bl-build-infra` and `r3bl-rust-analyzer-mcp-server` via
       `cargo install --path ... --force` once their manual review chunks are finalized.
 
@@ -1334,7 +1334,7 @@ unmistakable instead of hidden behind an innocent-looking `CommonResult` alias.
       `tui/src/core/common/into_err.rs` (matching its sole remaining `IntoErr` trait), and
       update `tui/src/core/common/mod.rs`.
 - [x] Verify zero remaining `CommonResult` references in active code and run
-      `./check.fish --check`.
+      `./check.fish --quick`.
 
 ### Phase 12: Eliminate Remaining Premature `miette::Result` / `miette::Report` (`TuiAvailability`, `giti`, `edi`)
 
@@ -1603,7 +1603,7 @@ pub async fn try_run_app(
       `ChooseFutureExt` / `Spinner::try_start` call sites in `edi/ui_templates.rs`,
       `analytics_client/upgrade_check.rs`, and
       `self_upgrade/upgrade/{prompt,build,perform_upgrade}.rs`.
-- [x] Run `./check.fish --check` and verify zero `miette::Result` / `miette::Report`
+- [x] Run `./check.fish --quick` and verify zero `miette::Result` / `miette::Report`
       usages remain in `cmdr/src/` (outside `cmdr/src/bin/` and `dyn App` /
       `SurfaceRender` trait impls) or `tui/src/` (outside `dyn App` / `Component` /
       `SurfaceRender` traits, doctests, and `#[test]`s).
@@ -1771,7 +1771,7 @@ pub async fn show_exit_message(); // ExitContext removed
       `rust-analyzer-mcp-server/src/main.rs`) to return `ExitCode` and call
       `report_unrecoverable_error(env!("CARGO_BIN_NAME"), Some(R3BL_OPEN_CORE_ISSUES_URL), error)`
       while `_log_guard` is still in scope.
-- [x] Run `./check.fish --check`, targeted `report_unrecoverable_error` unit tests,
+- [x] Run `./check.fish --quick`, targeted `report_unrecoverable_error` unit tests,
       reinstall `build-infra` and `rust-analyzer-mcp-server` CLI binaries per crate
       `AGENTS.md`, and verify zero unexpected `miette::Result` / `miette::Report` usages
       remain in library code.

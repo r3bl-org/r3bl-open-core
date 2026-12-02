@@ -111,7 +111,7 @@ Present the newly created task file to the user.
 Only after the design doc is approved, load the task (ideally in a fresh or `/compact`-ed
 context if Step 1 read many unrelated files) and begin implementation step-by-step:
 
-- Verify each step with `./check.fish --check` (which runs
+- Verify each step with `./check.fish --quick` (which runs
   `cargo check -q --message-format=short`) and pause for manual reviews frequently.
 
 ### Step 5: Merge & Complete

@@ -57,7 +57,7 @@ For each chunk (e.g., Chunk X of N):
   Advance to the next chunk and present it.
 - **Requested Changes / Corrections**:
   1. Make surgical edits to the code using native file editing tools.
-  2. Run `./check.fish --check` (or relevant test/clippy checks) to verify correctness.
+  2. Run `./check.fish --quick` (or relevant test/clippy checks) to verify correctness.
   3. Re-present the revised chunk to the user with the updated diff.
   4. Wait for approval before proceeding.
 

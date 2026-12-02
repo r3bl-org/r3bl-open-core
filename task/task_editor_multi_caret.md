@@ -91,7 +91,7 @@ after validation.
     - Add `get_caret_set(&self) -> &CaretSet` on `EditorBuffer`.
     - Update `perform_validation_checks_after_mutation` in `validate_buffer_mut.rs` to
       validate grapheme bounds on every `CaretEntry` and invoke `normalize_and_merge`.
-- [ ] Run `./check.fish --check` and unit tests for `CaretSet` sorting, overlap merging,
+- [ ] Run `./check.fish --quick` and unit tests for `CaretSet` sorting, overlap merging,
       and `EditorHistory` snapshot round-trips.
 - [ ] **Mandatory manual review:** Verify `CaretSet` invariants and `EditorBuffer`
       migration.
@@ -137,7 +137,7 @@ Add keyboard events and cursor/selection movement across all active carets.
       <kbd>PageDown</kbd>) and `SelectionAction` apply to every `CaretEntry` in
       `CaretSet`, panning `Viewport` to `carets.primary()` and merging any carets that
       converge onto the same `(CRow, CCol)`.
-- [ ] Run `./check.fish --check` and unit tests for multi-caret movement, convergence
+- [ ] Run `./check.fish --quick` and unit tests for multi-caret movement, convergence
       deduplication, <kbd>Ctrl</kbd>+<kbd>D</kbd>, and <kbd>Esc</kbd> collapse.
 - [ ] **Mandatory manual review:** Verify multi-caret navigation and shortcut bindings.
     - [ ] `tui/src/tui/editor/editor_component/editor_event.rs`
@@ -168,7 +168,7 @@ multiple carets within a single undoable transaction.
       text at every caret.
 - [ ] Verify `EditorHistory` records each multi-caret edit as a single atomic undo/redo
       step restoring all carets and selections.
-- [ ] Run `./check.fish --check` and unit tests covering same-row multi-caret edits,
+- [ ] Run `./check.fish --quick` and unit tests covering same-row multi-caret edits,
       multi-line newline insertion, multi-caret copy/paste, and undo/redo.
 - [ ] **Mandatory manual review:** Verify reverse-order edit math and clipboard behavior.
     - [ ] `tui/src/tui/editor/editor_engine/content_mut.rs`
