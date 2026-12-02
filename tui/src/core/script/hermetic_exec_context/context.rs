@@ -1,8 +1,5 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-//! Implementation of [`HermeticExecContext`] directory provisioning, `PATH` construction,
-//! executable staging, and command application.
-
 use super::{EnvScope, EnvState, HermeticExecContextError, PathScope, constants};
 use crate::{BaseEnv, EnvMap, TempDir, TokioCommand, VarsOsExt, try_create_temp_dir,
             try_set_file_executable};
@@ -12,16 +9,72 @@ use std::{env,
           path::{Path, PathBuf},
           process::Command};
 
-/// Disposable RAII execution context owning a temporary directory layout
-/// ([`Self::current_dir`], [`Self::bin_dir`], and in [`EnvScope::Hermetic`] mode,
-/// `home/` and `tmp/` subfolders inside [`Self::temp_dir`]) and applying isolated
-/// working-directory and environment settings onto spawned commands without mutating the
-/// parent process.
+/// An execution context for running a command in an isolated child process.
 ///
-/// Construct explicitly via [`HermeticExecContext::try_new`]. See the [module docs] for
-/// architecture and usage examples.
+/// Use [`HermeticExecContext::try_new`] to create an instance of this struct with
+/// explicit [`EnvScope`] and [`PathScope`] policies. It applies its working-directory and
+/// environment settings to commands run in child processes without mutating the parent
+/// process, and works on Linux, macOS, and Windows without root privileges. It also
+/// creates a [`Self::temp_dir`], inside of which exist the following:
 ///
-/// [module docs]: super
+/// 1. A working directory ([`Self::current_dir`]).
+/// 2. A directory for staged executables ([`Self::bin_dir`]).
+/// 3. When constructed with [`EnvScope::Hermetic`], quarantined `home/` and `tmp/`
+///    subdirectories (plus `xdg_config/`, `xdg_data/`, and `xdg_cache/` on Unix).
+///
+/// This struct uses [RAII] ([`Drop`]) to manage a disposable temporary directory
+/// ([`Self::temp_dir`]) that is automatically deleted with all of its contents when this
+/// struct goes out of scope.
+///
+/// For shell-script evaluation via [`try_env_source`], call [`Self::to_base_env`] to
+/// convert the context's environment into a [`BaseEnv`] without dropping any overrides.
+///
+/// # Isolation Model
+///
+/// Running scripts or CLI tools in a child process that inherits the parent process's
+/// environment has two common hazards:
+///
+/// 1. **Process-global `cwd` mutation:** Macros like [`try_create_temp_dir_and_cd!`] call
+///    [`std::env::set_current_dir`], which mutates the parent process and races across
+///    concurrent Tokio tasks or parallel test threads. Instead, each command configured
+///    by this context runs in a child process whose working directory is
+///    [`Self::current_dir`].
+/// 2. **Ambient environment leakage:** Commands run in child processes (`git`, `cargo`,
+///    shells) inherit the parent process's `PATH`, `HOME`, `~/.config`, and
+///    `~/.cargo/bin`, making runs non-deterministic or causing accidental host side
+///    effects. [`EnvScope::Hermetic`] clears inherited variables and seeds a minimal OS
+///    baseline backed by disposable `home/` and `tmp/` subdirectories, while
+///    [`EnvScope::Inherit`] keeps the parent process's environment and applies only
+///    explicit overrides. Independently, [`PathScope`] controls how `PATH` is built from
+///    [`Self::bin_dir`].
+///
+/// This struct provides **process-level environment and directory hygiene**, not a kernel
+/// security jail. For full OS or kernel-namespace sandboxing on Linux, use
+/// `systemd-nspawn`.
+///
+/// # Examples
+///
+/// ```no_run
+/// use r3bl_tui::{EnvScope, HermeticExecContext, PathScope, Run};
+///
+/// async fn example() -> miette::Result<()> {
+///     let mut ctx = HermeticExecContext::try_new(
+///         EnvScope::Hermetic,
+///         PathScope::BinDirAndSystem,
+///     )?;
+///     ctx.set_env_var("MY_FLAG", "1");
+///
+///     // Runs in `ctx.current_dir()` with quarantined `HOME`, `TMPDIR`, and `PATH`.
+///     let stdout = ctx.tokio_command("sh").args(["-c", "pwd"]).run().await?;
+///     println!("{}", String::from_utf8_lossy(&stdout));
+///     Ok(())
+/// }
+/// ```
+///
+/// [`BaseEnv`]: crate::BaseEnv
+/// [`try_create_temp_dir_and_cd!`]: macro@crate::try_create_temp_dir_and_cd
+/// [`try_env_source`]: crate::try_env_source
+/// [RAII]: https://en.wikipedia.org/wiki/Resource_acquisition_is_initialization
 #[derive(Debug)]
 pub struct HermeticExecContext {
     temp_dir: TempDir,
@@ -79,8 +132,8 @@ impl HermeticExecContext {
     #[must_use]
     pub fn temp_dir(&self) -> &Path { self.temp_dir.as_ref() }
 
-    /// Returns the child working directory inside [`Self::temp_dir`] stamped via
-    /// `Command::current_dir` by [`Self::std_command`] and [`Self::tokio_command`].
+    /// Returns the child process's working directory inside [`Self::temp_dir`] stamped
+    /// via `Command::current_dir` by [`Self::std_command`] and [`Self::tokio_command`].
     #[must_use]
     pub fn current_dir(&self) -> &Path { self.current_dir.as_path() }
 
@@ -104,9 +157,9 @@ impl HermeticExecContext {
     ///
     /// - [`EnvScope::Hermetic`]: Clones the sanitized [`EnvMap`] into
     ///   [`BaseEnv::Hermetic`].
-    /// - [`EnvScope::Inherit`]: Snapshots the parent environment (`env::vars_os()`)
-    ///   merged with this context's `PATH` and [`Self::set_env_var`] overrides into
-    ///   [`BaseEnv::Hermetic`] so no overrides are lost.
+    /// - [`EnvScope::Inherit`]: Snapshots the parent process's environment
+    ///   (`env::vars_os()`) merged with this context's `PATH` and [`Self::set_env_var`]
+    ///   overrides into [`BaseEnv::Hermetic`] so no overrides are lost.
     ///
     /// [`try_env_source`]: crate::try_env_source
     #[must_use]
@@ -121,8 +174,8 @@ impl HermeticExecContext {
         }
     }
 
-    /// Inserts or overrides an environment variable applied to commands spawned in this
-    /// context.
+    /// Inserts or overrides an environment variable applied to commands run in child
+    /// processes in this context.
     pub fn set_env_var(&mut self, key: impl Into<String>, val: impl Into<String>) {
         match &mut self.env_state {
             EnvState::Hermetic { env_map, .. } => {
@@ -554,7 +607,7 @@ mod tests {
 
         assert!(
             stdout.contains(&format!("cwd={}", expected_cwd.display())),
-            "Expected child cwd in current_dir, got:\n{stdout}"
+            "Expected child process cwd in current_dir, got:\n{stdout}"
         );
         assert!(
             stdout.contains("user=hermetic"),

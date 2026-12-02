@@ -27,8 +27,8 @@ pub type TokioCommand = tokio::process::Command;
 /// returning its captured [`stdout`] bytes with typed [`CommandRunError`] diagnostics.
 ///
 /// Use this trait (typically alongside [`command!`]) when you want ergonomic method
-/// syntax (`cmd.run().await`) instead of calling [`try_run`] directly and manually checking
-/// [`std::process::Output::status`].
+/// syntax (`cmd.run().await`) instead of calling [`try_run`] directly and manually
+/// checking [`std::process::Output::status`].
 ///
 /// [`command!`]: crate::command
 /// [`stdout`]: std::io::stdout
@@ -42,9 +42,10 @@ pub trait Run {
     /// # Errors
     ///
     /// Returns [`CommandRunError`] if:
-    /// - The command program does not exist or cannot be executed
+    /// - Spawning the child process for the command fails
     ///   ([`CommandRunError::SpawnFailed`]).
-    /// - The command exits with a non-zero status ([`CommandRunError::NonZeroExit`]).
+    /// - The child process exits with a non-zero status
+    ///   ([`CommandRunError::NonZeroExit`]).
     ///
     /// [`stderr`]: std::io::stderr
     /// [`stdin`]: std::io::stdin
@@ -70,11 +71,11 @@ pub struct CommandRunOutcome<T> {
     pub command: TokioCommand,
 }
 
-/// Error returned by [`Run::run`], [`try_run`], and [`try_pipe`] when spawning, piping, or
-/// waiting on a child process fails.
+/// Error returned by [`Run::run`], [`try_run`], and [`try_pipe`] when spawning, piping,
+/// or waiting on a child process fails.
 #[derive(Debug, thiserror::Error, miette::Diagnostic)]
 pub enum CommandRunError {
-    /// Failed to start the command process.
+    /// Failed to spawn the child process for the command.
     #[error("Command '{program}' failed to start")]
     SpawnFailed {
         /// Program name or path passed to [`TokioCommand`].
@@ -84,7 +85,7 @@ pub enum CommandRunError {
         src_err: std::io::Error,
     },
 
-    /// Command ran to completion and exited with a non-zero status.
+    /// Child process ran the command to completion and exited with a non-zero status.
     #[error("Command '{cmd_str}' exited with non-zero status {status}: {stderr}")]
     NonZeroExit {
         /// Debug representation of the executed command.
@@ -238,17 +239,16 @@ macro_rules! bail_command_ran_and_failed {
     };
 }
 
-/// This command is not allowed to have user interaction. It does not inherit the
-/// [`stdin`], [`stdout`], [`stderr`] from the parent (aka current) process.
+/// Runs the command in a non-interactive child process that does not inherit [`stdin`],
+/// [`stdout`], or [`stderr`] from the parent process.
 ///
 /// See the tests for examples of how to use this.
 ///
 /// # Errors
 ///
 /// Returns [`CommandRunError`] if:
-/// - The command program does not exist or cannot be executed
-///   ([`CommandRunError::SpawnFailed`])
-/// - The command fails with a non-zero exit status ([`CommandRunError::NonZeroExit`])
+/// - Spawning the child process for the command fails ([`CommandRunError::SpawnFailed`]).
+/// - The child process exits with a non-zero status ([`CommandRunError::NonZeroExit`]).
 ///
 /// [`stderr`]: std::io::stderr
 /// [`stdin`]: std::io::stdin
@@ -286,9 +286,10 @@ pub async fn try_run(command: &mut TokioCommand) -> Result<Vec<u8>, CommandRunEr
 /// - The output of the second command is returned.
 /// - If either command fails, an error is returned.
 ///
-/// Only `command_one` is allowed to have any user interaction. It is set to inherit
-/// the [`stdin`], [`stdout`], [`stderr`] from the parent (aka current) process. Here's an
-/// example which will block on user input from an interactive terminal if executed:
+/// Runs `command_one` and `command_two` in child processes with piped [`stdin`],
+/// [`stdout`], and [`stderr`] rather than inheriting [`stdio`] from the parent process.
+/// For example, a command expecting interactive terminal input will not block on the
+/// parent process's terminal:
 ///
 /// ```
 /// use r3bl_tui::command;
@@ -302,13 +303,16 @@ pub async fn try_run(command: &mut TokioCommand) -> Result<Vec<u8>, CommandRunEr
 /// # Errors
 ///
 /// Returns [`CommandRunError`] if:
-/// - Either command program does not exist or cannot be executed
-///   ([`CommandRunError::SpawnFailed`])
-/// - Either command fails with a non-zero exit status ([`CommandRunError::NonZeroExit`])
-/// - Writing piped bytes to `command_two` fails ([`CommandRunError::PipeIo`])
+/// - Spawning a child process for either command fails
+///   ([`CommandRunError::SpawnFailed`]).
+/// - Either child process exits with a non-zero status
+///   ([`CommandRunError::NonZeroExit`]).
+/// - Writing piped bytes to the second child process's [`stdin`] fails
+///   ([`CommandRunError::PipeIo`]).
 ///
 /// [`stderr`]: std::io::stderr
 /// [`stdin`]: std::io::stdin
+/// [`stdio`]: std::io
 /// [`stdout`]: std::io::stdout
 pub async fn try_pipe(
     command_one: &mut TokioCommand,
@@ -338,7 +342,7 @@ pub async fn try_pipe(
         }
     };
 
-    // Spawn the second command, make it to accept piped input from the first command.
+    // Spawn a child process for the second command to receive piped input from the first.
     let command_two = command_two
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

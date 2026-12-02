@@ -9,11 +9,11 @@
 //!
 //! 1. **Tier 1 (Fast Unit Tests)**: Embedded directly in module files (`parser.rs`,
 //!    `diff.rs`, `filter.rs`, `formatters/*.rs`) to validate algorithms, escaping rules,
-//!    and filtering logic in memory without subprocess spawns.
-//! 2. **Tier 2 (Hermetic Subshell Conformance & Golden Tests)**: Located in this module.
-//!    Executes real-world shell scripts (`/bin/sh` on Unix, `cmd.exe` on Windows) and
-//!    asserts exact golden outputs against deterministically mocked baseline
-//!    environments.
+//!    and filtering logic in memory without spawning child processes.
+//! 2. **Tier 2 (Hermetic Child Shell Conformance & Golden Tests)**: Located in this
+//!    module. Runs real-world shell scripts in a child shell process (`/bin/sh` on Unix,
+//!    `cmd.exe` on Windows) and asserts exact golden outputs against deterministically
+//!    mocked baseline environments.
 //!
 //! # Module Organization
 //!
@@ -21,7 +21,7 @@
 //!   (`.fish`, `.ps1`, `.json`, `.env`).
 //! - [`test_fixtures`]: Test harness scaffolding, temp script runners, and hermetic mock
 //!   environment builders.
-//! - `tests`: Integration test runners validating golden formatters and subshell
+//! - `tests`: Integration test runners validating golden formatters and child shell
 //!   evaluation.
 
 #![rustfmt::skip]

@@ -1,9 +1,5 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-//! Configuration policies, internal state, and error types for [`HermeticExecContext`].
-//!
-//! [`HermeticExecContext`]: super::HermeticExecContext
-
 use crate::{EnvMap, FilePermissionsError, TempDirError};
 use std::path::PathBuf;
 
@@ -13,10 +9,11 @@ use std::path::PathBuf;
 /// [`HermeticExecContext`]: super::HermeticExecContext
 #[derive(Debug)]
 pub(super) enum EnvState {
-    /// Clears parent env (`env_clear()`); owns quarantined `home/` and full env table.
+    /// Clears the parent process's environment (`env_clear()`); owns quarantined `home/`
+    /// and full env table.
     Hermetic { home_dir: PathBuf, env_map: EnvMap },
 
-    /// Keeps parent env; applies only `overrides` (`PATH` +
+    /// Keeps the parent process's environment; applies only `overrides` (`PATH` +
     /// [`HermeticExecContext::set_env_var`]).
     ///
     /// [`HermeticExecContext::set_env_var`]: super::HermeticExecContext::set_env_var
@@ -29,7 +26,7 @@ pub(super) enum EnvState {
 /// [`HermeticExecContext::try_new`]: super::HermeticExecContext::try_new
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EnvScope {
-    /// Clears ambient host environment variables (`env_clear()`) and seeds a
+    /// Clears inherited parent process environment variables (`env_clear()`) and seeds a
     /// deterministic OS baseline pointing into disposable `home/`
     /// ([`HermeticExecContext::maybe_home_dir`]) and `tmp/` subfolders inside
     /// [`HermeticExecContext::temp_dir`]:
@@ -53,15 +50,15 @@ pub enum EnvScope {
 }
 
 /// Controls how `PATH` is constructed from [`HermeticExecContext::bin_dir`] for commands
-/// spawned inside a [`HermeticExecContext`].
+/// run in child processes by a [`HermeticExecContext`].
 ///
 /// # Why `PATH` Is Configured Separately from [`EnvScope`]
 ///
-/// `EnvScope` (all other environment variables) and `PATH` (which executables child
-/// commands can discover) vary independently across two orthogonal axes:
+/// `EnvScope` (all other environment variables) and `PATH` (which executables a child
+/// process can discover) vary independently across two orthogonal axes:
 ///
 /// 1. **Inherit env, seal `PATH` ([`EnvScope::Inherit`] + [`PathScope::BinDirOnly`]):**
-///    Isolated `cargo test` child processes need parent test-runner variables
+///    Isolated `cargo test` child processes need parent process test-runner variables
 ///    (`RUST_BACKTRACE`, `LLVM_PROFILE_FILE`), while hiding host `/usr/bin` (`sudo`,
 ///    `apt-get`) and `~/.cargo/bin` (`rustup`, `cargo`).
 /// 2. **Wipe env, choose `PATH` ([`EnvScope::Hermetic`] + [`PathScope::BinDirAndSystem`]

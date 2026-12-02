@@ -476,8 +476,14 @@ Verify every file modified across Phases 1 through 8 before moving this task fil
 - [ ] **Script execution environment (`tui/src/core/script/`):**
     - [ ] `tui/src/core/script/mod.rs`
     - [ ] `tui/src/core/script/temp_dir.rs`
+    - [ ] `tui/src/core/script/command_impl/command_run.rs`
+    - [ ] `tui/src/core/script/command_impl/command_run_report.rs`
+    - [ ] `tui/src/core/script/command_impl/process_execution_outcome.rs`
     - [ ] `tui/src/core/script/env_source/args.rs`
+    - [ ] `tui/src/core/script/env_source/core.rs`
+    - [ ] `tui/src/core/script/env_source/filter.rs`
     - [ ] `tui/src/core/script/env_source/run_shell.rs`
+    - [ ] `tui/src/core/script/env_source/conformance_tests/mod.rs`
     - [ ] `tui/src/core/script/hermetic_exec_context/mod.rs`
     - [ ] `tui/src/core/script/hermetic_exec_context/constants.rs`
     - [ ] `tui/src/core/script/hermetic_exec_context/types.rs`
@@ -493,5 +499,7 @@ Verify every file modified across Phases 1 through 8 before moving this task fil
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_unhappy_paths.rs`
 - [ ] **Skills & task docs:**
+    - [ ] `.agents/skills/check-code-quality/SKILL.md`
     - [ ] `.agents/skills/test-cross-platform/SKILL.md`
+    - [ ] `.agents/skills/write-documentation/SKILL.md`
     - [ ] `task/task_fix_cross_platform_windows_tests.md`

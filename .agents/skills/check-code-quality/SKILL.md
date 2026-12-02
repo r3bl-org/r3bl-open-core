@@ -97,14 +97,24 @@ Quickly verifies the code compiles without generating artifacts.
 
 Ensures production code builds successfully.
 
-### 3. Format Rustdoc Comments
+### 3. Review & Format Rustdoc Comments
 
-Invoke the `write-documentation` skill to format rustdoc comments using
-`cargo rustdoc-fmt`.
+Review rustdoc comments on modified files using a strict **two-pass order**:
 
-This formats markdown tables, converts inline links to reference-style, and ensures
-dashes, en dashes, or em dashes (`-`, `–`, or `—`) are not used to connect
-sentences/clauses (prefer separate sentences or colons/semicolons).
+1. **Pass 1 (Rust `std` lib baseline):** Make sure rustdoc prose, structure, and sections
+   are written in the style of the Rust standard library (`std::fs::File`,
+   `std::process::Command`, `std::vec::Vec`, `std::sync::MutexGuard`):
+    - Separate 1-sentence summary paragraph describing what the item *is* (or *does* for
+      methods and functions).
+    - Calm, plain declarative follow-up sentences with explicit subjects (no dense
+      parenthetical run-on summaries).
+    - Explicit drop and lifecycle semantics where applicable.
+    - Standard Rustdoc sections (`# Examples`, `# Errors`, `# Panics`, `# Safety`).
+2. **Pass 2 (R3BL conventions overlay):** Apply the `write-documentation` skill on top of
+   that `std` baseline (reference-style intra-doc links at the bottom of each comment
+   block, no connecting dashes/en dashes/em dashes, backticked wire/OS acronyms vs. plain
+   prose initialisms, pedagogical links like `[RAII]`, `<kbd>` tags, font-safe Unicode
+   diagrams, inverted pyramid) and run `cargo rustdoc-fmt` (or `./check.fish --fmt`).
 
 ### 4. Generate Documentation
 
@@ -368,8 +378,8 @@ This skill includes additional reference material:
 
 ## Related Skills
 
-- `write-documentation` - For rustdoc formatting (step 3) and fixing doc link warnings
-  (step 4)
+- `write-documentation` - For rustdoc style review and formatting (step 3) and fixing doc
+  link warnings (step 4)
 - `run-clippy` - For linting and code style (step 8)
 - `concurrency-safety` - For lock and atomic safety (step 9)
 - `check-bounds-safety` - For type-safe index/length handling (step 10)

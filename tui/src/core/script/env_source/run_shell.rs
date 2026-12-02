@@ -6,7 +6,7 @@ use std::{path::{Path, PathBuf},
           process::Command};
 
 /// Error returned by [`try_source_and_export_env`] and [`crate::try_env_source`] when
-/// spawning the subshell process fails.
+/// spawning the child shell process fails.
 #[derive(Debug, thiserror::Error, miette::Diagnostic)]
 #[error("Failed to spawn shell '{shell}' to source '{}'", script_path.display())]
 pub struct EnvSourceError {
@@ -32,13 +32,15 @@ pub struct EnvSourceError {
 ///     - `. "<path>"` on Unix.
 ///     - `call <path>` on Windows.
 /// - `base_env`: Initial environment variables for the child shell process:
-///     - [`BaseEnv::Hermetic`]: Inherited host environment variables are cleared via
-///       [`Command::env_clear`] and only the keys in the hermetic map are set.
-///     - [`BaseEnv::Inherit`]: The shell process naturally inherits the host environment.
+///     - [`BaseEnv::Hermetic`]: Inherited parent process environment variables are
+///       cleared via [`Command::env_clear`] and only the keys in the hermetic map are
+///       set.
+///     - [`BaseEnv::Inherit`]: The child shell process naturally inherits the parent
+///       process's environment.
 ///
 /// # Errors
 ///
-/// Returns [`EnvSourceError`] if spawning the shell process fails.
+/// Returns [`EnvSourceError`] if spawning the child shell process fails.
 ///
 /// # Cross-platform
 ///
@@ -154,14 +156,14 @@ pub fn try_source_and_export_env(
 /// 1. Direct sourcing: Rather than evaluating arbitrary command strings with `eval $1`,
 ///    we directly source the target file with `. "$1"`.
 /// 2. Native null-delimited serialization: Rather than injecting a Python JSON serializer
-///    into the subshell, we use native [`env -0`], preserving multi-line variables with
-///    zero external runtime dependencies.
+///    into the child shell process, we use native [`env -0`], preserving multi-line
+///    variables with zero external runtime dependencies.
 ///
 /// The environment is parsed via [`parse_env_unix`].
 ///
 /// # Errors
 ///
-/// Returns [`EnvSourceError`] if spawning `/bin/sh` fails.
+/// Returns [`EnvSourceError`] if spawning the `/bin/sh` child process fails.
 ///
 /// [`__bass.py`]: https://github.com/edc/bass/blob/master/functions/__bass.py
 /// [`bass`]: https://github.com/edc/bass
@@ -246,7 +248,7 @@ pub fn try_source_and_export_env_unix(
 ///
 /// # Errors
 ///
-/// Returns [`EnvSourceError`] if spawning `cmd.exe` fails.
+/// Returns [`EnvSourceError`] if spawning the `cmd.exe` child process fails.
 ///
 /// [`parse_env_windows`]: parser::parse_env_windows
 /// [`stderr`]: std::io::stderr

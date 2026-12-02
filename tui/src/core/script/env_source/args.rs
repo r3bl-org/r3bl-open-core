@@ -11,27 +11,27 @@ use strum_macros::{Display, EnumString};
 
 /// The initial environment specification when [`try_env_source()`] evaluates a script.
 ///
-/// For spawning commands inside a disposable temporary directory layout (`work/`, `bin/`,
-/// `home/`, `tmp/`) with per-command working-directory and `PATH` isolation (and
-/// converting into [`BaseEnv`] via [`HermeticExecContext::to_base_env`]), see
-/// [`HermeticExecContext`].
+/// For running commands in an isolated child process with a disposable temporary
+/// directory layout (`cwd/`, `bin/`, `home/`, `tmp/`), per-command working-directory and
+/// `PATH` isolation, and conversion into [`BaseEnv`] via
+/// [`HermeticExecContext::to_base_env`], see [`HermeticExecContext`].
 ///
 /// [`HermeticExecContext::to_base_env`]: crate::HermeticExecContext::to_base_env
 /// [`HermeticExecContext`]: crate::HermeticExecContext
 /// [`try_env_source()`]: super::try_env_source
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum BaseEnv {
-    /// Inherits the ambient host process environment ([`std::env::vars_os()`]).
+    /// Inherits the parent process's environment ([`std::env::vars_os()`]).
     ///
     /// This is the standard mode for shell startup hooks where user scripts expect
     /// existing environment variables (such as `PATH`, `HOME`, or `USER`) to be present.
     #[default]
     Inherit,
 
-    /// Seeds the subshell with a hermetic environment mapping.
+    /// Seeds the child shell process with a hermetic environment mapping.
     ///
-    /// The subshell starts with only the provided variables. This is useful for testing,
-    /// sandboxed execution, and hermetic environment resolution.
+    /// The child shell process starts with only the provided variables. This is useful
+    /// for testing, sandboxed execution, and hermetic environment resolution.
     Hermetic(EnvMap),
 }
 
