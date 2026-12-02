@@ -88,7 +88,7 @@ pub fn try_create_temp_dir() -> Result<TempDir, TempDirError> {
 /// tests that run after it.
 ///
 /// For running commands in an isolated child process without mutating the parent
-/// process's working directory, prefer [`HermeticExecContext`].
+/// process's current working directory, prefer [`HermeticExecContext`].
 ///
 /// [`HermeticExecContext`]: crate::HermeticExecContext
 #[macro_export]

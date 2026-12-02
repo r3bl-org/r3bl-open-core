@@ -1,6 +1,6 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-pub const CURRENT_DIR_NAME: &str = "cwd";
+pub const CURRENT_WORKING_DIR_NAME: &str = "cwd";
 pub const BIN_DIR_NAME: &str = "bin";
 pub const HOME_DIR_NAME: &str = "home";
 pub const TMP_DIR_NAME: &str = "tmp";
