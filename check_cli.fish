@@ -4,7 +4,7 @@
 # and displays colorful help with usage, features, and workflow documentation.
 
 # Parse command line arguments and return the mode
-# Returns: "help", "check", "build", "clippy", "test", "doc", "quick-doc",
+# Returns: "help", "quick", "build", "clippy", "test", "doc", "quick-doc",
 #          "full", "clean", "watch", "watch-test", "watch-doc", or "normal"
 function parse_arguments
     if test (count $argv) -eq 0
@@ -16,8 +16,8 @@ function parse_arguments
         case --help -h
             echo "help"
             return 0
-        case --check
-            echo "check"
+        case --quick
+            echo "quick"
             return 0
         case --build
             echo "build"
@@ -92,7 +92,7 @@ function show_help
     echo "CHECKS & COMPILATION (ONE-OFF):"
     set_color normal
     echo "  (default)       Runs default checks: tests, doctests, docs"
-    echo "  --check         Runs typecheck only: cargo check (fast compile check)"
+    echo "  --quick         Runs typecheck only: cargo check (fast compile check)"
     echo "  --build         Runs build only: cargo build (compile production code)"
     echo "  --clippy        Runs clippy only: cargo clippy --all-targets (lint warnings)"
     echo "  --fmt           Formats changed files: cargo fmt + cargo-rustdoc-fmt"

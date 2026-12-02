@@ -97,7 +97,7 @@ Build a grapheme-safe fzf-style fuzzy and substring search engine operating dire
     - Sort fuzzy matches by descending `score` (ties broken by `(CRow, CCol)`) for the fzf
       results list, and provide document-order next/previous match navigation helpers
       (`select_next_match`, `select_prev_match`).
-- [ ] Run `./check.fish --check` and unit tests verifying fuzzy ranking, multi-byte
+- [ ] Run `./check.fish --quick` and unit tests verifying fuzzy ranking, multi-byte
       emoji/CJK `CCol` accuracy, and mode switching.
 - [ ] **Mandatory manual review:** Verify search types and grapheme-accurate fuzzy
       matching.
@@ -132,7 +132,7 @@ replacement, and wire multi-caret spawning from search matches.
     - `spawn_carets_from_search_matches(EditorArgsMut<'_>)`: populates `CaretSet` (from
       `task/task_editor_multi_caret.md`) with one `CaretEntry` selecting
       `start_col..end_col` per match so the user can edit all matched sites interactively.
-- [ ] Run `./check.fish --check` and unit tests covering `replace_active_search_match`,
+- [ ] Run `./check.fish --quick` and unit tests covering `replace_active_search_match`,
       same-line multi-match `replace_all_search_matches`, single-step undo, and
       multi-caret spawning.
 - [ ] **Mandatory manual review:** Verify match rendering, atomic replace, and undo
@@ -168,7 +168,7 @@ in `r3bl_tui` with live fzf results and keyboard navigation.
           editor.
         - <kbd>Esc</kbd>: cancel overlay and restore `saved_origin_caret` /
           `saved_vp_origin` if unconfirmed.
-- [ ] Run `./check.fish --check` and component-level event/render unit tests.
+- [ ] Run `./check.fish --quick` and component-level event/render unit tests.
 - [ ] **Mandatory manual review:** Verify search/replace overlay UX and focus transitions.
     - [ ] `tui/src/tui/editor/search_component/mod.rs`
     - [ ] `tui/src/tui/editor/mod.rs`

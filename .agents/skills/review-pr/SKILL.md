@@ -36,7 +36,7 @@ When triggered, you MUST follow these exact steps:
     - Ask the user to **manually review and explicitly approve** the plan before any
       implementation begins.
     - Once approved, execute each phase (in a clean or `/compact`-ed thread) and verify
-      with `./check.fish --check` (`cargo check -q --message-format=short`).
+      with `./check.fish --quick` (`cargo check -q --message-format=short`).
 
 ## Task File Template
 
@@ -73,7 +73,7 @@ bug?]
 We will process each of the action items iteratively using the following loop:
 
 1. **Implementation:** Write the specific code changes for the current heading.
-2. **Local Testing:** Run `./check.fish --check` and, where applicable, test
+2. **Local Testing:** Run `./check.fish --quick` and, where applicable, test
    functionality.
 3. **Mandatory Manual Review:** You (the user) will manually review the specifically
    touched files before the heading is marked as checked `[x]`.

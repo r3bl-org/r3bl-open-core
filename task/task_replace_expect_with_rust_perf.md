@@ -92,7 +92,7 @@ In `script_lib.fish`:
       rather than `expect`.
 - [ ] Update comments and prerequisites in `run.fish` and `setup-dev-tools.sh` /
       `bootstrap.sh` if applicable.
-- [ ] Run `./check.fish --check` to ensure all targets compile cleanly.
+- [ ] Run `./check.fish --quick` to ensure all targets compile cleanly.
 - [ ] Format markdown files using `prettier --write`.
 - [ ] **Mandatory manual review:** Verify every file modified in this phase for correct
       implementation and ensure no regressions.

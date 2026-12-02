@@ -271,7 +271,7 @@ the `smallstr` dependency.
       `pixel_char_line.rs`, `paint_impl.rs`), and replace `it.arg(item.to_string())` with
       `it.arg(item.as_str())` in `tui/src/core/script/command_impl/command_run.rs`.
 - [ ] Remove `smallstr` from `tui/Cargo.toml` and verify compilation with
-      `./check.fish --check`.
+      `./check.fish --quick`.
 - [ ] **Mandatory manual review:** Verify every file modified in this phase for correct
       implementation and ensure no regressions.
     - [ ] `tui/Cargo.toml`
@@ -309,7 +309,7 @@ compatibility.
 - [ ] Update `analytics_schema/src/analytics_data.rs`: change `AnalyticsRecord.events` to
       `Vec<AnalyticsEvent>` (`Vec::new()`), and update unit tests.
 - [ ] Remove `smallvec` from `analytics_schema/Cargo.toml` and verify compilation with
-      `./check.fish --check`.
+      `./check.fish --quick`.
 - [ ] **Mandatory manual review:** Verify every file modified in this phase for correct
       implementation and ensure no regressions.
     - [ ] `analytics_schema/Cargo.toml`
@@ -342,7 +342,7 @@ favor of `Vec<T>`, `Vec<&'a str>`, and `vec!`.
 - [ ] Replace all `InlineVec`, `InlineVecStr`, and `inline_vec!` usages (along with paired
       `smallvec![]` initializers on those bindings and `SmallVec::clear` on `StdoutMock`)
       across `tui/src/`, `tui/examples/`, and `cmdr/src/` with `Vec` and `vec!`, then
-      verify with `./check.fish --check`.
+      verify with `./check.fish --quick`.
 - [ ] **Mandatory manual review:** Verify every file modified in this phase for correct
       implementation and ensure no regressions.
     - [ ] `tui/src/core/mod.rs`
@@ -423,7 +423,7 @@ and `cmdr/Cargo.toml`.
       `mod` declarations from `tui/src/tui/terminal_lib_backends/mod.rs` and
       `tui/src/core/tui_styled_text/mod.rs`.
 - [ ] Remove `smallvec` from `tui/Cargo.toml` and `cmdr/Cargo.toml`, and verify
-      compilation with `./check.fish --check`.
+      compilation with `./check.fish --quick`.
 - [ ] **Mandatory manual review:** Verify every file modified in this phase for correct
       implementation and ensure no regressions.
     - [ ] `tui/Cargo.toml`

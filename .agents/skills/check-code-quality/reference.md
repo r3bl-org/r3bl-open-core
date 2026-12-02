@@ -339,7 +339,7 @@ cat .cargo/config.toml | grep -A5 "target.x86_64-unknown-linux-gnu"
 
 ```
 ./check.fish --full      → All checks below in one command
-./check.fish --check     → Fast typecheck (cargo check)
+./check.fish --quick     → Fast typecheck (cargo check)
 ./check.fish --build     → Full compilation (cargo build)
 ./check.fish --clippy    → Lint code (cargo clippy --all-targets)
 ./check.fish --fmt       → Format code & docs (cargo fmt + cargo-rustdoc-fmt)

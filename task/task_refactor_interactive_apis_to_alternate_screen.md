@@ -142,7 +142,7 @@ This task is **Step 2** in the **v0.8.0 Unify Rendering Roadmap** in
       down cleanly.
     - In cooked mode, `println!` the chosen selection.
 - [ ] **Step 2.3: Fast Local Verification**
-    - Run `./check.fish --check`.
+    - Run `./check.fish --quick`.
 - [ ] **Mandatory manual review:**
     - [ ] `tui/src/readline_async/choose_api.rs`
     - [ ] `tui/src/readline_async/choose_impl/select_component.rs`
@@ -159,7 +159,7 @@ This task is **Step 2** in the **v0.8.0 Unify Rendering Roadmap** in
 - [ ] **Step 3.3: Implement Cooked-Mode Exit Flush**
     - Dump the virtual scrollback to stdout upon exit.
 - [ ] **Step 3.4: Fast Local Verification**
-    - Run `./check.fish --check`.
+    - Run `./check.fish --quick`.
 - [ ] **Mandatory manual review:**
     - [ ] `tui/src/readline_async/readline_async_impl/readline_struct.rs`
     - [ ] `tui/src/readline_async/spinner.rs`

@@ -33,7 +33,7 @@ Perform the refactoring file-by-file using native file editing tools (`replace_f
 ### Step 3: Incremental Validation
 After modifying a batch of 3-5 files, run fast type/lint validation directly and delegate long-running test/doc checks to a background subagent (`invoke_subagent` with `TypeName: "self", Model: "inherit"`):
 ```bash
-./check.fish --check
+./check.fish --quick
 ./check.fish --clippy
 ./check.fish --test
 ./check.fish --quick-doc

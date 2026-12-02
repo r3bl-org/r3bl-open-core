@@ -56,4 +56,4 @@ When invoked:
     - **For test code**: The `use` statement can be added to the closest inner test module
       where the other test imports are located.
 4. Remove the `crate::` prefix from the inline usages.
-5. Verify the changes compile successfully using `./check.fish --check`.
+5. Verify the changes compile successfully using `./check.fish --quick`.

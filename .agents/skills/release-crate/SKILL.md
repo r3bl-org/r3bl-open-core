@@ -25,7 +25,7 @@ Before starting a release, verify:
 
 - All code changes are complete and tested
 - Local branch is `main` and working tree is clean
-- `./check.fish --full` (or `./check.fish --check` + `./check.fish --test`) passes cleanly
+- `./check.fish --full` (or `./check.fish --quick` + `./check.fish --test`) passes cleanly
 - You know the new version number (ask the user if not specified)
 
 ---

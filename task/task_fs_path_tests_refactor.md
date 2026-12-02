@@ -91,4 +91,4 @@ mod tests
 
 ### Phase 2: Verify
 
-- [ ] `./check.fish --check && ./check.fish --clippy && ./check.fish --test`
+- [ ] `./check.fish --quick && ./check.fish --clippy && ./check.fish --test`

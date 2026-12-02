@@ -152,7 +152,7 @@ While the 5-step inside-out audit maps what we *intended* to test based on code 
 ### Never Use as a Blanket Metric
 
 - **Do NOT** enforce blanket whole-project line-coverage percentages (e.g., `80%` or `90%`). That creates Goodhart's Law perverse incentives to test compiler derives, getters, and standard library forwards.
-- **Do NOT** add `cargo-llvm-cov` to routine `./check.fish --check` or `--full` pipelines (re-compilation with `-C instrument-coverage` slows down developer iteration).
+- **Do NOT** add `cargo-llvm-cov` to routine `./check.fish --quick` or `--full` pipelines (re-compilation with `-C instrument-coverage` slows down developer iteration).
 
 ### Surgical Invocation Pattern
 

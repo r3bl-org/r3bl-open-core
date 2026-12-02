@@ -961,7 +961,7 @@ validation**:
       `[dependencies]` for ephemeral config extraction.
 - [ ] Export `spawny` module in `build-infra/src/lib.rs` gated by
       `#[cfg(target_os = "linux")]`, creating stub module files for all submodules so
-      `./check.fish --check` compiles and checks cleanly across every phase.
+      `./check.fish --quick` compiles and checks cleanly across every phase.
 - [ ] Create `build-infra/src/spawny/mod.rs` containing comprehensive module-level rustdoc
       documentation (`//!`) detailing the complete architecture: 1. Mental model and
       container landscape taxonomy: System containers (`systemd-nspawn`) vs Application
@@ -1296,7 +1296,7 @@ validation**:
       `5353` shows zero guest collisions, and host UFW rules remain untouched.
 - [ ] Verify DNS resolution (`--resolv-conf=copy-uplink`) inside containers by running
       `curl` and `cargo --version`.
-- [ ] Run `./check.fish --check`, `--build`, `--clippy`, `--test` across the workspace.
+- [ ] Run `./check.fish --quick`, `--build`, `--clippy`, `--test` across the workspace.
 - [ ] Run `./check.fish --full` to verify Windows cross-compilation with platform gating.
 - [ ] **Mandatory manual review:** Verify every file modified in this phase for correct
       implementation and ensure no regressions.

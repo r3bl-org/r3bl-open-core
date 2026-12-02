@@ -308,7 +308,7 @@ pub fn get_package_manager() -> Option<PackageManager> { PackageManager::detect(
 #[cfg(test)]
 mod tests_package_manager {
     use super::*;
-    use crate::{EnvScope, HermeticExecContext, PathScope, is_isolated_process,
+    use crate::{EnvPolicy, HermeticExecContext, PathPolicy, is_isolated_process,
                 spawn_isolated_process_with};
     #[cfg(unix)]
     use std::fs;
@@ -378,12 +378,12 @@ mod tests_package_manager {
 
         #[cfg_attr(not(unix), allow(unused_mut))]
         let mut exec_ctx =
-            HermeticExecContext::try_new(EnvScope::Inherit, PathScope::BinDirOnly)
+            HermeticExecContext::try_new(EnvPolicy::Inherit, PathPolicy::BinDirOnly)
                 .unwrap();
 
         #[cfg(unix)]
         let invocations_log = {
-            let log_path = exec_ctx.temp_dir().join("invocations.log");
+            let log_path = exec_ctx.temp_dir.join("invocations.log");
 
             exec_ctx
                 .try_install_script(
@@ -397,18 +397,18 @@ mod tests_package_manager {
             );
             exec_ctx.try_install_script("sudo", &sudo_script).unwrap();
 
-            exec_ctx.set_env_var(
+            exec_ctx.env_state.set(
                 PKG_MGR_INVOCATIONS_LOG_ENV_VAR,
                 log_path.to_string_lossy(),
             );
             log_path
         };
 
-        // Strictly hermetic `PATH` (`PathScope::BinDirOnly`) so host `sudo`, `apt`,
+        // Strictly hermetic `PATH` (`PathPolicy::BinDirOnly`) so host `sudo`, `apt`,
         // `pacman`, or `brew` can never be invoked.
         let output = spawn_isolated_process_with(INSTALL_NONEXISTENT_FILTER, |cmd| {
             cmd.arg("--exact");
-            exec_ctx.apply_env_to_std_command(cmd);
+            exec_ctx.env_state.apply_to_std_command(cmd);
         });
 
         let stdout = String::from_utf8_lossy(&output.stdout);
@@ -446,12 +446,12 @@ mod tests_package_manager {
         }
 
         let exec_ctx =
-            HermeticExecContext::try_new(EnvScope::Inherit, PathScope::BinDirOnly)
+            HermeticExecContext::try_new(EnvPolicy::Inherit, PathPolicy::BinDirOnly)
                 .unwrap();
 
         let output = spawn_isolated_process_with(UNSUPPORTED_SYSTEM_FILTER, |cmd| {
             cmd.arg("--exact");
-            exec_ctx.apply_env_to_std_command(cmd);
+            exec_ctx.env_state.apply_to_std_command(cmd);
         });
 
         let stdout = String::from_utf8_lossy(&output.stdout);

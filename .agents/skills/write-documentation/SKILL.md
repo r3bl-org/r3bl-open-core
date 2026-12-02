@@ -1214,7 +1214,7 @@ Markdown text, backticks (e.g., `[start, start+len)`), or code blocks instead.
 
 > [!IMPORTANT] **Frequency Directive:** Do NOT run `./check.fish --quick-doc` or
 > `./check.fish --test` after minor, isolated doc comment edits. Fast typechecking
-> (`./check.fish --check`) is sufficient for routine edits. Run `--quick-doc` and doctests
+> (`./check.fish --quick`) is sufficient for routine edits. Run `--quick-doc` and doctests
 > only when:
 >
 > 1. Explicitly requested by the user (or running `/docs`).

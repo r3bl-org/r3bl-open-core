@@ -978,7 +978,7 @@ tmpfs is wiped):
 - The backing store directory is automatically re-created.
 - Broken or misdirected `./target` symlinks are detected and auto-healed whenever
   `check.fish` runs.
-- Simply execute `./check.fish --check` on any new machine or worktree to instantly
+- Simply execute `./check.fish --quick` on any new machine or worktree to instantly
   provision the build cache symlink.
 
 #### 5. Cache Management & Cleaning (`--clean`)
@@ -1167,7 +1167,7 @@ needed.
 
 # Or run checks once (manual mode)
 ./check.fish              # Default: tests + doctests + docs
-./check.fish --check      # Fast typecheck only (cargo check)
+./check.fish --quick      # Fast typecheck only (cargo check)
 ./check.fish --build      # Compile only (cargo build)
 ./check.fish --clippy     # Lint only (cargo clippy --all-targets)
 ./check.fish --fmt        # Format changed files (cargo fmt + cargo-rustdoc-fmt)

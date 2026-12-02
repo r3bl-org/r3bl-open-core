@@ -130,6 +130,6 @@ Three sites, lines 131, 138, 147 — compare directly against enum variants:
 
 ## Verification
 
-1. `./check.fish --check` — typecheck passes
+1. `./check.fish --quick` — typecheck passes
 2. `cargo test -p r3bl_tui --lib pty_session_builder` — unit tests pass
 3. `./check.fish --clippy` — no warnings

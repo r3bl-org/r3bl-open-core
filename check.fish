@@ -25,7 +25,7 @@
 #
 # Usage:
 #   ./check.fish              Run default checks (tests, doctests, docs)
-#   ./check.fish --check      Run typecheck only (cargo check)
+#   ./check.fish --quick      Run typecheck only (cargo check)
 #   ./check.fish --build      Run build only (cargo build)
 #   ./check.fish --clippy     Run clippy only (cargo clippy --all-targets)
 #   ./check.fish --fmt        Run formatting (cargo fmt --all + cargo-rustdoc-fmt on changed files)
@@ -157,8 +157,8 @@ function main
             echo "⭐ Re-generating star history SVG chart..."
             run_check_with_recovery check_star_history "star-history"
             return $status
-        case check
-            # Check-only mode: fast typecheck
+        case quick
+            # Quick mode: fast typecheck
             check_config_changed $CHECK_TARGET_DIR $CONFIG_FILES_TO_WATCH
 
             ensure_toolchain_installed

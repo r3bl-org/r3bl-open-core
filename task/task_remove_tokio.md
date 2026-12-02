@@ -122,7 +122,7 @@ This task represents **Step 3** of the **Unify Rendering Roadmap** in
    `InputDevice` events, and send [`TerminalWindowMainThreadSignal`]s from spawned async
    tasks, all via pure-`std` `Future` and `Waker` adapters with zero runtime lock-in.
 5. **Incremental Compilation**: Each phase can be compiled and passes local checks
-   (`./check.fish --check`).
+   (`./check.fish --quick`).
 
 ---
 
@@ -821,7 +821,7 @@ synchronous `std::sync::mpsc` + `Waker` broadcast channel.
 - [ ] **Step 1.3: Update RRT Unit & Integration Tests**
     - Update `rrt_integration_tests` to test both synchronous `recv()` and `recv_async()`.
 - [ ] **Step 1.4: Fast Local Verification**
-    - Run `./check.fish --check`.
+    - Run `./check.fish --quick`.
 - [ ] **Mandatory manual review:**
     - [ ] `tui/src/core/resilient_reactor_thread/rrt.rs`
     - [ ] `tui/src/core/resilient_reactor_thread/rrt_engine.rs`
@@ -851,7 +851,7 @@ backends to synchronous `next()` with a pure-`std` `next_async()` adapter.
       `InputDevice::next_async(&mut self)` via pure-`std` `Future`.
     - Update `MockInputDevice::next(&mut self)` to be synchronous.
 - [ ] **Step 2.4: Fast Local Verification**
-    - Run `./check.fish --check`.
+    - Run `./check.fish --quick`.
 - [ ] **Mandatory manual review:**
     - [ ] `tui/src/tui/terminal_lib_backends/direct_to_ansi/input/input_device_public_api.rs`
     - [ ] `tui/src/tui/terminal_lib_backends/crossterm_backend/input_device_impl.rs`
@@ -880,7 +880,7 @@ signal channels.
 - [ ] **Step 3.3: Update Global Data Channels**
     - Convert `main_thread_channel` from `tokio::sync::mpsc` to `std::sync::mpsc`.
 - [ ] **Step 3.4: Fast Local Verification**
-    - Run `./check.fish --check`.
+    - Run `./check.fish --quick`.
 - [ ] **Mandatory manual review:**
     - [ ] `tui/src/tui/terminal_window/main_event_loop.rs`
     - [ ] `tui/src/tui/terminal_window/terminal_window_api.rs`
@@ -902,7 +902,7 @@ Transform `std_thread_tokio_runner` into `std_thread_runner` and implement the p
       `StdThreadRunner::run_async` so any async runtime (`tokio`, `smol`, `async-std`) can
       `.await` background or TUI threads without blocking executor threads.
 - [ ] **Step 4.2: Fast Local Verification**
-    - Run `./check.fish --check`.
+    - Run `./check.fish --quick`.
 - [ ] **Mandatory manual review:**
     - [ ] `tui/src/core/common/std_thread_tokio_runner.rs`
 
@@ -947,7 +947,7 @@ move `tokio` from production `[dependencies]` to `[dev-dependencies]` in `tui/Ca
         downstream consumers of `r3bl_tui`.)
     - Verify no external channel crate (`crossbeam-channel`) is added.
 - [ ] **Step 5.5: Fast Local Verification**
-    - Run `./check.fish --check`.
+    - Run `./check.fish --quick`.
 - [ ] **Mandatory manual review:**
     - [ ] `tui/src/core/pty/pty_session/type_aliases.rs`
     - [ ] `tui/src/core/pty/pty_session/session.rs`
@@ -1006,7 +1006,7 @@ Update downstream workspace crates (`cmdr` and `build-infra`, including `edi`, `
           unaffected, e.g., non-blocking / cooldown-gated dispatch, and never touch
           `stdout`)
 - [ ] **Step 6.6: Fast Local Verification**
-    - Run `./check.fish --check`.
+    - Run `./check.fish --quick`.
 - [ ] **Mandatory manual review:**
     - [ ] `build-infra/src/bin/cargo-rustdoc-fmt.rs`
     - [ ] `build-infra/src/cargo_rustdoc_fmt/cli_arg.rs`
@@ -1074,7 +1074,7 @@ update crate documentation.
    points.
 4. **Parity**: All interactive behavior in `edi`, `giti`, `choose`, `readline`, and
    `Spinner` operates with identical responsiveness and zero-latency ESC key handling.
-5. **Clean Quality Gate**: `./check.fish --check`, `./check.fish --clippy`, and all
+5. **Clean Quality Gate**: `./check.fish --quick`, `./check.fish --clippy`, and all
    unit/PTY tests pass.
 
 ---
