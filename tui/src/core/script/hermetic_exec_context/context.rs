@@ -33,12 +33,16 @@ use std::{env,
 /// Running scripts or CLI tools in a child process that inherits the parent process's
 /// environment has two common hazards:
 ///
-/// 1. **Process-global `cwd` mutation:** Macros like [`try_create_temp_dir_and_cd!`] call
-///    [`std::env::set_current_dir`], which mutates the parent process and races across
-///    concurrent Tokio tasks or parallel test threads. Instead, each command configured
-///    by this context runs in a child process whose current working directory is
-///    [`Self::current_working_dir`].
-/// 2. **Ambient environment leakage:** Commands run in child processes (`git`, `cargo`,
+/// 1. Process-global `cwd` mutation:
+///     - Macros like [`try_create_temp_dir_and_cd!`] call [`std::env::set_current_dir`],
+///       mutating the parent process's shared current working directory. This can cause
+///       concurrent Tokio tasks or parallel test threads to race on relative paths, fail
+///       against deleted or locked temp directories, or inherit a stale `cwd` after a
+///       panic.
+///     - In this struct, we prevent this by ensuring each command (configured by an
+///       instance) runs in a child process with a current working directory that is
+///       isolated [`Self::current_working_dir`].
+/// 2. Ambient environment leakage: Commands run in child processes (`git`, `cargo`,
 ///    shells) inherit the parent process's `PATH`, `HOME`, `~/.config`, and
 ///    `~/.cargo/bin`, making runs non-deterministic or causing accidental host side
 ///    effects. [`EnvScope::Hermetic`] clears inherited variables and seeds a minimal OS
@@ -80,7 +84,7 @@ pub struct HermeticExecContext {
     env_state: EnvState,
 }
 
-// Public API.
+/// Public API.
 impl HermeticExecContext {
     /// Creates a disposable temporary directory layout and constructs an execution
     /// context with the explicit `env_scope` and `path_scope` policies.
@@ -295,7 +299,7 @@ impl HermeticExecContext {
     }
 }
 
-// Private helpers.
+/// Private helpers.
 impl HermeticExecContext {
     fn try_create_dir(path: PathBuf) -> Result<PathBuf, HermeticExecContextError> {
         fs::create_dir_all(&path).map_err(|src_err| {
