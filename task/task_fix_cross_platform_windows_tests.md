@@ -466,15 +466,198 @@ impl HermeticExecContext {
 
 ---
 
+### Phase 9: Simplify `HermeticExecContext` Public API & Focus Rustdoc Causal Chain
+
+Eliminate getter, passthrough, and unused command-stamper boilerplate on
+`HermeticExecContext` (reducing its public methods from **16 down to 6**), co-locate
+environment-only operations onto `pub enum EnvState`, enforce construction via a private
+zero-sized witness token, and rewrite the rustdocs with an explicit causal chain, focused
+purview, and concrete examples.
+
+**Target files:**
+
+- `tui/src/core/script/hermetic_exec_context/types.rs`
+- `tui/src/core/script/hermetic_exec_context/context.rs`
+- `tui/src/core/script/hermetic_exec_context/mod.rs`
+- `tui/src/core/script/env_source/args.rs`
+- `tui/src/core/script/package_manager.rs`
+- `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
+
+#### Exact Public Types & Signatures
+
+**1. `EnvState` (`tui/src/core/script/hermetic_exec_context/types.rs`):**
+
+```rust
+#[derive(Debug)]
+pub enum EnvState {
+    /// Clears the parent process's environment (`env_clear()`); owns the quarantined
+    /// `home/` directory and full baseline + override environment map.
+    Hermetic { home_dir: PathBuf, env_map: EnvMap },
+
+    /// Keeps the parent process's environment; applies only `overrides` (`PATH` plus
+    /// keys added via [`Self::set`]).
+    Inherit { overrides: EnvMap },
+}
+
+impl EnvState {
+    pub fn set(&mut self, key: impl Into<String>, val: impl Into<String>);
+    pub fn apply_to_std_command(&self, cmd: &mut std::process::Command);
+    pub fn apply_to_tokio_command(&self, cmd: &mut TokioCommand);
+    #[must_use]
+    pub fn to_env_map(&self) -> EnvMap;
+}
+```
+
+**2. `HermeticExecContext` (`tui/src/core/script/hermetic_exec_context/context.rs`):**
+
+```rust
+#[derive(Debug)]
+struct Witness;
+
+#[derive(Debug)]
+pub struct HermeticExecContext {
+    /// Root temporary directory owned by this context and deleted on [`Drop`].
+    pub temp_dir: TempDir,
+
+    /// Isolated `cwd/` subdirectory inside [`Self::temp_dir`], stamped onto commands
+    /// created by [`Self::tokio_command`] and [`Self::std_command`].
+    pub current_working_dir: PathBuf,
+
+    /// Isolated `bin/` subdirectory inside [`Self::temp_dir`] where staged scripts and
+    /// binaries are installed.
+    pub bin_dir: PathBuf,
+
+    /// Resolved environment state built from [`EnvScope`] and [`PathScope`].
+    pub env_state: EnvState,
+
+    /// Zero-sized witness enforcing construction via [`Self::try_new`].
+    _witness: Witness,
+}
+
+/// # Construction
+impl HermeticExecContext {
+    pub fn try_new(
+        env_scope: EnvScope,
+        path_scope: PathScope,
+    ) -> Result<Self, HermeticExecContextError>;
+}
+
+/// # Staging Directories and Executables
+impl HermeticExecContext {
+    pub fn try_install_script(
+        &self,
+        file_name: &str,
+        content: &str,
+    ) -> Result<PathBuf, HermeticExecContextError>;
+
+    pub fn try_install_native_binary(
+        &self,
+        stem: &str,
+        exe_bytes: &[u8],
+    ) -> Result<PathBuf, HermeticExecContextError>;
+
+    pub fn try_create_subdir(
+        &self,
+        rel_path: impl AsRef<Path>,
+    ) -> Result<PathBuf, HermeticExecContextError>;
+}
+
+/// # Creating Commands
+impl HermeticExecContext {
+    #[must_use]
+    pub fn tokio_command(&self, program: impl AsRef<OsStr>) -> TokioCommand;
+
+    #[must_use]
+    pub fn std_command(&self, program: impl AsRef<OsStr>) -> std::process::Command;
+}
+```
+
+**3. `BaseEnv` Integration (`tui/src/core/script/env_source/args.rs`):**
+
+```rust
+impl From<&HermeticExecContext> for BaseEnv {
+    fn from(ctx: &HermeticExecContext) -> Self {
+        Self::Hermetic(ctx.env_state.to_env_map())
+    }
+}
+```
+
+#### Rustdoc Structure & Purview Specification
+
+Rewrite the `HermeticExecContext` struct-level rustdocs (and `mod.rs` summary) following
+the Two-Layer Rule (Rust `std` baseline + R3BL `write-documentation` overlay):
+
+1. **Opening 1-sentence summary:** State plainly what `HermeticExecContext` *is*: a
+   temporary directory layout and environment configuration for [`std::process::Command`]
+   and [`TokioCommand`] builders.
+2. **`# Lifecycle` (explicit causal chain of who does what):**
+    - `HermeticExecContext::try_new` creates `temp_dir` (`current_working_dir`,
+      `bin_dir`, plus `home/`, `tmp/`, and Unix `xdg_*` under `EnvScope::Hermetic`) and
+      initializes `env_state`.
+    - Staging methods (`try_install_script`, `try_install_native_binary`,
+      `try_create_subdir`) populate files and directories, and `ctx.env_state.set(...)`
+      adds or overrides environment variables.
+    - `tokio_command` and `std_command` copy `current_working_dir` and `env_state` onto a
+      new command builder without borrowing `self` (while
+      `ctx.env_state.apply_to_std_command(cmd)` or `apply_to_tokio_command(cmd)` stamps
+      only the environment onto an existing command builder).
+    - **Caller + OS:** `HermeticExecContext` never spawns, awaits, or supervises
+      processes. The caller executes the configured command (for example via `Run::run`
+      or `Command::output`) and **must keep `ctx` in scope until the child process
+      exits**, after which [`Drop`] deletes `temp_dir`.
+3. **`# Scope` (focused purview: what it does vs. does not do):**
+    - **Does:** Avoid parent-process `std::env::set_current_dir` races across concurrent
+      Tokio tasks or parallel test threads, and isolate `PATH`, `HOME`, `TMPDIR`, and XDG
+      paths per `EnvScope` and `PathScope`.
+    - **Does not:** Spawn, await, or terminate child processes, bind command lifetimes to
+      `&self`, or enforce OS/kernel sandboxing on direct host path or network access.
+4. **`# Examples` (2 concrete `no_run` doctests):**
+    - **Example 1 (Direct command execution):** `try_new` -> `try_install_script` ->
+      `ctx.env_state.set(...)` -> `ctx.tokio_command("...").run().await?`.
+    - **Example 2 (Isolated `cargo test` child process):**
+      `try_new(EnvScope::Inherit, PathScope::BinDirOnly)` +
+      `spawn_isolated_process_with(..., |cmd| ctx.env_state.apply_to_std_command(cmd))`.
+
+#### Steps
+
+- [ ] Promote `EnvState` to `pub enum EnvState` in
+      `tui/src/core/script/hermetic_exec_context/types.rs`, co-locate `set`,
+      `apply_to_std_command`, `apply_to_tokio_command`, and `to_env_map` on
+      `impl EnvState`, and update `EnvScope` doc links (`EnvState::Hermetic` and
+      `EnvState::set`).
+- [ ] Update `tui/src/core/script/hermetic_exec_context/context.rs`:
+    - Make `temp_dir`, `current_working_dir`, `bin_dir`, and `env_state` `pub` fields
+      alongside a private zero-sized `_witness: Witness` field.
+    - Remove the 10 redundant methods (`temp_dir`, `current_working_dir`, `bin_dir`,
+      `maybe_home_dir`, `set_env_var`, `to_env_map`, `apply_to_tokio_command`,
+      `apply_env_to_tokio_command`, `apply_to_std_command`, `apply_env_to_std_command`),
+      grouping the remaining **6** methods into 3 ordered `impl` blocks (`# Construction`,
+      `# Staging Directories and Executables`, `# Creating Commands`).
+    - Rewrite `HermeticExecContext` rustdocs (`# Lifecycle`, `# Scope`, and 2 `# Examples`
+      `no_run` doctests) and update unit tests to use direct field access and
+      `ctx.env_state`.
+- [ ] Tighten `tui/src/core/script/hermetic_exec_context/mod.rs` summary to match the
+      focused purview and list `EnvState` under `types`.
+- [ ] Update callers in `tui/src/core/script/env_source/args.rs`,
+      `tui/src/core/script/package_manager.rs`, and
+      `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
+      to use `ctx.temp_dir`, `ctx.current_working_dir`, `ctx.bin_dir`,
+      `ctx.env_state.set(...)`, `ctx.env_state.apply_to_std_command(cmd)`, and
+      `ctx.env_state.to_env_map()`.
+- [ ] Run `./check.fish --fmt`, `./check.fish --check`, and audit `git diff` across all
+      modified files.
+
+---
+
 ### Mandatory Manual Review
 
-Verify every file modified across Phases 1 through 8 before moving this task file to
+Verify every file modified across Phases 1 through 9 before moving this task file to
 `task/done/`:
 
 - [ ] **Production code (`tui/`):**
     - [ ] `tui/src/core/pty/pty_session/builder.rs`
     - [ ] `tui/src/core/terminal_io/capabilities/capabilities_impl.rs`
-- [ ] **Script execution environment (`tui/src/core/script/`):**
+- [ ] **Script execution environment (`tui/` & `cmdr/`):**
     - [ ] `tui/src/core/script/mod.rs`
     - [ ] `tui/src/core/script/temp_dir.rs`
     - [ ] `tui/src/core/script/command_impl/command_run.rs`
@@ -503,6 +686,9 @@ Verify every file modified across Phases 1 through 8 before moving this task fil
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_unhappy_paths.rs`
 - [ ] **Skills & task docs:**
     - [ ] `.agents/skills/check-code-quality/SKILL.md`
+    - [ ] `.agents/skills/design-cli-args/SKILL.md`
+    - [ ] `.agents/skills/remove-crate-prefix/SKILL.md`
     - [ ] `.agents/skills/test-cross-platform/SKILL.md`
     - [ ] `.agents/skills/write-documentation/SKILL.md`
+    - [ ] `task/task_prepare_v0_8_0_meta_task.md`
     - [ ] `task/task_fix_cross_platform_windows_tests.md`
