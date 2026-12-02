@@ -6,10 +6,18 @@
 //! [`try_env_source`]: super::try_env_source
 
 use crate::EnvMap;
+use std::process::Command;
 use strum_macros::{Display, EnumString};
 
 /// The initial environment specification when [`try_env_source()`] evaluates a script.
 ///
+/// For spawning commands inside a disposable temporary directory layout (`work/`, `bin/`,
+/// `home/`, `tmp/`) with per-command working-directory and `PATH` isolation (and
+/// converting into [`BaseEnv`] via [`HermeticExecContext::to_base_env`]), see
+/// [`HermeticExecContext`].
+///
+/// [`HermeticExecContext::to_base_env`]: crate::HermeticExecContext::to_base_env
+/// [`HermeticExecContext`]: crate::HermeticExecContext
 /// [`try_env_source()`]: super::try_env_source
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum BaseEnv {
@@ -25,6 +33,20 @@ pub enum BaseEnv {
     /// The subshell starts with only the provided variables. This is useful for testing,
     /// sandboxed execution, and hermetic environment resolution.
     Hermetic(EnvMap),
+}
+
+impl BaseEnv {
+    /// Applies this base environment to a [`std::process::Command`].
+    ///
+    /// - [`BaseEnv::Hermetic`]: Clears inherited variables via [`Command::env_clear`] and
+    ///   populates only the hermetic map.
+    /// - [`BaseEnv::Inherit`]: Leaves inherited variables untouched.
+    pub fn apply_to_std_command(&self, cmd: &mut Command) {
+        if let Self::Hermetic(env_map) = self {
+            cmd.env_clear();
+            cmd.envs(env_map);
+        }
+    }
 }
 
 /// The output format (shell syntax or structured data) for emitting environment
