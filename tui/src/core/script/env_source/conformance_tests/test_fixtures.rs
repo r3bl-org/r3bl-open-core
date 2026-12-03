@@ -3,59 +3,59 @@
 //! Test harness scaffolding and mock environment builders for `env-source` conformance
 //! tests.
 
-use crate::{BaseEnv, EnvMap, OutputFormat, try_create_temp_dir, try_env_source};
+use crate::{BaseEnv, EnvVarTable, OutputFormat, try_create_temp_dir, try_env_source};
 use std::io::Write;
 
 /// Generates a deterministic hermetic mock initial environment for Unix.
 #[cfg(unix)]
 #[must_use]
-pub fn create_mock_initial_env_unix() -> EnvMap {
-    let mut map = EnvMap::default();
-    map.insert("HOME".to_string(), "/home/testuser".to_string());
-    map.insert("USER".to_string(), "testuser".to_string());
-    map.insert("PATH".to_string(), "/usr/bin:/bin".to_string());
-    map
+pub fn create_mock_initial_env_unix() -> EnvVarTable {
+    let mut env_vars = EnvVarTable::default();
+    env_vars.insert("HOME".to_string(), "/home/testuser".to_string());
+    env_vars.insert("USER".to_string(), "testuser".to_string());
+    env_vars.insert("PATH".to_string(), "/usr/bin:/bin".to_string());
+    env_vars
 }
 
 /// Generates a deterministic mock initial environment for Unix with an existing variable
 /// to be removed or unset.
 #[cfg(unix)]
 #[must_use]
-pub fn create_mock_initial_env_unix_with_existing_var() -> EnvMap {
-    let mut map = create_mock_initial_env_unix();
-    map.insert("EXISTING_VAR".to_string(), "to_be_deleted".to_string());
-    map
+pub fn create_mock_initial_env_unix_with_existing_var() -> EnvVarTable {
+    let mut env_vars = create_mock_initial_env_unix();
+    env_vars.insert("EXISTING_VAR".to_string(), "to_be_deleted".to_string());
+    env_vars
 }
 
 /// Generates a deterministic hermetic mock initial environment for Windows.
 #[cfg(windows)]
 #[must_use]
-pub fn create_mock_initial_env_windows() -> EnvMap {
-    let mut map = EnvMap::default();
-    map.insert("USERPROFILE".to_string(), r"C:\Users\testuser".to_string());
-    map.insert(
+pub fn create_mock_initial_env_windows() -> EnvVarTable {
+    let mut env_vars = EnvVarTable::default();
+    env_vars.insert("USERPROFILE".to_string(), r"C:\Users\testuser".to_string());
+    env_vars.insert(
         "PATH".to_string(),
         r"C:\Windows\system32;C:\Windows".to_string(),
     );
-    map.insert(
+    env_vars.insert(
         "ComSpec".to_string(),
         r"C:\Windows\system32\cmd.exe".to_string(),
     );
-    map.insert(
+    env_vars.insert(
         "PATHEXT".to_string(),
         ".COM;.EXE;.BAT;.CMD;.VBS;.JS;.WS;.MSC".to_string(),
     );
-    map
+    env_vars
 }
 
 /// Generates a deterministic mock initial environment for Windows with an existing
 /// variable to be removed or unset.
 #[cfg(windows)]
 #[must_use]
-pub fn create_mock_initial_env_windows_with_existing_var() -> EnvMap {
-    let mut map = create_mock_initial_env_windows();
-    map.insert("EXISTING_VAR".to_string(), "to_be_deleted".to_string());
-    map
+pub fn create_mock_initial_env_windows_with_existing_var() -> EnvVarTable {
+    let mut env_vars = create_mock_initial_env_windows();
+    env_vars.insert("EXISTING_VAR".to_string(), "to_be_deleted".to_string());
+    env_vars
 }
 
 /// Helper to write a `.sh` script to a temporary directory and evaluate it via

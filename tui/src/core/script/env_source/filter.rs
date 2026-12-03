@@ -1,12 +1,12 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
 use super::{args::OutputFormat, parser::EQUAL_DELIM};
-use crate::EnvMap;
+use crate::EnvVarTable;
 
 /// Removes internal shell variables and format-specific read-only variables from an
-/// [`EnvMap`].
+/// [`EnvVarTable`].
 ///
-/// Modifies the map in place using [`EnvMap::retain`] and [`FilterAction`].
+/// Modifies the table in place using [`EnvVarTable::retain`] and [`FilterAction`].
 ///
 /// # Filtering Strategy
 ///
@@ -39,8 +39,8 @@ use crate::EnvMap;
 /// helper][bass-source] when generating [Fish] scripts.
 ///
 /// [`bass`]: https://github.com/edc/bass
-/// [`EnvMap::retain`]: std::collections::HashMap::retain
-/// [`EnvMap`]: crate::EnvMap
+/// [`EnvVarTable::retain`]: std::collections::HashMap::retain
+/// [`EnvVarTable`]: crate::EnvVarTable
 /// [`FilterAction::classify`]: FilterAction::classify
 /// [`FilterAction`]: FilterAction
 /// [`OutputFormat::Fish`]: crate::OutputFormat::Fish
@@ -50,8 +50,8 @@ use crate::EnvMap;
 /// [Fish]: https://fishshell.com/
 /// [JSON]: https://www.json.org/
 /// [PowerShell]: https://learn.microsoft.com/powershell/
-pub fn filter_env_map(map: &mut EnvMap, format: OutputFormat) {
-    map.retain(|key, _| FilterAction::classify(key, format) == FilterAction::Keep);
+pub fn filter_env_var_table(env_vars: &mut EnvVarTable, format: OutputFormat) {
+    env_vars.retain(|key, _| FilterAction::classify(key, format) == FilterAction::Keep);
 }
 
 /// Action indicating whether an environment variable should be kept in or dropped from
@@ -221,8 +221,8 @@ mod tests_filter {
     }
 
     #[test]
-    fn test_filter_env_map() {
-        let mut template = EnvMap::default();
+    fn test_filter_env_var_table() {
+        let mut template = EnvVarTable::default();
         template.insert("PATH".to_string(), "/bin".to_string());
         template.insert("PWD".to_string(), "/home".to_string());
         template.insert("SHLVL".to_string(), "1".to_string());
@@ -232,12 +232,12 @@ mod tests_filter {
         template.insert("BASH_FUNC_foo%%".to_string(), "() { echo; }".to_string());
 
         // For Fish: status and version are dropped alongside universal noise.
-        let mut map_fish = template.clone();
-        filter_env_map(&mut map_fish, OutputFormat::Fish);
-        assert_eq!(map_fish.len(), 1);
-        assert!(map_fish.contains_key("PATH"));
-        assert!(!map_fish.contains_key("status"));
-        assert!(!map_fish.contains_key("version"));
+        let mut env_vars_fish = template.clone();
+        filter_env_var_table(&mut env_vars_fish, OutputFormat::Fish);
+        assert_eq!(env_vars_fish.len(), 1);
+        assert!(env_vars_fish.contains_key("PATH"));
+        assert!(!env_vars_fish.contains_key("status"));
+        assert!(!env_vars_fish.contains_key("version"));
 
         // For PowerShell, Dotenv, and JSON: status and version are preserved.
         for format in [
@@ -245,16 +245,16 @@ mod tests_filter {
             OutputFormat::Dotenv,
             OutputFormat::Json,
         ] {
-            let mut map = template.clone();
-            filter_env_map(&mut map, format);
-            assert_eq!(map.len(), 3);
-            assert!(map.contains_key("PATH"));
-            assert!(map.contains_key("status"));
-            assert!(map.contains_key("version"));
-            assert!(!map.contains_key("PWD"));
-            assert!(!map.contains_key("SHLVL"));
-            assert!(!map.contains_key("=C:"));
-            assert!(!map.contains_key("BASH_FUNC_foo%%"));
+            let mut env_vars = template.clone();
+            filter_env_var_table(&mut env_vars, format);
+            assert_eq!(env_vars.len(), 3);
+            assert!(env_vars.contains_key("PATH"));
+            assert!(env_vars.contains_key("status"));
+            assert!(env_vars.contains_key("version"));
+            assert!(!env_vars.contains_key("PWD"));
+            assert!(!env_vars.contains_key("SHLVL"));
+            assert!(!env_vars.contains_key("=C:"));
+            assert!(!env_vars.contains_key("BASH_FUNC_foo%%"));
         }
     }
 }

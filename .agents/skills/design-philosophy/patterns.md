@@ -284,6 +284,56 @@ pub struct CLIArg {
 }
 ```
 
+### Zero-Sized Witness Tokens (`struct` vs. `enum`)
+
+When a type exposes `pub` fields (to avoid boilerplate accessor methods) or `pub enum` variants (for direct pattern matching), callers can normally bypass your validating/materializing constructor (`try_new`) using struct or variant literal syntax. A zero-sized witness token closes that loophole at compile time with zero runtime overhead.
+
+| Target Shape | Witness Definition | Why | Codebase Example |
+| :--- | :--- | :--- | :--- |
+| **`pub struct`** | Private field `_witness: Witness` + private `struct Witness;` | Private struct fields are invisible outside the module; no extra `pub` type is needed | `HermeticExecContext` (`tui/src/core/script/hermetic_exec_context/context.rs`) |
+| **`pub enum`** | Variant field `_witness: FooWitness` + `pub struct FooWitness { _private_inner: () }` with `pub(super) const fn new()` | Every field of a `pub enum` variant is implicitly `pub`, so a private witness type triggers `E0446`; a `pub` opaque struct with a private inner field satisfies `E0446`, blocks construction everywhere outside the module (both intra-crate and cross-crate), and preserves exhaustive variant matching (no `_ =>` arm needed) | `ExecEnv` / `ExecEnvWitness` (`tui/src/core/script/hermetic_exec_context/config.rs`) |
+
+```rust
+// ✅ Good (`pub struct`): Private witness field prevents struct-literal construction
+// outside `try_new` while keeping data fields `pub` for ergonomic direct access.
+#[derive(Debug)]
+pub struct HermeticExecContext {
+    pub temp_dir: TempDir,
+    pub bin_dir: PathBuf,
+    pub env: ExecEnv,
+    _witness: Witness,
+}
+
+#[derive(Debug)]
+struct Witness;
+
+// ✅ Good (`pub enum`): Public opaque witness with a private inner field seals variant
+// construction both intra-crate and cross-crate while keeping exhaustive `match`.
+#[derive(Debug)]
+pub enum ExecEnv {
+    Hermetic {
+        home_dir: PathBuf,
+        env_vars: EnvVarTable,
+        _witness: ExecEnvWitness,
+    },
+    Inherit {
+        env_vars_overrides: EnvVarTable,
+        _witness: ExecEnvWitness,
+    },
+}
+
+#[derive(Debug)]
+pub struct ExecEnvWitness {
+    _private_inner: (),
+}
+
+impl ExecEnvWitness {
+    pub(super) const fn new() -> Self { Self { _private_inner: () } }
+}
+```
+
+> **Note:** If you only need to block *external* crates from constructing enum variants (and intra-crate construction is acceptable), `#[non_exhaustive]` on individual variants is a lighter alternative with no extra `pub` witness type.
+
 ---
 
 ## Encapsulation & Testing Hygiene

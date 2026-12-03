@@ -780,7 +780,8 @@ impl AddAssign<EnvPolicy> for HermeticExecContextConfig { ... }
 impl AddAssign<PathPolicy> for HermeticExecContextConfig { ... }
 ```
 
-**4. Field & Constructor Signature (`tui/src/core/script/hermetic_exec_context/context.rs`):**
+**4. Field & Constructor Signature
+(`tui/src/core/script/hermetic_exec_context/context.rs`):**
 
 ```rust
 #[derive(Debug)]
@@ -814,26 +815,27 @@ impl HermeticExecContext {
 
 #### Steps
 
-- [ ] Delete unused legacy `tui/src/core/script/environment.rs`, detach `mod environment;`
+- [x] Delete unused legacy `tui/src/core/script/environment.rs`, detach `mod environment;`
       and `pub use environment::*;` from `tui/src/core/script/mod.rs`, and update the
       `envs => ...` doctest in `tui/src/core/script/command_impl/command_run.rs` to use
       `[("PATH", "/usr/bin")]`.
-- [ ] Rename `EnvMap` -> `EnvVarTable` across `tui/src/core/`:
-    - `tui/src/core/common/type_aliases.rs`: `pub type EnvVarTable = HashMap<String, String>;`.
+- [x] Rename `EnvMap` -> `EnvVarTable` across `tui/src/core/`:
+    - `tui/src/core/common/type_aliases.rs`:
+      `pub type EnvVarTable = HashMap<String, String>;`.
     - `tui/src/core/common/os_string_ext.rs`: `VarsOsExt::into_env_var_table`,
       `test_vars_os_into_env_var_table`, local `env_vars`.
     - `tui/src/core/script/env_source/{args,core,diff,filter,parser,run_shell}.rs` and
       `conformance_tests/test_fixtures.rs`: `EnvVarTable`, `filter_env_var_table`,
       `test_filter_env_var_table`, `BaseEnv::Hermetic(EnvVarTable)`, and local `env_vars`
       bindings.
-- [ ] Rename `tui/src/core/script/hermetic_exec_context/types.rs` to
+- [x] Rename `tui/src/core/script/hermetic_exec_context/types.rs` to
       `tui/src/core/script/hermetic_exec_context/config.rs` and update
       `tui/src/core/script/hermetic_exec_context/mod.rs`
       (`mod config; pub use config::*;`).
-- [ ] In `config.rs`:
+- [x] In `config.rs`:
     - Rename `EnvState` -> `ExecEnv` with `Hermetic { home_dir, env_vars: EnvVarTable }`,
-      `Inherit { env_vars_overrides: EnvVarTable }`, and `to_env_var_table() -> EnvVarTable`
-      (updating rustdocs and intra-doc links).
+      `Inherit { env_vars_overrides: EnvVarTable }`, and
+      `to_env_var_table() -> EnvVarTable` (updating rustdocs and intra-doc links).
     - Add `pub struct HermeticExecContextConfig`
       (`#[derive(Debug, Clone, Copy, PartialEq, Eq)]`, no `Default` / `#[default]` derives
       on `EnvPolicy`, `PathPolicy`, or `HermeticExecContextConfig`).
@@ -843,42 +845,24 @@ impl HermeticExecContext {
       `Add` / `AddAssign` on `HermeticExecContextConfig`; no tuple `From` impls).
     - Add branch-targeted unit tests covering all custom `From`, `Add`, and `AddAssign`
       impls (zero derive test bloat).
-- [ ] Update `tui/src/core/script/hermetic_exec_context/context.rs`:
+- [x] Update `tui/src/core/script/hermetic_exec_context/context.rs`:
     - Rename field `pub env_state: EnvState` to `pub env: ExecEnv` and align locals
       (`env_vars`, `env_vars_overrides`).
     - Change `HermeticExecContext::try_new` to take
       `config: impl Into<HermeticExecContextConfig>`.
     - Update struct/method rustdocs, both `no_run` `# Examples` doctests, and unit tests
       to use `ctx.env`, `ExecEnv`, `EnvVarTable`, the `+` DSL, and fail-closed defaults.
-- [ ] Migrate callers in `tui/src/core/script/env_source/args.rs`,
+- [x] Migrate callers in `tui/src/core/script/env_source/args.rs`,
       `tui/src/core/script/package_manager.rs`, and
       `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
       to use `ctx.env` / `ExecEnv` / `to_env_var_table()` and pass
       `PathPolicy::BinDirAndSystem`, `EnvPolicy::Inherit`, or
       `EnvPolicy::Inherit + PathPolicy::BinDirAndSystem` to
       `HermeticExecContext::try_new`.
-- [ ] Run `./check.fish --fmt`, `./check.fish --quick`,
+- [x] Run `./check.fish --fmt`, `./check.fish --quick`,
       `cargo check -q --message-format=short --tests -p r3bl_tui -p r3bl-cmdr`, targeted
       unit/doctests, `cargo doc --no-deps -q -p r3bl_tui -p r3bl-cmdr`, and audit
       `git diff`.
-- [ ] **Mandatory manual review (Phase 10):**
-    - [ ] `tui/src/core/common/type_aliases.rs`
-    - [ ] `tui/src/core/common/os_string_ext.rs`
-    - [ ] `tui/src/core/script/environment.rs` _(deleted)_
-    - [ ] `tui/src/core/script/mod.rs`
-    - [ ] `tui/src/core/script/command_impl/command_run.rs`
-    - [ ] `tui/src/core/script/hermetic_exec_context/config.rs`
-    - [ ] `tui/src/core/script/hermetic_exec_context/mod.rs`
-    - [ ] `tui/src/core/script/hermetic_exec_context/context.rs`
-    - [ ] `tui/src/core/script/env_source/args.rs`
-    - [ ] `tui/src/core/script/env_source/core.rs`
-    - [ ] `tui/src/core/script/env_source/diff.rs`
-    - [ ] `tui/src/core/script/env_source/filter.rs`
-    - [ ] `tui/src/core/script/env_source/parser.rs`
-    - [ ] `tui/src/core/script/env_source/run_shell.rs`
-    - [ ] `tui/src/core/script/env_source/conformance_tests/test_fixtures.rs`
-    - [ ] `tui/src/core/script/package_manager.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
 
 ---
 
@@ -888,15 +872,16 @@ Verify every file modified across Phases 1 through 10 before moving this task fi
 `task/done/`:
 
 - [ ] **Production code (`tui/`):**
-    - [ ] `tui/src/core/common/type_aliases.rs`
-    - [ ] `tui/src/core/common/os_string_ext.rs`
+    - [x] `tui/src/core/common/type_aliases.rs`
+    - [x] `tui/src/core/common/os_string_ext.rs`
     - [ ] `tui/src/core/pty/pty_session/builder.rs`
     - [ ] `tui/src/core/terminal_io/capabilities/capabilities_impl.rs`
+    - [x] `tui/src/tui/mod.rs`
 - [ ] **Script execution environment (`tui/` & `cmdr/`):**
-    - [ ] `tui/src/core/script/mod.rs`
-    - [ ] `tui/src/core/script/environment.rs` _(deleted)_
+    - [x] `tui/src/core/script/mod.rs`
+    - [x] `tui/src/core/script/environment.rs` _(deleted)_
     - [ ] `tui/src/core/script/temp_dir.rs`
-    - [ ] `tui/src/core/script/command_impl/command_run.rs`
+    - [x] `tui/src/core/script/command_impl/command_run.rs`
     - [ ] `tui/src/core/script/command_impl/command_run_report.rs`
     - [ ] `tui/src/core/script/command_impl/process_execution_outcome.rs`
     - [ ] `tui/src/core/script/env_source/args.rs`
@@ -927,6 +912,8 @@ Verify every file modified across Phases 1 through 10 before moving this task fi
 - [ ] **Skills & task docs:**
     - [ ] `.agents/skills/check-code-quality/SKILL.md`
     - [ ] `.agents/skills/design-cli-args/SKILL.md`
+    - [x] `.agents/skills/design-philosophy/SKILL.md`
+    - [x] `.agents/skills/design-philosophy/patterns.md`
     - [ ] `.agents/skills/remove-crate-prefix/SKILL.md`
     - [ ] `.agents/skills/test-cross-platform/SKILL.md`
     - [ ] `.agents/skills/write-documentation/SKILL.md`

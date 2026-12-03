@@ -1,10 +1,10 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use super::EnvMap;
+use super::EnvVarTable;
 use crate::NUL_CHAR;
 
 /// Parses a null-delimited (`\0`) byte sequence of environment variables (such as output
-/// from [`env -0`]) into an [`EnvMap`].
+/// from [`env -0`]) into an [`EnvVarTable`].
 ///
 /// Each non-empty record is expected to be in the form `KEY=VALUE`. If multiple `=`
 /// characters appear, only the first `=` is used as the delimiter. Records without an `=`
@@ -28,7 +28,7 @@ use crate::NUL_CHAR;
 ///      │                     │                         │
 ///      └─────────────────────┼─────────────────────────┘
 ///                            ▼
-///                   EnvMap (FxHashMap)
+///                EnvVarTable (FxHashMap)
 ///             ┌─────────┬───────────────────┐
 ///             │ Key     │ Value             │
 ///             ├─────────┼───────────────────┤
@@ -39,10 +39,10 @@ use crate::NUL_CHAR;
 /// ```
 ///
 /// [`env -0`]: https://en.wikipedia.org/wiki/Env
-/// [`EnvMap`]: crate::EnvMap
+/// [`EnvVarTable`]: crate::EnvVarTable
 #[must_use]
-pub fn parse_env_unix(bytes: &[u8]) -> EnvMap {
-    let mut map = EnvMap::default();
+pub fn parse_env_unix(bytes: &[u8]) -> EnvVarTable {
+    let mut env_vars = EnvVarTable::default();
     let text = String::from_utf8_lossy(bytes);
 
     for record in text.split(NUL_CHAR) {
@@ -51,15 +51,15 @@ pub fn parse_env_unix(bytes: &[u8]) -> EnvMap {
         }
 
         if let Some((key, value)) = record.split_once(EQUAL_DELIM) {
-            map.insert(key.into(), value.into());
+            env_vars.insert(key.into(), value.into());
         }
     }
 
-    map
+    env_vars
 }
 
 /// Parses newline-delimited (`\r\n` or `\n`) environment output from Windows `cmd.exe`
-/// `set` into an [`EnvMap`].
+/// `set` into an [`EnvVarTable`].
 ///
 /// Each non-empty line is expected to be in the form `KEY=VALUE`.
 /// - Lines starting with `=` (such as Windows hidden drive variables like `=C:`) are
@@ -67,11 +67,11 @@ pub fn parse_env_unix(bytes: &[u8]) -> EnvMap {
 /// - The first `=` separates the key from the value.
 /// - Trailing `\r` carriage returns are stripped.
 ///
-/// [`EnvMap`]: crate::EnvMap
+/// [`EnvVarTable`]: crate::EnvVarTable
 #[cfg(any(windows, doc))]
 #[must_use]
-pub fn parse_env_windows(bytes: &[u8]) -> EnvMap {
-    let mut map = EnvMap::default();
+pub fn parse_env_windows(bytes: &[u8]) -> EnvVarTable {
+    let mut env_vars = EnvVarTable::default();
     let text = String::from_utf8_lossy(bytes);
 
     for line in text.lines() {
@@ -80,11 +80,11 @@ pub fn parse_env_windows(bytes: &[u8]) -> EnvMap {
         }
 
         if let Some((key, value)) = line.split_once(EQUAL_DELIM) {
-            map.insert(key.into(), value.into());
+            env_vars.insert(key.into(), value.into());
         }
     }
 
-    map
+    env_vars
 }
 
 /// Delimiter character (`'='`) separating environment variable keys from values.

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use super::type_aliases::EnvMap;
+use super::type_aliases::EnvVarTable;
 use std::{env::VarsOs, ffi::OsString, path::PathBuf};
 
 /// Extension trait providing zero-allocation for [`OsString`] and [`PathBuf`] containing
@@ -35,7 +35,7 @@ mod impl_os_string_ext {
 }
 
 pub trait VarsOsExt {
-    fn into_env_map(self) -> EnvMap;
+    fn into_env_var_table(self) -> EnvVarTable;
 }
 
 mod impl_vars_os_ext {
@@ -43,9 +43,11 @@ mod impl_vars_os_ext {
     use super::*;
 
     impl VarsOsExt for VarsOs {
-        fn into_env_map(self) -> EnvMap {
-            self.map(|tuple| (tuple.0.into_string_lossy(), tuple.1.into_string_lossy()))
-                .collect()
+        fn into_env_var_table(self) -> EnvVarTable {
+            self.map(|(os_str_1, os_str_2)| {
+                (os_str_1.into_string_lossy(), os_str_2.into_string_lossy())
+            })
+            .collect()
         }
     }
 }
@@ -55,13 +57,13 @@ mod tests_vars_os_ext {
     use super::*;
 
     #[test]
-    fn test_vars_os_into_env_map() {
-        let env_map: EnvMap = std::env::vars_os().into_env_map();
+    fn test_vars_os_into_env_var_table() {
+        let env_vars: EnvVarTable = std::env::vars_os().into_env_var_table();
         // Verify our iterator mapping accurately converts all keys and values.
         for (key, val) in std::env::vars_os() {
             let key_str = key.into_string_lossy();
             let val_str = val.into_string_lossy();
-            assert_eq!(env_map.get(&key_str), Some(&val_str));
+            assert_eq!(env_vars.get(&key_str), Some(&val_str));
         }
     }
 }

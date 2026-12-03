@@ -1,7 +1,7 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
 use super::{args::BaseEnv, parser};
-use crate::{ProcessExecutionOutcome, DEBUG_ENV_SOURCE, EnvMap};
+use crate::{DEBUG_ENV_SOURCE, EnvVarTable, ProcessExecutionOutcome};
 use std::{path::{Path, PathBuf},
           process::Command};
 
@@ -54,7 +54,7 @@ pub struct EnvSourceError {
 pub fn try_source_and_export_env(
     script_path: &Path,
     base_env: &BaseEnv,
-) -> Result<EnvMap, EnvSourceError> {
+) -> Result<EnvVarTable, EnvSourceError> {
     #[cfg(unix)]
     {
         try_source_and_export_env_unix(script_path, base_env)
@@ -176,7 +176,7 @@ pub fn try_source_and_export_env(
 pub fn try_source_and_export_env_unix(
     script_path: &Path,
     base_env: &BaseEnv,
-) -> Result<EnvMap, EnvSourceError> {
+) -> Result<EnvVarTable, EnvSourceError> {
     let mut cmd = Command::new("/bin/sh");
 
     // Configure hermetic initial environment if provided.
@@ -224,9 +224,9 @@ pub fn try_source_and_export_env_unix(
         ProcessExecutionOutcome::Success(out) => out,
     };
 
-    let env_map = parser::parse_env_unix(&output.stdout);
+    let env_vars = parser::parse_env_unix(&output.stdout);
 
-    Ok(env_map)
+    Ok(env_vars)
 }
 
 /// Evaluates the input using `cmd.exe` on Windows and captures the environment:
@@ -257,7 +257,7 @@ pub fn try_source_and_export_env_unix(
 pub fn try_source_and_export_env_windows(
     script_path: &Path,
     base_env: &BaseEnv,
-) -> Result<EnvMap, EnvSourceError> {
+) -> Result<EnvVarTable, EnvSourceError> {
     let mut cmd = Command::new("cmd.exe");
 
     // Configure hermetic initial environment if provided.
@@ -307,9 +307,9 @@ pub fn try_source_and_export_env_windows(
         ProcessExecutionOutcome::Success(out) => out,
     };
 
-    let env_map = parser::parse_env_windows(&output.stdout);
+    let env_vars = parser::parse_env_windows(&output.stdout);
 
-    Ok(env_map)
+    Ok(env_vars)
 }
 
 #[cfg(all(test, unix))]
@@ -327,7 +327,7 @@ mod tests_run_shell_unix {
             .unwrap();
         file.flush().unwrap();
 
-        let mut mock_env = EnvMap::default();
+        let mut mock_env = EnvVarTable::default();
         mock_env.insert("PATH".to_string(), "/usr/bin:/bin".to_string());
 
         let mutated =
@@ -351,7 +351,7 @@ mod tests_run_shell_unix {
         .unwrap();
         file.flush().unwrap();
 
-        let mut mock_env = EnvMap::default();
+        let mut mock_env = EnvVarTable::default();
         mock_env.insert("BASE_VAR".to_string(), "base_val".to_string());
         mock_env.insert("PATH".to_string(), "/usr/bin:/bin".to_string());
 
@@ -412,7 +412,7 @@ mod tests_run_shell_windows {
             .unwrap();
         file.flush().unwrap();
 
-        let mut mock_env = EnvMap::default();
+        let mut mock_env = EnvVarTable::default();
         mock_env.insert("PATH".to_string(), "C:\\Windows\\system32".to_string());
 
         let mutated =

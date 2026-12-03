@@ -87,8 +87,8 @@
 //! [`self_upgrade`]: mod@crate::self_upgrade
 
 use r3bl_tui::{EnvPolicy, HermeticExecContext, OSC_PROGRESS_END, OSC_PROGRESS_START,
-               OscSequence, PathPolicy, is_isolated_process, pc,
-               spawn_isolated_process_with, try_create_temp_dir};
+               OscSequence, is_isolated_process, pc, spawn_isolated_process_with,
+               try_create_temp_dir};
 use std::{env, ffi::OsString, fs, process::Command, sync::OnceLock};
 
 /// Scenario simulated by the mock `rustup` and `cargo` executables installed inside a
@@ -250,9 +250,7 @@ impl MockToolchain {
         // `cargo` (`<temp_dir>/bin` on Unix; `<temp_dir>/bin;<SystemRoot>\System32` on
         // Windows so ConPTY can locate `conhost.exe`, while `System32` never contains
         // `rustup.exe` or `cargo.exe`).
-        let mut exec_ctx =
-            HermeticExecContext::try_new(EnvPolicy::Inherit, PathPolicy::BinDirOnly)
-                .unwrap();
+        let mut exec_ctx = HermeticExecContext::try_new(EnvPolicy::Inherit).unwrap();
 
         // Layer 2: Quarantined `RUSTUP_HOME` and `CARGO_HOME` inside the disposable
         // temporary directory.
@@ -262,11 +260,11 @@ impl MockToolchain {
         let cargo_home = exec_ctx
             .try_create_subdir(constants::SUBDIR_CARGO_HOME)
             .unwrap();
-        exec_ctx.env_state.set(
+        exec_ctx.env.set(
             constants::ENV_VAR_KEY_RUSTUP_HOME,
             rustup_home.to_string_lossy(),
         );
-        exec_ctx.env_state.set(
+        exec_ctx.env.set(
             constants::ENV_VAR_KEY_CARGO_HOME,
             cargo_home.to_string_lossy(),
         );
@@ -278,9 +276,9 @@ impl MockToolchain {
         if self != Self::Absent {
             compile_mock_binary::install_mock_binaries(&exec_ctx);
             exec_ctx
-                .env_state
+                .env
                 .set(constants::ENV_VAR_KEY_MOCK_BEHAVIOR, self.as_str());
-            exec_ctx.env_state.set(
+            exec_ctx.env.set(
                 constants::ENV_VAR_KEY_MOCK_LOG_PATH,
                 invocations_log.to_string_lossy(),
             );
@@ -289,7 +287,7 @@ impl MockToolchain {
         // Re-enter only `test_filter` (`--exact`) inside the isolated child test binary.
         let output = spawn_isolated_process_with(test_filter, |cmd| {
             cmd.arg("--exact");
-            exec_ctx.env_state.apply_to_std_command(cmd);
+            exec_ctx.env.apply_to_std_command(cmd);
         });
 
         let stdout = String::from_utf8_lossy(&output.stdout);
