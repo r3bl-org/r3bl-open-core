@@ -71,7 +71,7 @@ multi-crate boundary constraint rather than introduced as clever macro trivia:
 
 - **Constructive, grounded engineering voice:** Write from lived experience evolving
   `r3bl-open-core` ("When we built the shared self-upgrade engine in `r3bl-cmdr`...").
-  Explain *why* naive solutions fail before presenting the final pattern.
+  Explain _why_ naive solutions fail before presenting the final pattern.
 - **Domain-agnostic framing:** Make clear that this architecture applies to any reusable
   Rust library embedded into downstream binaries (self-updaters, telemetry clients,
   logging/diagnostic banners, license/version checkers), not solely terminal tools.
@@ -136,11 +136,23 @@ discover all five workspace crates:
     2. Each binary must report its own `Cargo.toml` package name and SemVer version at
        startup and hand that identity to a dedicated background OS thread.
 - **Introduce the `r3bl-open-core` Crate Map & Codebase Anchors:** Link to the five-crate
-  workspace and the three canonical source anchors:
+  workspace and the canonical source anchors:
     - `tui/src/core/resilient_reactor_thread/rrt.rs#L368-L399`
       (`#const-expression-vs-const-declaration-vs-static-declaration`)
     - `cmdr/src/self_upgrade/upgrade_journey/upgrade_journey_macro.rs#L83-L116`
     - `cmdr/src/self_upgrade/jsonc_manifest/crate_version.rs#L86-L100`
+    - `tui/src/core/script/hermetic_exec_context/context.rs` (`HermeticExecContext` with
+      private `struct Witness;`)
+    - `tui/src/core/script/hermetic_exec_context/config.rs` (`ExecEnv` with
+      `pub struct ExecEnvWitness { _private_inner: () }`)
+    - `tui/src/core/pty/pty_session/session.rs` (`AsyncPtySession` requiring `pub` fields
+      for `tokio::select!` split-borrowing)
+    - `tui/src/core/ansi/terminal_raw_mode/raw_mode_core.rs` (`RawModeGuard` sealing a
+      zero-field RAII guard against forged `Drop` teardown)
+    - `tui/src/readline_async/modal_terminal_guard.rs` (`ModalGuardToken` capability
+      witness proving lock/pause invariants)
+    - `tui/src/core/script/temp_dir.rs` (`TempDir` counter-example where a destructive
+      `Drop` requires a private field)
 
 ### Section 2: Problem Domain
 
@@ -149,7 +161,7 @@ library/binary boundary:
 
 1. **The Library Boundary Trap (`env!` captures the wrong crate):**
     - Calling `env!("CARGO_PKG_NAME")` inside `UpgradeConfig::new()` in `r3bl-cmdr`
-      expands while compiling the *library*, permanently baking `"r3bl-cmdr"` into every
+      expands while compiling the _library_, permanently baking `"r3bl-cmdr"` into every
       dependent binary (`r3bl-rust-analyzer-mcp-server`, `r3bl-build-infra`).
 2. **Missing at Runtime (`std::env::var` cannot help):**
     - `CARGO_PKG_*` variables exist strictly during `cargo build`. Deployed binaries
@@ -174,9 +186,47 @@ Unify three Rust language mechanisms and show how `const expr` and `'static` int
       `.data`/`.bss`.
     - Why **inline `const { ... }` blocks (Rust 1.79+)** fit expression position inside a
       macro without introducing named items or global addresses.
-2. **The Witness Token Pattern:**
-    - A type (`CrateVersion`) whose very existence proves all invariants have been
-      verified, making illegal states unrepresentable at runtime.
+2. **The Witness Token Pattern (Three Roles & the 3-Tier Encapsulation Boundary):**
+    - **Validated value witness (`CrateVersion`):** A type whose very existence proves all
+      invariants have been verified at compile time, making illegal states unrepresentable
+      at runtime.
+    - **Capability / lifecycle proof witness (`ModalGuardToken`,
+      `UpgradeJourney<State>`):** A zero-sized or typestate token proving a lock hierarchy
+      or state precondition has already been satisfied before calling a gated API
+      (`exclusive_output_device`).
+    - **Zero-sized construction-sealing witness (`_witness`):** A zero-sized marker field
+      that lets a `pub struct` expose `pub` fields (preserving `tokio::select!`
+      split-borrowing across multiple `&mut` fields, declarative macro field access, and
+      zero-getter ergonomics) or a `pub enum` expose pattern-matchable variants while
+      still forcing all construction through a validating constructor (`try_new`). Walk
+      through all four Rust shapes and the encapsulation boundary:
+        - **`pub struct` (`HermeticExecContext`, `AsyncPtySession`):** Uses
+          `_witness: Witness` backed by a private `struct Witness;` (or
+          `pub(super) struct Witness;` when a sibling builder constructs it). Because
+          private struct fields are invisible outside the module, no extra `pub` type
+          leaks into the API, and unlike `#[non_exhaustive]` it seals construction
+          intra-crate as well as cross-crate.
+        - **Zero-field RAII unit guard (`RawModeGuard`, `GlobalLogFileGuard`):** Explain
+          why `pub struct RawModeGuard;` is a subtle Rust trap: a `pub` unit struct also
+          exports a public value constructor, letting any caller write
+          `drop(RawModeGuard)` and trigger `Drop` teardown without ever calling
+          `try_new()`. Adding `_witness: Witness` closes that hole completely.
+        - **`pub enum` (`ExecEnv`, `RemoteVersionCheckGate`):** Every field of a
+          `pub enum` variant is unconditionally `pub`, so a private witness type fails
+          with `E0446` (private type in public interface). Instead, use a `pub` opaque
+          witness struct with a private inner field
+          (`pub struct ExecEnvWitness { _private_inner: () }`) and a
+          `pub(super) const fn new()` constructor. Callers can name the type (satisfying
+          `E0446`) and retain exhaustive variant matching without a `_ =>` wildcard, yet
+          cannot construct a value outside the owning module.
+        - **The 3-tier boundary (when NOT to use `pub` fields + `_witness`):** Contrast
+          Tier 1 (pure data bags like `CrateVersion` or `HermeticExecContextConfig` where
+          every field combination is valid and needs no witness), Tier 2
+          (construction-time invariants + safe post-construction field access using
+          `_witness`, taking care to implement `Default` manually via `Self::new(...)`
+          instead of `#[derive(Default)]`), and Tier 3 (ongoing mutation invariants like
+          `TempDir`, where `Drop` runs `remove_dir_all` on `inner` so `inner` must stay
+          private behind `Deref` to prevent `temp_dir.inner = other_path` overwrites).
 3. **Where `const expr` and `'static` Intersect (Bridge from Part 1):**
 
 ```text
@@ -208,59 +258,126 @@ Unify three Rust language mechanisms and show how `const expr` and `'static` int
 
 ### Section 4: Solution Patterns
 
-Walk through three concrete implementation steps with verified production code from
-`r3bl-cmdr`:
+Walk through four concrete implementation steps with verified production code from
+`r3bl-cmdr` and `r3bl_tui`:
 
 1. **Subsection 4.1: Call-Site Macro Expansion (`upgrade_journey!`)**
     - Explain how `macro_rules!` expands inside the consuming binary's crate context so
       `::core::env!("CARGO_PKG_*")` binds to the binary's `Cargo.toml` with zero caller
       boilerplate (`upgrade_journey!(channel, args)`).
-    - Walk through `cmdr/src/self_upgrade/upgrade_journey/upgrade_journey_macro.rs#L83-L116`:
-      ```rust
-      #[macro_export]
-      macro_rules! upgrade_journey {
-          ($user_feedback_channel:expr, $upgrade_cli_args:expr) => {{
-              let crate_name = ::core::env!("CARGO_PKG_NAME");
+    - Walk through
+      `cmdr/src/self_upgrade/upgrade_journey/upgrade_journey_macro.rs#L83-L116`:
+        ```rust
+        #[macro_export]
+        macro_rules! upgrade_journey {
+            ($user_feedback_channel:expr, $upgrade_cli_args:expr) => {{
+                let crate_name = ::core::env!("CARGO_PKG_NAME");
 
-              // XMARK: Use const expression for compile time (witness) validation.
-              let current_version = const {
-                  $crate::CrateVersion::from_cargo_parts(
-                      ::core::env!("CARGO_PKG_VERSION_MAJOR"),
-                      ::core::env!("CARGO_PKG_VERSION_MINOR"),
-                      ::core::env!("CARGO_PKG_VERSION_PATCH"),
-                      ::core::env!("CARGO_PKG_VERSION_PRE"),
-                  )
-              };
-              ...
-          }};
-      }
-      ```
+                // XMARK: Use const expression for compile time (witness) validation.
+                let current_version = const {
+                    $crate::CrateVersion::from_cargo_parts(
+                        ::core::env!("CARGO_PKG_VERSION_MAJOR"),
+                        ::core::env!("CARGO_PKG_VERSION_MINOR"),
+                        ::core::env!("CARGO_PKG_VERSION_PATCH"),
+                        ::core::env!("CARGO_PKG_VERSION_PRE"),
+                    )
+                };
+                ...
+            }};
+        }
+        ```
 2. **Subsection 4.2: Compile-Time Validation with `const fn` & `assert!`**
     - Walk through `cmdr/src/self_upgrade/jsonc_manifest/crate_version.rs#L86-L100`:
-      ```rust
-      pub const fn from_cargo_parts(major: &str, minor: &str, patch: &str, pre: &str) -> Self {
-          assert!(
-              pre.is_empty(),
-              "CARGO_PKG_VERSION_PRE must be empty (pre-release versions are disallowed)"
-          );
-          // Const-compatible parsing using u16::from_str_radix.
-          ...
-      }
-      ```
+        ```rust
+        pub const fn from_cargo_parts(major: &str, minor: &str, patch: &str, pre: &str) -> Self {
+            assert!(
+                pre.is_empty(),
+                "CARGO_PKG_VERSION_PRE must be empty (pre-release versions are disallowed)"
+            );
+            // Const-compatible parsing using u16::from_str_radix.
+            ...
+        }
+        ```
     - Explain const-compatible parsing: why `str::parse()` and `Result::unwrap()` are
       unavailable in `const fn`, and how `u16::from_str_radix` solves it cleanly.
 3. **Subsection 4.3: Turning Runtime Panics into `cargo build` Errors**
     - Contrast developer experience:
-        - *Runtime failure:* Binary boots in production and panics on a user's machine.
-        - *Compile-time failure:* `cargo build` aborts immediately with
+        - _Runtime failure:_ Binary boots in production and panics on a user's machine.
+        - _Compile-time failure:_ `cargo build` aborts immediately with
           `"evaluation of constant value failed: CARGO_PKG_VERSION_PRE must be empty"`.
     - Show how the emitted `CrateVersion` witness token crosses `std::thread::spawn`
       cleanly because it is owned (`Send + 'static`).
+4. **Subsection 4.4: Sealing Structs, RAII Unit Guards, and Enums with Zero-Sized Witness
+   Tokens**
+    - Walk through the `r3bl_tui` implementations side by side:
+        - **`pub struct` & split-borrowing (`HermeticExecContext` in `context.rs` and
+          `AsyncPtySession` in `session.rs`):**
+            ```rust
+            #[derive(Debug)]
+            pub struct HermeticExecContext {
+                pub temp_dir: TempDir,
+                pub current_working_dir: PathBuf,
+                pub bin_dir: PathBuf,
+                pub env: ExecEnv,
+                _witness: Witness,
+            }
+
+            #[derive(Debug)]
+            struct Witness;
+            ```
+            Show why getter methods fail inside `tokio::select!` when polling
+            `&mut session.rx_output_event` and awaiting
+            `&mut session.orchestrator_task_handle` concurrently, and how `pub` fields +
+            `_witness` preserve Rust split-borrowing while replacing prose
+            `"Please do not construct this struct directly"` comments with a compile error
+            (plus why `Default` on custom-initialized structs like `DialogEngine` must
+            delegate manually to `Self::new(...)` rather than `#[derive(Default)]`).
+        - **Zero-field RAII unit guard (`RawModeGuard` in `raw_mode_core.rs`):**
+            ```rust
+            // Trap: `pub struct RawModeGuard;` lets callers run `drop(RawModeGuard)`!
+            #[derive(Debug)]
+            pub struct RawModeGuard {
+                _witness: Witness,
+            }
+            ```
+        - **`pub enum` (`tui/src/core/script/hermetic_exec_context/config.rs`):**
+            ```rust
+            #[derive(Debug)]
+            pub enum ExecEnv {
+                Hermetic {
+                    home_dir: PathBuf,
+                    env_vars: EnvVarTable,
+                    _witness: ExecEnvWitness,
+                },
+                Inherit {
+                    env_vars_overrides: EnvVarTable,
+                    _witness: ExecEnvWitness,
+                },
+            }
+
+            #[derive(Debug)]
+            pub struct ExecEnvWitness {
+                _private_inner: (),
+            }
+
+            impl ExecEnvWitness {
+                pub(super) const fn new() -> Self { Self { _private_inner: () } }
+            }
+            ```
+    - Explain why `pub struct` can hide `Witness` completely while `pub enum` requires a
+      `pub` opaque witness (`E0446`), how `_private_inner: ()` +
+      `pub(super) const fn new()` seals construction both intra-crate and cross-crate at
+      zero runtime cost, when `#[non_exhaustive]` on individual variants is a lighter
+      cross-crate-only alternative, and why `TempDir` (`Drop` calling `remove_dir_all`)
+      must instead keep `inner` private behind `Deref` so post-construction
+      `temp_dir.inner = ...` mutation is impossible.
 
 ### Section 5: Decision Reference
 
-Provide a bookmarkable comparison table of the 4 `const` / `static` constructs plus a
-short checklist of when to apply this pattern:
+Provide three bookmarkable reference tables (the 4 `const` / `static` constructs, the
+3-tier struct encapsulation matrix, and the 4-shape witness-token table covering
+`pub struct`, sibling builders, zero-field RAII guards, and `pub enum`), plus a short
+checklist of when to apply each pattern:
 
 - **Shift verification left:** Move static metadata validation from runtime startup into
   `cargo build`.
@@ -268,6 +385,13 @@ short checklist of when to apply this pattern:
   `module_path!` must bind to the consuming crate rather than the defining library.
 - **Inline `const { ... }` as zero-cost gates:** Force evaluation at compile time in
   expression position without declaring global items.
+- **Zero-sized witness tokens for construction-only invariants:** Use `_witness: Witness`
+  on `pub struct`s that need `pub` fields for split-borrowing or ergonomics, on zero-field
+  RAII guards (`RawModeGuard`) to prevent forged `Drop` calls, and via an opaque
+  `_private_inner: ()` witness on `pub enum`s (`ExecEnv`) to preserve exhaustive `match`.
+- **Private fields for ongoing mutation invariants:** Keep fields private (paired with
+  `Deref` or domain methods) whenever post-construction `instance.field = ...` mutation
+  could corrupt a value invariant (`EndpointUrl`) or destructive `Drop` (`TempDir`).
 
 ---
 
