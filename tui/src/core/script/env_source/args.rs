@@ -5,7 +5,7 @@
 //!
 //! [`try_env_source`]: super::try_env_source
 
-use crate::{EnvMap, HermeticExecContext};
+use crate::{EnvVarTable, HermeticExecContext};
 use std::process::Command;
 use strum_macros::{Display, EnumString};
 
@@ -27,36 +27,36 @@ pub enum BaseEnv {
     #[default]
     Inherit,
 
-    /// Seeds the child shell process with a hermetic environment mapping.
+    /// Seeds the child shell process with a hermetic environment variable table.
     ///
     /// The child shell process starts with only the provided variables. This is useful
     /// for testing, sandboxed execution, and hermetic environment resolution.
-    Hermetic(EnvMap),
+    Hermetic(EnvVarTable),
 }
 
 impl BaseEnv {
     /// Applies this base environment to a [`std::process::Command`].
     ///
     /// - [`BaseEnv::Hermetic`]: Clears inherited variables via [`Command::env_clear`] and
-    ///   populates only the hermetic map.
+    ///   populates only the hermetic table.
     /// - [`BaseEnv::Inherit`]: Leaves inherited variables untouched.
     pub fn apply_to_std_command(&self, cmd: &mut Command) {
-        if let Self::Hermetic(env_map) = self {
+        if let Self::Hermetic(env_vars) = self {
             cmd.env_clear();
-            cmd.envs(env_map);
+            cmd.envs(env_vars);
         }
     }
 }
 
 /// Converts a [`HermeticExecContext`]'s resolved environment into a [`BaseEnv::Hermetic`]
 /// snapshot so [`try_env_source()`] preserves both the context's `PATH` and any
-/// [`EnvState::set`] overrides.
+/// [`ExecEnv::set`] overrides.
 ///
-/// [`EnvState::set`]: crate::EnvState::set
+/// [`ExecEnv::set`]: crate::ExecEnv::set
 /// [`try_env_source()`]: crate::try_env_source
 impl From<&HermeticExecContext> for BaseEnv {
     fn from(ctx: &HermeticExecContext) -> Self {
-        Self::Hermetic(ctx.env_state.to_env_map())
+        Self::Hermetic(ctx.env.to_env_var_table())
     }
 }
 
@@ -95,12 +95,10 @@ mod tests {
 
     #[test]
     fn test_base_env_from_hermetic_exec_context_integrates_with_try_env_source() {
-        // 1. `EnvPolicy::Hermetic` passes the sanitized baseline to `try_env_source`.
-        let hermetic_ctx = HermeticExecContext::try_new(
-            EnvPolicy::Hermetic,
-            PathPolicy::BinDirAndSystem,
-        )
-        .unwrap();
+        // 1. `EnvPolicy::Hermetic` (fail-closed default) + `PathPolicy::BinDirAndSystem`
+        // passes the sanitized baseline to `try_env_source`.
+        let hermetic_ctx =
+            HermeticExecContext::try_new(PathPolicy::BinDirAndSystem).unwrap();
         #[cfg(unix)]
         let (file_name, contents) = ("profile.sh", "export HERMETIC_EXPORTED=42\n");
         #[cfg(windows)]
@@ -121,12 +119,13 @@ mod tests {
             "Expected HERMETIC_EXPORTED in dotenv output, got:\n{dotenv_out}"
         );
 
-        // 2. `EnvPolicy::Inherit` with overrides preserves `env_state.set` via
+        // 2. `EnvPolicy::Inherit + PathPolicy::BinDirAndSystem` preserves `env.set` via
         // `BaseEnv::from`.
-        let mut inherit_ctx =
-            HermeticExecContext::try_new(EnvPolicy::Inherit, PathPolicy::BinDirAndSystem)
-                .unwrap();
-        inherit_ctx.env_state.set("SEEDED_FROM_CTX", "hello");
+        let mut inherit_ctx = HermeticExecContext::try_new(
+            EnvPolicy::Inherit + PathPolicy::BinDirAndSystem,
+        )
+        .unwrap();
+        inherit_ctx.env.set("SEEDED_FROM_CTX", "hello");
         #[cfg(unix)]
         let (inherit_file, inherit_contents) = (
             "inherit.sh",

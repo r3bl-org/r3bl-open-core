@@ -16,7 +16,7 @@ pub type HashMap<K, V> = FxHashMap<K, V>;
 /// [`FxHasher`]: rustc_hash::FxHasher
 pub type HashSet<T> = FxHashSet<T>;
 
-/// Type alias for an environment variable map with fast [`FxHasher`].
+/// Type alias for an environment variable table backed by [`FxHasher`].
 ///
 /// [`FxHasher`]: rustc_hash::FxHasher
-pub type EnvMap = HashMap<String, String>;
+pub type EnvVarTable = FxHashMap<String, String>;

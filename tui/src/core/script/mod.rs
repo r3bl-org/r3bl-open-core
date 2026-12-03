@@ -10,15 +10,12 @@ mod directory_change;
 #[macro_use]
 mod temp_dir;
 
-// Attach. Crate-wide (Intra-crate).
-pub(crate) mod env_source; // Cross-folder rustdoc module link (tui/mod.rs).
-
-// Attach. Folder-local (Intra-module).
+// Attach.
 mod fs_path;
 mod crates_api;
 mod directory_create;
 mod download;
-mod environment;
+mod env_source;
 mod git;
 mod github_api;
 mod hermetic_exec_context;
@@ -33,7 +30,6 @@ pub use directory_change::*;
 pub use directory_create::*;
 pub use download::*;
 pub use env_source::*;
-pub use environment::*;
 pub use fs_path::*;
 pub use git::*;
 pub use github_api::*;

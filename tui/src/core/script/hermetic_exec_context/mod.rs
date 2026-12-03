@@ -6,10 +6,10 @@
 //! [`HermeticExecContext`]: crate::HermeticExecContext
 
 // Attach.
+mod config;
 mod constants;
 mod context;
-mod types;
 
 // Re-export.
+pub use config::*;
 pub use context::*;
-pub use types::*;

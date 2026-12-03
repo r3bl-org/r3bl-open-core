@@ -112,14 +112,14 @@ pub enum CommandRunError {
     },
 }
 
-/// This macro to create a [`TokioCommand`] that receives a set of arguments and
-/// returns it.
+/// This macro to create a [`TokioCommand`] that receives a set of arguments and returns
+/// it.
 ///
 /// # Example of command and args
 ///
 /// ```
-/// # use r3bl_tui::command;
-/// # use r3bl_tui::TokioCommand;
+/// use r3bl_tui::command;
+/// use r3bl_tui::TokioCommand;
 ///
 /// async fn run_command() {
 ///     let arg_2 = "world!";
@@ -136,11 +136,10 @@ pub enum CommandRunError {
 /// # Example of command, env, and args
 ///
 /// ```
-/// # use r3bl_tui::{command, TokioCommand, gen_path_env_vars};
+/// use r3bl_tui::{command, TokioCommand};
 ///
 /// async fn run_command() {
-///     let my_path = "/usr/bin";
-///     let env_vars = gen_path_env_vars(my_path);
+///     let env_vars = [("PATH", "/usr/bin")];
 ///     let mut command = command!(
 ///         program => "printenv",
 ///         envs => env_vars,
@@ -155,8 +154,8 @@ pub enum CommandRunError {
 /// # Examples of using the [Run] trait and [`tokio::process::Command::output()`].
 ///
 /// ```
-/// # use r3bl_tui::command;
-/// # use r3bl_tui::Run;
+/// use r3bl_tui::command;
+/// use r3bl_tui::Run;
 ///
 /// async fn run_command() {
 ///     // Example 1.

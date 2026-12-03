@@ -93,13 +93,13 @@ pub const DEBUG_VT100_PARSER: bool = false;
 /// [Resilient Reactor Thread]: crate::core::resilient_reactor_thread
 pub const DEBUG_RESILIENT_REACTOR_THREAD: bool = false;
 
-/// Controls selective warning and error logging for the [`env_source`] module.
+/// Controls selective warning and error logging for [`try_env_source`].
 ///
 /// When enabled, logs subshell process spawn failures and non-zero subshell exit
 /// statuses with captured [`stderr`].
 ///
-/// [`env_source`]: mod@crate::core::script::env_source
 /// [`stderr`]: std::io::stderr
+/// [`try_env_source`]: crate::try_env_source
 pub const DEBUG_ENV_SOURCE: bool = false;
 
 /// Controls debug logging for the [`script`] module.

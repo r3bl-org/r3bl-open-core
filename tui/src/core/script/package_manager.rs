@@ -308,7 +308,7 @@ pub fn get_package_manager() -> Option<PackageManager> { PackageManager::detect(
 #[cfg(test)]
 mod tests_package_manager {
     use super::*;
-    use crate::{EnvPolicy, HermeticExecContext, PathPolicy, is_isolated_process,
+    use crate::{EnvPolicy, HermeticExecContext, is_isolated_process,
                 spawn_isolated_process_with};
     #[cfg(unix)]
     use std::fs;
@@ -377,9 +377,7 @@ mod tests_package_manager {
         }
 
         #[cfg_attr(not(unix), allow(unused_mut))]
-        let mut exec_ctx =
-            HermeticExecContext::try_new(EnvPolicy::Inherit, PathPolicy::BinDirOnly)
-                .unwrap();
+        let mut exec_ctx = HermeticExecContext::try_new(EnvPolicy::Inherit).unwrap();
 
         #[cfg(unix)]
         let invocations_log = {
@@ -397,18 +395,18 @@ mod tests_package_manager {
             );
             exec_ctx.try_install_script("sudo", &sudo_script).unwrap();
 
-            exec_ctx.env_state.set(
+            exec_ctx.env.set(
                 PKG_MGR_INVOCATIONS_LOG_ENV_VAR,
                 log_path.to_string_lossy(),
             );
             log_path
         };
 
-        // Strictly hermetic `PATH` (`PathPolicy::BinDirOnly`) so host `sudo`, `apt`,
-        // `pacman`, or `brew` can never be invoked.
+        // Strictly hermetic `PATH` (`PathPolicy::BinDirOnly`, fail-closed default) so
+        // host `sudo`, `apt`, `pacman`, or `brew` can never be invoked.
         let output = spawn_isolated_process_with(INSTALL_NONEXISTENT_FILTER, |cmd| {
             cmd.arg("--exact");
-            exec_ctx.env_state.apply_to_std_command(cmd);
+            exec_ctx.env.apply_to_std_command(cmd);
         });
 
         let stdout = String::from_utf8_lossy(&output.stdout);
@@ -445,13 +443,11 @@ mod tests_package_manager {
             return;
         }
 
-        let exec_ctx =
-            HermeticExecContext::try_new(EnvPolicy::Inherit, PathPolicy::BinDirOnly)
-                .unwrap();
+        let exec_ctx = HermeticExecContext::try_new(EnvPolicy::Inherit).unwrap();
 
         let output = spawn_isolated_process_with(UNSUPPORTED_SYSTEM_FILTER, |cmd| {
             cmd.arg("--exact");
-            exec_ctx.env_state.apply_to_std_command(cmd);
+            exec_ctx.env.apply_to_std_command(cmd);
         });
 
         let stdout = String::from_utf8_lossy(&output.stdout);

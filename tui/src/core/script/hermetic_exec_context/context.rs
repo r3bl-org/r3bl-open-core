@@ -1,7 +1,9 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use super::{EnvPolicy, EnvState, HermeticExecContextError, PathPolicy, constants};
-use crate::{EnvMap, TempDir, TokioCommand, try_create_temp_dir, try_set_file_executable};
+use super::{EnvPolicy, ExecEnv, ExecEnvWitness, HermeticExecContextConfig, PathPolicy,
+            constants};
+use crate::{EnvVarTable, FilePermissionsError, TempDir, TempDirError, TokioCommand,
+            try_create_temp_dir, try_set_file_executable};
 use std::{env,
           ffi::OsStr,
           fs,
@@ -13,18 +15,20 @@ use std::{env,
 ///
 /// # Lifecycle
 ///
-/// 1. [`Self::try_new`] creates [`Self::temp_dir`] ([`Self::current_working_dir`],
-///    [`Self::bin_dir`], plus `home/`, `tmp/`, and Unix `xdg_*` under
-///    [`EnvPolicy::Hermetic`]) and initializes [`Self::env_state`].
+/// 1. [`Self::try_new`] takes `impl Into<HermeticExecContextConfig>` (defaulting via `()`
+///    to fail-closed [`EnvPolicy::Hermetic`] + [`PathPolicy::BinDirOnly`]), creates
+///    [`Self::temp_dir`] ([`Self::current_working_dir`], [`Self::bin_dir`], plus `home/`,
+///    `tmp/`, and Unix `xdg_*` under [`EnvPolicy::Hermetic`]), and initializes
+///    [`Self::env`].
 /// 2. Staging methods ([`Self::try_install_script`], [`Self::try_install_native_binary`],
 ///    and [`Self::try_create_subdir`]) populate files and directories inside
-///    [`Self::temp_dir`]. [`EnvState::set`] adds or overrides environment variables on
-///    [`Self::env_state`].
+///    [`Self::temp_dir`]. [`ExecEnv::set`] adds or overrides environment variables on
+///    [`Self::env`].
 /// 3. [`Self::tokio_command`] and [`Self::std_command`] copy
-///    [`Self::current_working_dir`] and [`Self::env_state`] onto a new command builder
-///    without borrowing `self`. Call [`EnvState::apply_to_std_command`] or
-///    [`EnvState::apply_to_tokio_command`] on `ctx.env_state` to stamp only the
-///    environment onto an existing command builder.
+///    [`Self::current_working_dir`] and [`Self::env`] onto a new command builder without
+///    borrowing `self`. Call [`ExecEnv::apply_to_std_command`] or
+///    [`ExecEnv::apply_to_tokio_command`] on `ctx.env` to stamp only the environment onto
+///    an existing command builder.
 /// 4. **Caller and OS:** This struct never spawns, awaits, or supervises processes. The
 ///    caller executes the configured command (for example via [`Run::run`] or
 ///    [`Command::output`]) and **must keep `ctx` in scope until the child process
@@ -41,18 +45,15 @@ use std::{env,
 ///
 /// # Examples
 ///
-/// **Direct command execution:**
+/// **Direct command execution (fail-closed `EnvPolicy::Hermetic` + system `PATH`):**
 ///
 /// ```no_run
-/// use r3bl_tui::{EnvPolicy, HermeticExecContext, PathPolicy, Run};
+/// use r3bl_tui::{HermeticExecContext, PathPolicy, Run};
 ///
 /// # async fn example() -> miette::Result<()> {
-/// let mut ctx = HermeticExecContext::try_new(
-///     EnvPolicy::Hermetic,
-///     PathPolicy::BinDirAndSystem,
-/// )?;
+/// let mut ctx = HermeticExecContext::try_new(PathPolicy::BinDirAndSystem)?;
 /// ctx.try_install_script("greet", "#!/bin/sh\necho \"hello $TARGET\"\n")?;
-/// ctx.env_state.set("TARGET", "world");
+/// ctx.env.set("TARGET", "world");
 ///
 /// // Runs in `ctx.current_working_dir` with quarantined `HOME`, `TMPDIR`, and `PATH`.
 /// let stdout = ctx.tokio_command("greet").run().await?;
@@ -62,12 +63,12 @@ use std::{env,
 /// # }
 /// ```
 ///
-/// **Isolated `cargo test` child process:**
+/// **Isolated `cargo test` child process (inherited env + fail-closed `BinDirOnly`
+/// `PATH`):**
 ///
 /// ```no_run
 /// use r3bl_tui::{
-///     EnvPolicy, HermeticExecContext, PathPolicy, is_isolated_process,
-///     spawn_isolated_process_with,
+///     EnvPolicy, HermeticExecContext, is_isolated_process, spawn_isolated_process_with,
 /// };
 ///
 /// fn test_with_hermetic_path() {
@@ -76,14 +77,12 @@ use std::{env,
 ///         return;
 ///     }
 ///
-///     let mut ctx =
-///         HermeticExecContext::try_new(EnvPolicy::Inherit, PathPolicy::BinDirOnly)
-///             .unwrap();
-///     ctx.env_state.set("MY_IPC_KEY", "1");
+///     let mut ctx = HermeticExecContext::try_new(EnvPolicy::Inherit).unwrap();
+///     ctx.env.set("MY_IPC_KEY", "1");
 ///
 ///     let output = spawn_isolated_process_with("test_with_hermetic_path", |cmd| {
 ///         cmd.arg("--exact");
-///         ctx.env_state.apply_to_std_command(cmd);
+///         ctx.env.apply_to_std_command(cmd);
 ///     });
 ///     assert!(output.status.success());
 /// }
@@ -106,8 +105,8 @@ pub struct HermeticExecContext {
     /// binaries are installed.
     pub bin_dir: PathBuf,
 
-    /// Resolved environment state built from [`EnvPolicy`] and [`PathPolicy`].
-    pub env_state: EnvState,
+    /// Resolved child-process environment built from [`HermeticExecContextConfig`].
+    pub env: ExecEnv,
 
     /// Zero-sized witness enforcing construction via [`Self::try_new`].
     _witness: Witness,
@@ -118,21 +117,75 @@ pub struct HermeticExecContext {
 #[derive(Debug)]
 struct Witness;
 
+/// Typed errors returned while constructing a [`HermeticExecContext`] or staging
+/// directories and executables inside it.
+#[derive(Debug, thiserror::Error, miette::Diagnostic)]
+pub enum HermeticExecContextError {
+    /// Failed to create the disposable [`TempDir`] container folder
+    /// ([`HermeticExecContext::temp_dir`]).
+    ///
+    /// [`TempDir`]: crate::TempDir
+    #[error("Failed to create temporary directory for hermetic execution context")]
+    CreateTempDir(#[source] TempDirError),
+
+    /// Failed to create a subdirectory inside [`HermeticExecContext::temp_dir`].
+    #[error("Failed to create directory '{}'", path.display())]
+    CreateDir {
+        /// Directory path that could not be created.
+        path: PathBuf,
+        /// Underlying OS I/O error.
+        #[source]
+        src_err: std::io::Error,
+    },
+
+    /// Failed to write a staged binary or script into [`HermeticExecContext::bin_dir`].
+    #[error("Failed to write staged file '{}'", path.display())]
+    WriteStagedFile {
+        /// Destination file path inside [`HermeticExecContext::bin_dir`].
+        path: PathBuf,
+        /// Underlying OS I/O error.
+        #[source]
+        src_err: std::io::Error,
+    },
+
+    /// Failed to mark a staged binary or script executable via
+    /// [`try_set_file_executable`].
+    ///
+    /// [`try_set_file_executable`]: crate::try_set_file_executable
+    #[error("Failed to mark staged binary '{}' executable", path.display())]
+    SetExecutable {
+        /// Staged executable path whose permissions could not be updated.
+        path: PathBuf,
+        /// Underlying file permissions error.
+        #[source]
+        src_err: FilePermissionsError,
+    },
+
+    /// Failed to join `PATH` segments via [`std::env::join_paths`].
+    #[error("Failed to join PATH entries for hermetic execution context")]
+    JoinPaths(#[source] std::env::JoinPathsError),
+}
+
 /// Construction
 impl HermeticExecContext {
     /// Creates a disposable temporary directory layout and constructs an execution
-    /// context with the explicit `env_policy` and `path_policy` policies.
+    /// context from `config`.
     ///
-    /// See [`PathPolicy`] for why `PATH` is configured separately from [`EnvPolicy`].
+    /// Accepts `()` (fail-closed [`EnvPolicy::Hermetic`] + [`PathPolicy::BinDirOnly`]), a
+    /// single [`EnvPolicy`] or [`PathPolicy`], or both combined with `+` (see
+    /// [`HermeticExecContextConfig`]).
     ///
     /// # Errors
     ///
     /// Returns [`HermeticExecContextError`] if creating the container [`TempDir`], any
     /// subdirectory, or the `PATH` string fails.
     pub fn try_new(
-        env_policy: EnvPolicy,
-        path_policy: PathPolicy,
+        config: impl Into<HermeticExecContextConfig>,
     ) -> Result<Self, HermeticExecContextError> {
+        let HermeticExecContextConfig {
+            env_policy,
+            path_policy,
+        } = config.into();
         let temp_dir =
             try_create_temp_dir().map_err(HermeticExecContextError::CreateTempDir)?;
         let current_working_dir =
@@ -140,17 +193,24 @@ impl HermeticExecContext {
         let bin_dir = Self::try_create_dir(temp_dir.join(constants::BIN_DIR_NAME))?;
         let path_val = Self::try_build_path_value(path_policy, &bin_dir)?;
 
-        let env_state = match env_policy {
+        let env = match env_policy {
             EnvPolicy::Hermetic => {
-                let (home_dir, mut env_map) =
+                let (home_dir, mut env_vars) =
                     Self::try_build_hermetic_baseline(&temp_dir)?;
-                env_map.insert(constants::ENV_KEY_PATH.to_owned(), path_val);
-                EnvState::Hermetic { home_dir, env_map }
+                env_vars.insert(constants::ENV_KEY_PATH.to_owned(), path_val);
+                ExecEnv::Hermetic {
+                    home_dir,
+                    env_vars,
+                    _witness: ExecEnvWitness::new(),
+                }
             }
             EnvPolicy::Inherit => {
-                let mut overrides = EnvMap::default();
-                overrides.insert(constants::ENV_KEY_PATH.to_owned(), path_val);
-                EnvState::Inherit { overrides }
+                let mut env_vars_overrides = EnvVarTable::default();
+                env_vars_overrides.insert(constants::ENV_KEY_PATH.to_owned(), path_val);
+                ExecEnv::Inherit {
+                    env_vars_overrides,
+                    _witness: ExecEnvWitness::new(),
+                }
             }
         };
 
@@ -158,7 +218,7 @@ impl HermeticExecContext {
             temp_dir,
             current_working_dir,
             bin_dir,
-            env_state,
+            env,
             _witness: Witness,
         })
     }
@@ -215,7 +275,7 @@ impl HermeticExecContext {
 /// Creating Commands
 impl HermeticExecContext {
     /// Creates a [`TokioCommand`] configured with
-    /// `current_dir(&self.current_working_dir)` and [`Self::env_state`] (ready for
+    /// `current_dir(&self.current_working_dir)` and [`Self::env`] (ready for
     /// [`Run::run`]).
     ///
     /// [`Run::run`]: crate::Run::run
@@ -223,17 +283,17 @@ impl HermeticExecContext {
     pub fn tokio_command(&self, program: impl AsRef<OsStr>) -> TokioCommand {
         let mut cmd = TokioCommand::new(program);
         cmd.current_dir(&self.current_working_dir);
-        self.env_state.apply_to_tokio_command(&mut cmd);
+        self.env.apply_to_tokio_command(&mut cmd);
         cmd
     }
 
     /// Creates a [`std::process::Command`] configured with
-    /// `current_dir(&self.current_working_dir)` and [`Self::env_state`].
+    /// `current_dir(&self.current_working_dir)` and [`Self::env`].
     #[must_use]
     pub fn std_command(&self, program: impl AsRef<OsStr>) -> Command {
         let mut cmd = Command::new(program);
         cmd.current_dir(&self.current_working_dir);
-        self.env_state.apply_to_std_command(&mut cmd);
+        self.env.apply_to_std_command(&mut cmd);
         cmd
     }
 }
@@ -280,10 +340,10 @@ impl HermeticExecContext {
 
     fn try_build_hermetic_baseline(
         temp_dir: &TempDir,
-    ) -> Result<(PathBuf, EnvMap), HermeticExecContextError> {
+    ) -> Result<(PathBuf, EnvVarTable), HermeticExecContextError> {
         let home_dir = Self::try_create_dir(temp_dir.join(constants::HOME_DIR_NAME))?;
         let tmp_dir = Self::try_create_dir(temp_dir.join(constants::TMP_DIR_NAME))?;
-        let mut env_map = EnvMap::default();
+        let mut env_vars = EnvVarTable::default();
 
         #[cfg(unix)]
         {
@@ -294,31 +354,31 @@ impl HermeticExecContext {
             let xdg_cache =
                 Self::try_create_dir(temp_dir.join(constants::XDG_CACHE_DIR_NAME))?;
 
-            env_map.insert(
+            env_vars.insert(
                 constants::ENV_KEY_HOME.to_owned(),
                 home_dir.to_string_lossy().into_owned(),
             );
-            env_map.insert(
+            env_vars.insert(
                 constants::ENV_KEY_TMPDIR.to_owned(),
                 tmp_dir.to_string_lossy().into_owned(),
             );
-            env_map.insert(
+            env_vars.insert(
                 constants::ENV_KEY_XDG_CONFIG_HOME.to_owned(),
                 xdg_config.to_string_lossy().into_owned(),
             );
-            env_map.insert(
+            env_vars.insert(
                 constants::ENV_KEY_XDG_DATA_HOME.to_owned(),
                 xdg_data.to_string_lossy().into_owned(),
             );
-            env_map.insert(
+            env_vars.insert(
                 constants::ENV_KEY_XDG_CACHE_HOME.to_owned(),
                 xdg_cache.to_string_lossy().into_owned(),
             );
-            env_map.insert(
+            env_vars.insert(
                 constants::ENV_KEY_USER.to_owned(),
                 constants::HERMETIC_USER_VALUE.to_owned(),
             );
-            env_map.insert(
+            env_vars.insert(
                 constants::ENV_KEY_LOGNAME.to_owned(),
                 constants::HERMETIC_USER_VALUE.to_owned(),
             );
@@ -338,25 +398,25 @@ impl HermeticExecContext {
                 .unwrap_or_else(|_| constants::WINDOWS_DEFAULT_PATHEXT.to_owned());
             let tmp_str = tmp_dir.to_string_lossy().into_owned();
 
-            env_map.insert(
+            env_vars.insert(
                 constants::ENV_KEY_USERPROFILE.to_owned(),
                 home_dir.to_string_lossy().into_owned(),
             );
-            env_map.insert(constants::ENV_KEY_TEMP.to_owned(), tmp_str.clone());
-            env_map.insert(constants::ENV_KEY_TMP.to_owned(), tmp_str);
-            env_map.insert(
+            env_vars.insert(constants::ENV_KEY_TEMP.to_owned(), tmp_str.clone());
+            env_vars.insert(constants::ENV_KEY_TMP.to_owned(), tmp_str);
+            env_vars.insert(
                 constants::ENV_KEY_USERNAME.to_owned(),
                 constants::HERMETIC_USER_VALUE.to_owned(),
             );
-            env_map.insert(
+            env_vars.insert(
                 constants::ENV_KEY_SYSTEM_ROOT.to_owned(),
                 system_root.to_string_lossy().into_owned(),
             );
-            env_map.insert(constants::ENV_KEY_COMSPEC.to_owned(), comspec);
-            env_map.insert(constants::ENV_KEY_PATHEXT.to_owned(), pathext);
+            env_vars.insert(constants::ENV_KEY_COMSPEC.to_owned(), comspec);
+            env_vars.insert(constants::ENV_KEY_PATHEXT.to_owned(), pathext);
         }
 
-        Ok((home_dir, env_map))
+        Ok((home_dir, env_vars))
     }
 
     fn try_build_path_value(
@@ -423,53 +483,31 @@ mod tests {
     fn test_hermetic_bin_dir_and_system_isolates_dirs_and_clears_ambient_env() {
         let temp_path: PathBuf;
         {
-            let mut ctx = HermeticExecContext::try_new(
-                EnvPolicy::Hermetic,
-                PathPolicy::BinDirAndSystem,
-            )
-            .unwrap();
-            ctx.env_state.set("TEST_INIT_KEY", "init_val");
+            let mut ctx =
+                HermeticExecContext::try_new(PathPolicy::BinDirAndSystem).unwrap();
+            ctx.env.set("TEST_INIT_KEY", "init_val");
 
             temp_path = ctx.temp_dir.to_path_buf();
             assert!(ctx.current_working_dir.is_dir());
             assert!(ctx.bin_dir.is_dir());
             assert!(matches!(
-                &ctx.env_state,
-                EnvState::Hermetic { home_dir, .. } if home_dir.is_dir()
+                &ctx.env,
+                ExecEnv::Hermetic { home_dir, .. } if home_dir.is_dir()
             ));
 
-            ctx.env_state.set("TEST_POST_KEY", "post_val");
+            ctx.env.set("TEST_POST_KEY", "post_val");
 
-            // Verify `std_command` and `tokio_command` clear inherited ambient env
-            // (`None` tombstone entries in `get_envs` or cleared table) and populate
-            // `EnvState::Hermetic` entries on all platforms.
-            let hermetic_std_cmd = ctx.std_command("dummy");
-            let hermetic_tokio_cmd = ctx.tokio_command("dummy");
-            for cmd_envs in [
-                collect_cmd_envs(&hermetic_std_cmd),
-                collect_cmd_envs(hermetic_tokio_cmd.as_std()),
-            ] {
-                assert!(cmd_envs.contains(&(
-                    "TEST_INIT_KEY".to_owned(),
-                    Some("init_val".to_owned())
-                )));
-                assert!(cmd_envs.contains(&(
-                    "TEST_POST_KEY".to_owned(),
-                    Some("post_val".to_owned())
-                )));
-            }
-
-            let env_map = ctx.env_state.to_env_map();
+            let env_vars = ctx.env.to_env_var_table();
             assert_eq!(
-                env_map.get("TEST_INIT_KEY").map(String::as_str),
+                env_vars.get("TEST_INIT_KEY").map(String::as_str),
                 Some("init_val")
             );
             assert_eq!(
-                env_map.get("TEST_POST_KEY").map(String::as_str),
+                env_vars.get("TEST_POST_KEY").map(String::as_str),
                 Some("post_val")
             );
 
-            let path_val = env_map
+            let path_val = env_vars
                 .get(constants::ENV_KEY_PATH)
                 .unwrap_or_else(|| panic!("Expected PATH in hermetic baseline"));
             let path_entries: Vec<PathBuf> = env::split_paths(path_val).collect();
@@ -485,11 +523,11 @@ mod tests {
                     ]
                 );
                 assert_eq!(
-                    env_map.get(constants::ENV_KEY_USER).map(String::as_str),
+                    env_vars.get(constants::ENV_KEY_USER).map(String::as_str),
                     Some(constants::HERMETIC_USER_VALUE)
                 );
                 assert_eq!(
-                    env_map.get(constants::ENV_KEY_LOGNAME).map(String::as_str),
+                    env_vars.get(constants::ENV_KEY_LOGNAME).map(String::as_str),
                     Some(constants::HERMETIC_USER_VALUE)
                 );
                 for key in [
@@ -500,7 +538,7 @@ mod tests {
                     constants::ENV_KEY_XDG_CACHE_HOME,
                 ] {
                     assert!(
-                        env_map.get(key).is_some_and(|dir| Path::new(dir).is_dir()),
+                        env_vars.get(key).is_some_and(|dir| Path::new(dir).is_dir()),
                         "Expected existing quarantined directory for {key}"
                     );
                 }
@@ -515,7 +553,9 @@ mod tests {
                     vec![ctx.bin_dir.clone(), system32, system_root]
                 );
                 assert_eq!(
-                    env_map.get(constants::ENV_KEY_USERNAME).map(String::as_str),
+                    env_vars
+                        .get(constants::ENV_KEY_USERNAME)
+                        .map(String::as_str),
                     Some(constants::HERMETIC_USER_VALUE)
                 );
                 for key in [
@@ -524,7 +564,7 @@ mod tests {
                     constants::ENV_KEY_TMP,
                 ] {
                     assert!(
-                        env_map.get(key).is_some_and(|dir| Path::new(dir).is_dir()),
+                        env_vars.get(key).is_some_and(|dir| Path::new(dir).is_dir()),
                         "Expected existing quarantined directory for {key}"
                     );
                 }
@@ -534,7 +574,7 @@ mod tests {
                     constants::ENV_KEY_PATHEXT,
                 ] {
                     assert!(
-                        env_map.get(key).is_some_and(|val| !val.is_empty()),
+                        env_vars.get(key).is_some_and(|val| !val.is_empty()),
                         "Expected non-empty baseline env var {key}"
                     );
                 }
@@ -545,16 +585,35 @@ mod tests {
         assert!(!temp_path.exists());
     }
 
+    #[test]
+    fn test_hermetic_command_builders_populate_env_on_all_platforms() {
+        let mut ctx = HermeticExecContext::try_new(()).unwrap();
+        ctx.env.set("TEST_INIT_KEY", "init_val");
+        ctx.env.set("TEST_POST_KEY", "post_val");
+
+        let hermetic_std_cmd = ctx.std_command("dummy");
+        let hermetic_tokio_cmd = ctx.tokio_command("dummy");
+        for cmd_envs in [
+            collect_cmd_envs(&hermetic_std_cmd),
+            collect_cmd_envs(hermetic_tokio_cmd.as_std()),
+        ] {
+            assert!(
+                cmd_envs
+                    .contains(&("TEST_INIT_KEY".to_owned(), Some("init_val".to_owned())))
+            );
+            assert!(
+                cmd_envs
+                    .contains(&("TEST_POST_KEY".to_owned(), Some("post_val".to_owned())))
+            );
+        }
+    }
+
     #[cfg(unix)]
     #[tokio::test]
     async fn test_staged_script_executes_in_current_working_dir_without_mutating_process_cwd()
      {
         let parent_cwd_before = env::current_dir().unwrap();
-        let ctx = HermeticExecContext::try_new(
-            EnvPolicy::Hermetic,
-            PathPolicy::BinDirAndSystem,
-        )
-        .unwrap();
+        let ctx = HermeticExecContext::try_new(PathPolicy::BinDirAndSystem).unwrap();
 
         ctx.try_install_script(
             "my-tool",
@@ -565,12 +624,12 @@ mod tests {
         let stdout_bytes = ctx.tokio_command("my-tool").run().await.unwrap();
         let stdout = String::from_utf8(stdout_bytes).unwrap();
         let expected_cwd = fs::canonicalize(&ctx.current_working_dir).unwrap();
-        let EnvState::Hermetic {
+        let ExecEnv::Hermetic {
             home_dir: ref expected_home,
             ..
-        } = ctx.env_state
+        } = ctx.env
         else {
-            panic!("Expected EnvState::Hermetic");
+            panic!("Expected ExecEnv::Hermetic");
         };
 
         assert!(
@@ -592,14 +651,12 @@ mod tests {
 
     #[test]
     fn test_inherit_policy_with_bin_dir_only_path_and_command_builders() {
-        let mut ctx =
-            HermeticExecContext::try_new(EnvPolicy::Inherit, PathPolicy::BinDirOnly)
-                .unwrap();
-        ctx.env_state.set("CUSTOM_KEY", "val");
+        let mut ctx = HermeticExecContext::try_new(EnvPolicy::Inherit).unwrap();
+        ctx.env.set("CUSTOM_KEY", "val");
 
-        assert!(matches!(ctx.env_state, EnvState::Inherit { .. }));
+        assert!(matches!(ctx.env, ExecEnv::Inherit { .. }));
 
-        ctx.env_state.set("EXTRA_KEY", "extra");
+        ctx.env.set("EXTRA_KEY", "extra");
 
         // Verify both `std_command` and `tokio_command` stamp `current_working_dir` and
         // overrides.
@@ -615,14 +672,13 @@ mod tests {
             Some(ctx.current_working_dir.as_path())
         );
 
-        // Verify `EnvState` command stampers preserve an unset current working directory.
+        // Verify `ExecEnv` command stampers preserve an unset current working directory.
         let mut env_only_std_cmd = Command::new("dummy");
-        ctx.env_state.apply_to_std_command(&mut env_only_std_cmd);
+        ctx.env.apply_to_std_command(&mut env_only_std_cmd);
         assert_eq!(env_only_std_cmd.get_current_dir(), None);
 
         let mut env_only_tokio_cmd = TokioCommand::new("dummy");
-        ctx.env_state
-            .apply_to_tokio_command(&mut env_only_tokio_cmd);
+        ctx.env.apply_to_tokio_command(&mut env_only_tokio_cmd);
         assert_eq!(env_only_tokio_cmd.as_std().get_current_dir(), None);
 
         for envs in [
@@ -655,11 +711,7 @@ mod tests {
 
     #[test]
     fn test_create_subdir_and_stage_native_binary_and_error_branches() {
-        let ctx = HermeticExecContext::try_new(
-            EnvPolicy::Hermetic,
-            PathPolicy::BinDirAndSystem,
-        )
-        .unwrap();
+        let ctx = HermeticExecContext::try_new(()).unwrap();
 
         // `try_create_subdir` creates nested directories relative to `temp_dir`.
         let nested_dir = ctx.try_create_subdir("nested/sub").unwrap();

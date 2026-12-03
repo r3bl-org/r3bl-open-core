@@ -3,7 +3,7 @@
 use super::{args::{BaseEnv, OutputFormat},
             diff,
             run_shell::{EnvSourceError, try_source_and_export_env}};
-pub use crate::EnvMap;
+pub use crate::EnvVarTable;
 use crate::VarsOsExt;
 use std::{env::vars_os, path::PathBuf};
 
@@ -65,10 +65,11 @@ use std::{env::vars_os, path::PathBuf};
 ///
 /// 1. Shell Execution & Env Capture: Runs a shell command in an isolated child process
 ///    (`sh` on POSIX, `cmd.exe` on Windows) to evaluate the script file, and parses the
-///    captured environment output into an [`EnvMap`] (see [`try_source_and_export_env`]).
+///    captured environment output into an [`EnvVarTable`] (see
+///    [`try_source_and_export_env`]).
 /// 2. Diff Computation: Computes additions, modifications, and deletions against the
 ///    initial environment ([`BaseEnv`]), filtering out internal shell variables (see
-///    [`diff::compute_env_diff`] and [`filter_env_map`]).
+///    [`diff::compute_env_diff`] and [`filter_env_var_table`]).
 /// 3. Serialization: Formats the diff into [`source`]-able commands for the target shell
 ///    ([Fish], [PowerShell]) or structured data formats ([JSON], [dotenv]) (see
 ///    [`diff::format_env_diff`]).
@@ -90,10 +91,10 @@ use std::{env::vars_os, path::PathBuf};
 /// ## Sourcing with a Hermetic Initial Environment
 ///
 /// ```no_run
-/// use r3bl_tui::{BaseEnv, EnvMap, OutputFormat, ok, try_env_source};
+/// use r3bl_tui::{BaseEnv, EnvVarTable, OutputFormat, ok, try_env_source};
 ///
 /// fn example() -> miette::Result<()> {
-///     let mut mock_initial = EnvMap::default();
+///     let mut mock_initial = EnvVarTable::default();
 ///     mock_initial.insert("PATH".to_string(), "/usr/bin:/bin".to_string());
 ///     let output = try_env_source(
 ///         "~/.profile", OutputFormat::Fish, BaseEnv::Hermetic(mock_initial)
@@ -111,8 +112,8 @@ use std::{env::vars_os, path::PathBuf};
 /// [`bass`]: https://github.com/edc/bass
 /// [`diff::compute_env_diff`]: super::diff::compute_env_diff
 /// [`diff::format_env_diff`]: super::diff::format_env_diff
-/// [`EnvMap`]: crate::EnvMap
-/// [`filter_env_map`]: crate::filter_env_map
+/// [`EnvVarTable`]: crate::EnvVarTable
+/// [`filter_env_var_table`]: crate::filter_env_var_table
 /// [`Invoke-Environment`]: https://github.com/nightroman/PowerShelf
 /// [`OutputFormat::Dotenv`]: crate::OutputFormat::Dotenv
 /// [`OutputFormat::Fish`]: crate::OutputFormat::Fish
@@ -135,8 +136,8 @@ pub fn try_env_source(
 
     // This is not the first statement in this function so as not to clone base_env.
     let initial_env = match base_env {
-        BaseEnv::Hermetic(env_map) => env_map,
-        BaseEnv::Inherit => vars_os().into_env_map(),
+        BaseEnv::Hermetic(env_vars) => env_vars,
+        BaseEnv::Inherit => vars_os().into_env_var_table(),
     };
 
     let diff = diff::compute_env_diff(initial_env, mutated_env, output_format);
