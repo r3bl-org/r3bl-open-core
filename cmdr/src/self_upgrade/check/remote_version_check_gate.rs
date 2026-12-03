@@ -44,6 +44,10 @@ pub enum RemoteVersionCheckGate {
         /// Cooldown window during which [`Self::try_check_gate_status`] returns
         /// [`GateStatus::ClosedForCooldown`].
         duration: Duration,
+
+        /// Opaque witness enforcing construction via [`Self::try_new`] or
+        /// [`Self::new_temp_dir`].
+        _witness: GateWitness,
     },
 
     /// Gate is disabled: performs no disk reads or writes and always reports
@@ -52,6 +56,18 @@ pub enum RemoteVersionCheckGate {
     /// Used in production when [`dirs::cache_dir`] is unavailable (for example, minimal
     /// containers) and in deterministic unit tests.
     Disabled,
+}
+
+/// Zero-sized opaque witness token preventing direct construction of
+/// [`RemoteVersionCheckGate::Enabled`] outside [`RemoteVersionCheckGate::try_new`] and
+/// [`RemoteVersionCheckGate::new_temp_dir`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GateWitness {
+    _private_inner: (),
+}
+
+impl GateWitness {
+    const fn new() -> Self { Self { _private_inner: () } }
 }
 
 impl RemoteVersionCheckGate {
@@ -71,7 +87,11 @@ impl RemoteVersionCheckGate {
         let dir = r3bl_file_paths::cache::try_get_crate_cache_dir(crate_name)?;
         let duration =
             maybe_duration.unwrap_or(manifest_timeouts::DEFERRED_CHECK_COOLDOWN_DELAY);
-        Some(Self::Enabled { dir, duration })
+        Some(Self::Enabled {
+            dir,
+            duration,
+            _witness: GateWitness::new(),
+        })
     }
 
     /// Touches (creates or updates [`mtime`] on) the 0-byte "cooldown timestamp" file so
@@ -156,7 +176,7 @@ impl RemoteVersionCheckGate {
     /// [`stat`]: https://en.wikipedia.org/wiki/Stat_(Unix)
     pub fn try_check_gate_status(&self) -> Result<GateStatus, GateStatusError> {
         // Early return if disabled.
-        let Self::Enabled { dir, duration } = self else {
+        let Self::Enabled { dir, duration, .. } = self else {
             return Ok(GateStatus::Open);
         };
 
@@ -223,6 +243,7 @@ impl RemoteVersionCheckGate {
         Self::Enabled {
             dir: dir.as_path_buf(),
             duration,
+            _witness: GateWitness::new(),
         }
     }
 
@@ -239,7 +260,7 @@ impl RemoteVersionCheckGate {
     ///
     /// [`mtime`]: https://en.wikipedia.org/wiki/MAC_times
     pub fn backdate_timestamp_file_for_testing(&self) {
-        let Self::Enabled { dir, duration } = self else {
+        let Self::Enabled { dir, duration, .. } = self else {
             panic!(
                 "backdate_timestamp_file_for_testing requires RemoteVersionCheckGate::Enabled"
             );

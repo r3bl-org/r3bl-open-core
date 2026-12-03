@@ -76,7 +76,7 @@ pub fn try_initialize_logging_global(
 
     // Early return if the level filter is off.
     if matches!(config.get_level_filter(), tracing_core::LevelFilter::OFF) {
-        return ok!(GlobalLogFileGuard);
+        return ok!(GlobalLogFileGuard::new());
     }
 
     // Try to initialize the tracing system w/ (rolling) file log output.

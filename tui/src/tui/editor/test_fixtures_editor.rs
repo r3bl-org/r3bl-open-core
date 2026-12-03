@@ -48,10 +48,9 @@ pub(crate) mod mock_real_objects_for_editor { // Shared editor test mocks used b
             ..Default::default()
         };
         let current_box: PartialFlexBox = (&flex_box).into();
-        EditorEngine {
-            current_box,
-            ..Default::default()
-        }
+        let mut engine = EditorEngine::default();
+        engine.current_box = current_box;
+        engine
     }
 
     #[must_use]
@@ -64,10 +63,9 @@ pub(crate) mod mock_real_objects_for_editor { // Shared editor test mocks used b
             ..Default::default()
         };
         let current_box: PartialFlexBox = (&flex_box).into();
-        EditorEngine {
-            current_box,
-            ..Default::default()
-        }
+        let mut engine = EditorEngine::default();
+        engine.current_box = current_box;
+        engine
     }
 }
 

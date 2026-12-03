@@ -632,7 +632,14 @@ pub struct RRT<W: RRTWorker> {
     /// [monitor]: https://en.wikipedia.org/wiki/Monitor_(synchronization)
     /// [zombie interrupt bug]: super#the-zombie-interrupt-bug
     pub shared_state: LazyLock<Arc<ThreadLifecycleMonitor<W>>>,
+
+    /// Zero-sized witness enforcing construction via [`Self::new`].
+    _witness: Witness,
 }
+
+/// Zero-sized private token preventing struct-literal construction of [`RRT`] outside
+/// [`RRT::new`].
+struct Witness;
 
 impl<W: RRTWorker> Default for RRT<W> {
     fn default() -> Self { Self::new() }
@@ -669,6 +676,7 @@ impl<W: RRTWorker> RRT<W> {
             shared_state: LazyLock::new(|| {
                 Arc::new(ThreadLifecycleMonitor::new(ThreadState::Stopped))
             }),
+            _witness: Witness,
         }
     }
 

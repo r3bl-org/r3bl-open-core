@@ -152,7 +152,7 @@ mod tests {
             default_journey.get_config().get_upgrade_policy(),
             UpgradePolicy::default()
         );
-        assert_eq2!(default_journey.get_state(), &NotStarted);
+        assert!(matches!(default_journey.get_state(), NotStarted { .. }));
 
         let immediate_journey =
             upgrade_journey!(UserFeedbackChannel::Stderr, immediate_args);

@@ -25,3 +25,8 @@ pub use state_machine::*;
 pub use up_to_date::*;
 pub use upgrade_available::*;
 pub use upgrading::*;
+
+/// Zero-sized module-private token preventing direct construction of standalone
+/// [`UpgradeJourney`] typestate payloads outside this module.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Witness;

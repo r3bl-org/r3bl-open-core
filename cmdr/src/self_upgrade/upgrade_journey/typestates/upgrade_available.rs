@@ -1,6 +1,6 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use super::{StateMarker, Upgrading};
+use super::{StateMarker, Upgrading, Witness};
 use crate::{CrateMetadata, EndpointUrl, UpgradeActionOnExit, UpgradeJourney};
 
 /// Typestate when an [`UpgradeStrategy::Deferred`] check found
@@ -28,6 +28,9 @@ pub struct UpgradeAvailable {
 
     /// Base URL for downloading pre-compiled binary release archives from the manifest.
     pub binaries_release_base_url: EndpointUrl,
+
+    /// Zero-sized witness enforcing construction inside `typestates`.
+    pub(super) _witness: Witness,
 }
 impl StateMarker for UpgradeAvailable {}
 
@@ -39,6 +42,7 @@ impl UpgradeJourney<UpgradeAvailable> {
             state: Upgrading {
                 metadata: self.state.metadata,
                 binaries_release_base_url: self.state.binaries_release_base_url,
+                _witness: Witness,
             },
         }
     }

@@ -101,7 +101,7 @@ pub fn run_worker_loop<W: RRTWorker>(
     sender: BroadcastSender<W::Output>,
     shared_state: Arc<ThreadLifecycleMonitor<W>>,
 ) {
-    let _guard: TerminationGuard<W> = shared_state.clone().into();
+    let _guard: TerminationGuard<W> = TerminationGuard::new(shared_state.clone());
 
     DEBUG_RESILIENT_REACTOR_THREAD.then(|| {
         tracing::info!(message = "RRT: run_worker_loop() started.");

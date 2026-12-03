@@ -5,7 +5,7 @@ use super::{super::{DeferredCheckHandle, DeferredUpgradeOutcome,
                     per_process_start_latch::{PerProcessStartLatch, StartClaimStatus},
                     thread_runner::ThreadRunner},
             CheckFailedError, Checking, Disabled, ImmediateCheckOutcome, Skipped,
-            StateMarker};
+            StateMarker, Witness};
 use crate::{DEBUG_SELF_UPGRADE, GateStatus, UpgradeActionOnExit, UpgradeConfig,
             UpgradeJourney, UpgradePolicy, UpgradeStrategy,
             format_already_up_to_date_msg, format_upgrade_failed_retry_msg,
@@ -87,8 +87,11 @@ use crate::{DEBUG_SELF_UPGRADE, GateStatus, UpgradeActionOnExit, UpgradeConfig,
 /// [`UpgradeStrategy::Immediate`]: crate::self_upgrade::UpgradeStrategy::Immediate
 /// [`UpgradeStrategy`]: crate::self_upgrade::UpgradeStrategy
 /// [Control Plane]: mod@crate::self_upgrade#control-plane-vs-execution-plane
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct NotStarted;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NotStarted {
+    /// Zero-sized witness enforcing construction inside `typestates`.
+    pub(super) _witness: Witness,
+}
 impl StateMarker for NotStarted {}
 
 impl UpgradeJourney<NotStarted> {
@@ -105,7 +108,7 @@ impl UpgradeJourney<NotStarted> {
     pub fn new(config: UpgradeConfig) -> Self {
         Self {
             config,
-            state: NotStarted,
+            state: NotStarted { _witness: Witness },
         }
     }
 
@@ -226,7 +229,7 @@ impl UpgradeJourney<NotStarted> {
     pub(in crate::self_upgrade) fn into_disabled(self) -> UpgradeJourney<Disabled> {
         UpgradeJourney {
             config: self.config,
-            state: Disabled,
+            state: Disabled { _witness: Witness },
         }
     }
 
@@ -234,7 +237,7 @@ impl UpgradeJourney<NotStarted> {
     pub(in crate::self_upgrade) fn into_skipped(self) -> UpgradeJourney<Skipped> {
         UpgradeJourney {
             config: self.config,
-            state: Skipped,
+            state: Skipped { _witness: Witness },
         }
     }
 
@@ -245,7 +248,10 @@ impl UpgradeJourney<NotStarted> {
     ) -> UpgradeJourney<Checking> {
         UpgradeJourney {
             config: self.config,
-            state: Checking { strategy },
+            state: Checking {
+                strategy,
+                _witness: Witness,
+            },
         }
     }
 

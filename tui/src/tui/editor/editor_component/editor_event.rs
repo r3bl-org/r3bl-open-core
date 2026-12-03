@@ -577,7 +577,7 @@ impl EditorEvent {
 
 #[cfg(test)]
 mod tests {
-    use crate::{CaretDirection, DEFAULT_SYN_HI_FILE_EXT, EditorBuffer, EditorEngine,
+    use crate::{CaretDirection, DEFAULT_SYN_HI_FILE_EXT, EditorBuffer,
                 EditorEngineConfig, EditorEvent, FileExtensionToken, LineMode,
                 SelectionAction, c_caret, c_col, c_row, c_sel_line,
                 clipboard_test_fixtures::TestClipboard,
@@ -589,12 +589,10 @@ mod tests {
         // multiline true.
         let mut buffer =
             EditorBuffer::new_empty(FileExtensionToken(DEFAULT_SYN_HI_FILE_EXT));
-        let mut engine: EditorEngine = EditorEngine {
-            config_options: EditorEngineConfig {
-                multiline_mode: LineMode::MultiLine,
-                ..Default::default()
-            },
-            ..mock_real_objects_for_editor::make_editor_engine()
+        let mut engine = mock_real_objects_for_editor::make_editor_engine();
+        engine.config_options = EditorEngineConfig {
+            multiline_mode: LineMode::MultiLine,
+            ..Default::default()
         };
 
         // Insert "abc\nab\na".
@@ -637,12 +635,10 @@ mod tests {
         // multiline false.
         let mut buffer =
             EditorBuffer::new_empty(FileExtensionToken(DEFAULT_SYN_HI_FILE_EXT));
-        let mut engine: EditorEngine = EditorEngine {
-            config_options: EditorEngineConfig {
-                multiline_mode: LineMode::SingleLine,
-                ..Default::default()
-            },
-            ..mock_real_objects_for_editor::make_editor_engine()
+        let mut engine = mock_real_objects_for_editor::make_editor_engine();
+        engine.config_options = EditorEngineConfig {
+            multiline_mode: LineMode::SingleLine,
+            ..Default::default()
         };
 
         // Insert "abc\nab\na".

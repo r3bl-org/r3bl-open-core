@@ -35,7 +35,14 @@ pub struct PtyTestWatchdog {
     ///
     /// [struct docs]: Self
     pub cancelled: Arc<AtomicBool>,
+
+    /// Zero-sized witness enforcing construction via [`Self::new`].
+    _witness: Witness,
 }
+
+/// Zero-sized private token preventing struct-literal construction of
+/// [`PtyTestWatchdog`] outside [`PtyTestWatchdog::new`].
+struct Witness;
 
 impl PtyTestWatchdog {
     /// See the [struct docs] for details.
@@ -57,7 +64,10 @@ impl PtyTestWatchdog {
             }
         });
 
-        Self { cancelled }
+        Self {
+            cancelled,
+            _witness: Witness,
+        }
     }
 }
 

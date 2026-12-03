@@ -41,7 +41,15 @@ pub struct RustAnalyzerMCPServer {
 
     /// Canonical workspace root directory.
     pub workspace_root: PathBuf,
+
+    /// Zero-sized witness enforcing construction via [`Self::new`].
+    _witness: Witness,
 }
+
+/// Zero-sized private token preventing struct-literal construction of
+/// [`RustAnalyzerMCPServer`] outside [`RustAnalyzerMCPServer::new`].
+#[derive(Debug)]
+struct Witness;
 
 impl RustAnalyzerMCPServer {
     /// One-shot helper to create and enter the main server event loop immediately.
@@ -64,6 +72,7 @@ impl RustAnalyzerMCPServer {
         Self {
             client: None,
             workspace_root,
+            _witness: Witness,
         }
     }
 

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use super::{Completed, StateMarker, UpgradeFailedError, UpgradeResolution,
+use super::{Completed, StateMarker, UpgradeFailedError, UpgradeResolution, Witness,
             super::thread_runner::ThreadRunner};
 use crate::{CrateMetadata, DEBUG_SELF_UPGRADE, EndpointUrl, PromptUpgradeDecision,
             UpgradeActionOnExit, UpgradeError, UpgradeJourney,
@@ -25,6 +25,9 @@ pub struct Upgrading {
 
     /// Base URL for downloading pre-compiled binary release archives from the manifest.
     pub binaries_release_base_url: EndpointUrl,
+
+    /// Zero-sized witness enforcing construction inside `typestates`.
+    pub(super) _witness: Witness,
 }
 impl StateMarker for Upgrading {}
 
@@ -39,6 +42,7 @@ impl UpgradeJourney<Upgrading> {
             state: Completed {
                 metadata: self.state.metadata,
                 resolution,
+                _witness: Witness,
             },
         }
     }

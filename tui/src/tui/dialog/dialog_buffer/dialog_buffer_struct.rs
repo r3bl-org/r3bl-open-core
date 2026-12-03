@@ -16,7 +16,15 @@ pub struct DialogBuffer {
     pub editor_buffer: EditorBuffer,
     pub title: InlineString,
     pub maybe_results: Option<ItemsOwned>,
+
+    /// Zero-sized witness enforcing construction via [`Self::new_empty`].
+    _witness: Witness,
 }
+
+/// Zero-sized private token preventing struct-literal construction of [`DialogBuffer`]
+/// outside [`DialogBuffer::new_empty`].
+#[derive(Clone, PartialEq)]
+struct Witness;
 
 impl DialogBuffer {
     #[must_use]
@@ -38,6 +46,7 @@ impl DialogBuffer {
             )),
             title: InlineString::new(),
             maybe_results: None,
+            _witness: Witness,
         }
     }
 }

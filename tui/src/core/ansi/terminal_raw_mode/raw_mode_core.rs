@@ -222,7 +222,15 @@ pub fn try_disable_raw_mode() -> Result<(), RawModeError> {
 ///
 /// [module documentation]: mod@crate::core::ansi::terminal_raw_mode
 #[derive(Debug)]
-pub struct RawModeGuard;
+pub struct RawModeGuard {
+    /// Zero-sized witness enforcing construction via [`Self::try_new`].
+    _witness: Witness,
+}
+
+/// Zero-sized private token preventing construction of [`RawModeGuard`] outside
+/// [`RawModeGuard::try_new`].
+#[derive(Debug)]
+struct Witness;
 
 impl RawModeGuard {
     /// Creates a new guard and enables raw mode.
@@ -233,7 +241,7 @@ impl RawModeGuard {
     /// See [`try_enable_raw_mode()`] for error conditions.
     pub fn try_new() -> Result<Self, RawModeError> {
         try_enable_raw_mode()?;
-        Ok(RawModeGuard)
+        Ok(RawModeGuard { _witness: Witness })
     }
 }
 

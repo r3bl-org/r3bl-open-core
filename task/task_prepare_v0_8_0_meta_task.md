@@ -116,6 +116,8 @@ _Meta Task: Prepare v0.8.0 Release_
 - [ ] [content_const_expr_witness_token_article.md](content_const_expr_witness_token_article.md)
 - [ ] [content_error_design_pattern_article.md](content_error_design_pattern_article.md)
 - [ ] [content_rust_module_organization_article.md](content_rust_module_organization_article.md)
+- [ ] [content_typestate_machine.md](content_typestate_machine.md)
+- [ ] [content_new_ethos_category.md](~/github/developerlife.com/task/content_new_ethos_category.md)
 - [x] [consolidate_config_and_cache_paths.md](done/consolidate_config_and_cache_paths.md)
 - [ ] [task_make_0_8_0_release.md](task_make_0_8_0_release.md)
 - [ ] [task_replace_expect_with_rust_perf.md](task_replace_expect_with_rust_perf.md)
@@ -131,7 +133,6 @@ _Meta Task: Prepare v0.8.0 Release_
           `cmdr/src/analytics_client/report_analytics.rs` when flipping
           `ANALYTICS_REPORTING_ENABLED` from `false` to `true`, and verify that
           `report_analytics::disable()` suppresses event emission.
-- [ ] [r3bl-cmdr-prompty.md](r3bl-cmdr-prompty.md)
 - [ ] [task_build_infra_spawny.md](task_build_infra_spawny.md)
 - [ ] TODO - dl article on eliminate off by one errors (for which we already have a video)
 - [ ] [dl-article-type-safety-at-scale.md](dl-article-type-safety-at-scale.md)

@@ -37,7 +37,15 @@ pub struct EditorEngine {
     /// Syntax highlighting support. This is a very heavy object to create, re-use it.
     pub theme: &'static Theme,
     pub ast_cache: Option<StyleUSSpanLines>,
+
+    /// Zero-sized witness enforcing construction via [`Self::new`].
+    _witness: Witness,
 }
+
+/// Zero-sized private token preventing struct-literal construction of [`EditorEngine`]
+/// outside [`EditorEngine::new`].
+#[derive(Debug)]
+struct Witness;
 
 impl Default for EditorEngine {
     fn default() -> Self { EditorEngine::new(EditorEngineConfig::default()) }
@@ -54,6 +62,7 @@ impl EditorEngine {
             syntax_set: get_cached_syntax_set(),
             theme: get_cached_theme(),
             ast_cache: None,
+            _witness: Witness,
         }
     }
 

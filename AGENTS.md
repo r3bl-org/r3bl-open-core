@@ -133,6 +133,22 @@ during complex or long-running tasks, you MUST follow these loop-in-the-user rul
    files. Audit the diff line-by-line to verify that changes are strictly surgical and
    contain zero unintended collateral modifications (such as altered doctests, lost doc
    comments, or modified function signatures).
+10. **Desktop Notification on Long-Running Task Completion:** When a long-running task,
+    multi-step phase, background subagent run, or cross-platform test sweep completes (or
+    when pausing for mandatory review after extended work), notify the user via
+    `notify-send` with `BypassSandbox: true` (required because session D-Bus IPC is
+    blocked inside the default sandbox):
+
+    ```bash
+    notify-send --urgency=normal --expire-time=15000 "<Short Title>" "<Concise status>"
+    ```
+
+    - Invoke `notify-send` directly as a standalone command with plain literal arguments
+      (no shell chaining, pipes, `$VAR`, or `$(...)`) so prefix-based auto-approval works.
+    - Skip notifications for quick 1-2 step turns and for standalone `./check.fish` runs
+      that already emit their own notifications.
+    - Never use `fish -c beep` (ineffective). Ignore errors gracefully if `notify-send` or
+      a desktop session is unavailable (e.g., headless SSH or non-Linux).
 
 ## Design Philosophy
 
@@ -452,6 +468,9 @@ prevent blocking the active conversation loop:
 - **Unblocked Collaboration**: While the subagent verifies build, test, or documentation
   status in the background, the primary agent remains interactive to discuss code, perform
   reviews, and plan next steps.
+- **Completion Notification**: Once a background subagent verification run finishes, emit
+  a desktop notification via `notify-send --urgency=normal --expire-time=15000` (with
+  `BypassSandbox: true`), per the guardrail rule in `Progress & Review Guardrails`.
 
 ### Output & Context Discipline
 

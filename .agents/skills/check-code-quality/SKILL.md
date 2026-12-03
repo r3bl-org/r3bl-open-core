@@ -353,6 +353,12 @@ When performing quality checks or complex refactorings:
    surrounding documentation when performing surgical edits.
 5. **Mandatory Manual Review:** Follow the file-by-file `codium-insider` review workflow
    described in the "Final Step" section above for all modified files.
+6. **Desktop Notification on Completion:** When a full quality audit or multi-step check
+   workflow finishes (skip for standalone `./check.fish` runs that already notify), send a
+   desktop notification with `BypassSandbox: true`:
+   ```bash
+   notify-send --urgency=normal --expire-time=15000 "Quality Checks Complete" "<Concise summary>"
+   ```
 
 ## Optional Performance Analysis
 

@@ -59,9 +59,8 @@ pub(super) mod mock_real_objects_for_dialog {
 
     #[must_use]
     pub fn make_dialog_engine() -> DialogEngine {
-        DialogEngine {
-            editor_engine: mock_real_objects_for_editor::make_editor_engine(),
-            ..Default::default()
-        }
+        let mut engine = DialogEngine::default();
+        engine.editor_engine = mock_real_objects_for_editor::make_editor_engine();
+        engine
     }
 }

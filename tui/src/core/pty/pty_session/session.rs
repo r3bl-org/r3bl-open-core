@@ -71,6 +71,11 @@ pub struct PtySession {
 
     /// Handle to explicitly terminate the child process if needed.
     pub child_process_termination_handle: ControlledChildTerminationHandle,
+
+    /// Zero-sized witness enforcing construction via [`PtySessionBuilder::try_start`].
+    ///
+    /// [`PtySessionBuilder::try_start`]: crate::PtySessionBuilder::try_start
+    pub(super) _witness: Witness,
 }
 
 /// Handle for an asynchronous [`PTY`] session.
@@ -142,4 +147,15 @@ pub struct AsyncPtySession {
 
     /// Handle to explicitly terminate the child process if needed.
     pub child_process_termination_handle: ControlledChildTerminationHandle,
+
+    /// Zero-sized witness enforcing construction via
+    /// [`PtySessionBuilder::try_start_async`].
+    ///
+    /// [`PtySessionBuilder::try_start_async`]: crate::PtySessionBuilder::try_start_async
+    pub(super) _witness: Witness,
 }
+
+/// Zero-sized module-private token preventing struct-literal construction of
+/// [`PtySession`] and [`AsyncPtySession`] outside [`super::PtySessionBuilder`].
+#[derive(Debug)]
+pub(super) struct Witness;

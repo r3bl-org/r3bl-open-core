@@ -1,6 +1,6 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use super::StateMarker;
+use super::{StateMarker, Witness};
 
 /// Typestate when an [`UpgradeStrategy::Deferred`] check is bypassed because the
 /// `1h` [`mtime`] cooldown timestamp file is still active.
@@ -8,5 +8,8 @@ use super::StateMarker;
 /// [`mtime`]: https://en.wikipedia.org/wiki/MAC_times
 /// [`UpgradeStrategy::Deferred`]: crate::self_upgrade::UpgradeStrategy::Deferred
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Skipped;
+pub struct Skipped {
+    /// Zero-sized witness enforcing construction inside `typestates`.
+    pub(super) _witness: Witness,
+}
 impl StateMarker for Skipped {}

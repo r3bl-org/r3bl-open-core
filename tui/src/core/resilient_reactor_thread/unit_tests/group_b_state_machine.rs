@@ -114,7 +114,7 @@ fn test_termination_guard_drop() {
 
     // Case 1: Drop from Starting
     {
-        let _guard: TerminationGuard<TestWorker> = monitor.clone().into();
+        let _guard: TerminationGuard<TestWorker> = TerminationGuard::new(monitor.clone());
     }
     assert!(matches!(*monitor.lock(), ThreadState::Stopped));
 
@@ -124,7 +124,7 @@ fn test_termination_guard_drop() {
             let mut state = monitor.lock();
             *state = ThreadState::Restarting;
         }
-        let _guard: TerminationGuard<TestWorker> = monitor.clone().into();
+        let _guard: TerminationGuard<TestWorker> = TerminationGuard::new(monitor.clone());
     }
     assert!(matches!(*monitor.lock(), ThreadState::Stopped));
 
@@ -134,7 +134,7 @@ fn test_termination_guard_drop() {
             let mut state = monitor.lock();
             *state = ThreadState::Stopping(StopReason::ZeroReceivers);
         }
-        let _guard: TerminationGuard<TestWorker> = monitor.clone().into();
+        let _guard: TerminationGuard<TestWorker> = TerminationGuard::new(monitor.clone());
     }
     assert!(matches!(*monitor.lock(), ThreadState::Stopped));
 }

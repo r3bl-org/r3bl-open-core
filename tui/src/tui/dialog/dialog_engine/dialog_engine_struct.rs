@@ -20,7 +20,7 @@ use std::fmt::Debug;
 /// [`DialogEngineApi::apply_event`]: crate::DialogEngineApi::apply_event
 /// [`InputEvent`]: crate::InputEvent
 /// [new]: DialogEngine::new
-#[derive(Default, Debug)]
+#[derive(Debug)]
 pub struct DialogEngine {
     pub dialog_options: DialogEngineConfig,
 
@@ -59,6 +59,20 @@ pub struct DialogEngine {
     pub selected_row_index: CRow,
 
     pub vp_origin: CPos,
+
+    /// Zero-sized witness enforcing construction via [`Self::new`].
+    _witness: Witness,
+}
+
+/// Zero-sized private token preventing struct-literal construction of [`DialogEngine`]
+/// outside [`DialogEngine::new`].
+#[derive(Debug)]
+struct Witness;
+
+impl Default for DialogEngine {
+    fn default() -> Self {
+        Self::new(DialogEngineConfig::default(), EditorEngineConfig::default())
+    }
 }
 
 impl DialogEngine {
@@ -95,7 +109,11 @@ impl DialogEngine {
                     ColorWheelSpeed::Medium,
                 ),
             ]),
-            ..Default::default()
+            maybe_flex_box: None,
+            maybe_surface_bounds: None,
+            selected_row_index: CRow::default(),
+            vp_origin: CPos::default(),
+            _witness: Witness,
         }
     }
 
