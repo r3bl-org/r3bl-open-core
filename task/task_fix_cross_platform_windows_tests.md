@@ -909,6 +909,7 @@ wrappers identified across `r3bl_tui`, `r3bl-cmdr`, and `r3bl-rust-analyzer-mcp-
 - `cmdr/src/self_upgrade/upgrade_journey/typestates/check_failed.rs`
 - `cmdr/src/self_upgrade/upgrade_journey/typestates/upgrading.rs`
 - `cmdr/src/self_upgrade/upgrade_journey/typestates/completed.rs`
+- `cmdr/src/self_upgrade/upgrade_journey/upgrade_journey_macro.rs`
 - `rust-analyzer-mcp-server/src/mcp/server.rs`
 - `rust-analyzer-mcp-server/src/lsp/client.rs`
 - `tui/src/core/script/temp_dir.rs`
@@ -945,40 +946,40 @@ pub struct TempDir {
 
 #### Steps
 
-- [ ] **1. Seal `RawModeGuard` (`tui/src/core/ansi/terminal_raw_mode/raw_mode_core.rs`):**
+- [x] **1. Seal `RawModeGuard` (`tui/src/core/ansi/terminal_raw_mode/raw_mode_core.rs`):**
       Replace bare unit struct `pub struct RawModeGuard;` with
       `pub struct RawModeGuard { _witness: Witness }` + private
       `#[derive(Debug)] struct Witness;` so `drop(RawModeGuard)` cannot trigger
       `try_disable_raw_mode()` without calling `RawModeGuard::try_new()`.
-- [ ] **2. Seal `GlobalLogFileGuard` (`tui/src/core/log/`):** Replace bare unit struct
+- [x] **2. Seal `GlobalLogFileGuard` (`tui/src/core/log/`):** Replace bare unit struct
       `pub struct GlobalLogFileGuard;` in `rolling_file_appender_impl.rs` with
-      `pub struct GlobalLogFileGuard { _witness: Witness }` +
-      `#[derive(Debug)] pub(in crate::core::log) struct Witness;` and a
+      `pub struct GlobalLogFileGuard { _witness: Witness }` + private
+      `#[derive(Debug)] struct Witness;` and a
       `pub(in crate::core::log) const fn new() -> Self` constructor, updating internal
       minting/test sites in `rolling_file_appender_impl.rs`, `tracing_config.rs`,
       `log_public_api.rs`, and `tracing_init.rs`.
-- [ ] **3. Seal `DirectToAnsiInputDevice`
+- [x] **3. Seal `DirectToAnsiInputDevice`
       (`tui/src/tui/terminal_lib_backends/direct_to_ansi/input/input_device_public_api.rs`):**
       Add `_witness: Witness` + private `struct Witness;` (keep manual `Debug` unchanged)
       so callers holding an `InputSubscriberGuard` cannot construct a second device
       literal that bypasses `at_most_one_instance_assert::claim_and_assert()` and releases
       the singleton gate early on `Drop`.
-- [ ] **4. Seal `PtySession` & `AsyncPtySession` (`tui/src/core/pty/pty_session/`):** Add
+- [x] **4. Seal `PtySession` & `AsyncPtySession` (`tui/src/core/pty/pty_session/`):** Add
       `pub(super) _witness: Witness` + `#[derive(Debug)] pub(super) struct Witness;` in
       `session.rs` and populate `_witness: Witness` inside
       `PtySessionBuilder::try_start()` and `try_start_async()` in `builder.rs`, keeping
       all 4 data fields `pub` for `tokio::select!` split-borrowing.
-- [ ] **5. Seal `ReadlineAsyncContext` (`tui/src/readline_async/readline_async_api.rs`):**
+- [x] **5. Seal `ReadlineAsyncContext` (`tui/src/readline_async/readline_async_api.rs`):**
       Add `_witness: Witness` + private `struct Witness;` initialized in
       `ReadlineAsyncContext::try_new()`, preserving `pub` field access for `rla_println!`
       / `rla_print!` / `rla_println_prefixed!` macros and split-borrowing while preventing
       mismatched `(readline, shared_writer, shutdown_complete_sender)` triplets.
-- [ ] **6. Seal `PtyTestWatchdog`
+- [x] **6. Seal `PtyTestWatchdog`
       (`tui/src/core/test_fixtures/pty_test_fixtures/pty_test_watchdog.rs`):** Add
       `_witness: Witness` + private `struct Witness;` initialized in
       `PtyTestWatchdog::new(termination_handle)` so callers cannot construct an inert
       watchdog without spawning the 30s timeout killer thread.
-- [ ] **7. Seal RRT Guards & Singleton (`tui/src/core/resilient_reactor_thread/`):**
+- [x] **7. Seal RRT Guards & Singleton (`tui/src/core/resilient_reactor_thread/`):**
     - `rrt_subscriber_guard.rs`: Add trailing `_witness: Witness` + private
       `struct Witness;` on `SubscriberGuard<W>` (after `sender`, preserving [RFC 1857]
       `receiver` -> `interrupt_on_drop` -> `sender` drop order) and on
@@ -991,41 +992,42 @@ pub struct TempDir {
       update the call sites in `rrt_engine.rs` and `group_b_state_machine.rs`.
     - `rrt.rs`: Add `_witness: Witness` + private `struct Witness;` to `RRT<W>`,
       initialized inside `pub const fn new() -> Self`.
-- [ ] **8. Seal `EditorEngine` (`tui/src/tui/editor/`):** Add `_witness: Witness` +
+- [x] **8. Seal `EditorEngine` (`tui/src/tui/editor/`):** Add `_witness: Witness` +
       `#[derive(Debug)] struct Witness;` to `EditorEngine` in
       `editor_engine/engine_struct.rs` (turning the prose _"Do not create this struct
       directly"_ warning into a compile-time seal), and migrate test struct literals in
       `test_fixtures_editor.rs`, `editor_engine/validate_scroll_on_resize.rs`, and
       `editor_component/editor_event.rs` to construct via `EditorEngine::default()` /
       `EditorEngine::new(...)` and assign `engine.current_box`.
-- [ ] **9. Seal `DialogEngine` & Fix `Default` (`tui/src/tui/dialog/`):** In
+- [x] **9. Seal `DialogEngine` & Fix `Default` (`tui/src/tui/dialog/`):** In
       `dialog_engine/dialog_engine_struct.rs`, replace `#[derive(Default)]` with a manual
       `impl Default for DialogEngine` delegating to
       `Self::new(DialogEngineConfig::default(), EditorEngineConfig::default())` (fixing
       the uninitialized `ColorWheel` bypass), add `_witness: Witness` +
       `#[derive(Debug)] struct Witness;`, and update `test_dialog.rs` to construct via
       `DialogEngine::default()` and assign `engine.editor_engine`.
-- [ ] **10. Seal `DialogBuffer`
+- [x] **10. Seal `DialogBuffer`
       (`tui/src/tui/dialog/dialog_buffer/dialog_buffer_struct.rs`):** Add
       `_witness: Witness` + `#[derive(Clone, PartialEq)] struct Witness;` initialized in
       `DialogBuffer::new_empty()`, enforcing the existing prose _"Please do not construct
       this struct directly"_ rule at compile time.
-- [ ] **11. Seal `RemoteVersionCheckGate::Enabled`
+- [x] **11. Seal `RemoteVersionCheckGate::Enabled`
       (`cmdr/src/self_upgrade/check/remote_version_check_gate.rs`):** Add
       `_witness: GateWitness` to `RemoteVersionCheckGate::Enabled` backed by
       `#[derive(Debug, Clone, Copy, PartialEq, Eq)] pub struct GateWitness { _private_inner: () }`
       with private `GateWitness::new()` so `Enabled` can only be constructed via
       `RemoteVersionCheckGate::try_new` (prod) or `RemoteVersionCheckGate::new_temp_dir`
       (hermetic `TempDirChildPath` tests), preserving exhaustive `match`.
-- [ ] **12. Seal Standalone `UpgradeJourney` Typestate Payloads
+- [x] **12. Seal Standalone `UpgradeJourney` Typestate Payloads
       (`cmdr/src/self_upgrade/upgrade_journey/typestates/`):** Define
-      `#[derive(Debug, Clone, Copy, PartialEq, Eq)] pub(super) struct Witness;` in
+      `#[derive(Debug, Clone, Copy, PartialEq, Eq)] struct Witness;` in
       `typestates/mod.rs` and add `pub(super) _witness: Witness` to all 9 typestate
       structs (`NotStarted`, `Disabled`, `Skipped`, `Checking`, `UpToDate`,
       `UpgradeAvailable`, `CheckFailed`, `Upgrading`, `Completed`) so standalone typestate
       values cannot be forged outside `typestates/` while `journey.get_state()` fields
-      stay `pub`.
-- [ ] **13. Seal `RustAnalyzerMCPServer` & `RustAnalyzerClient`
+      stay `pub`, and update the `NotStarted` pattern check in
+      `upgrade_journey/upgrade_journey_macro.rs`.
+- [x] **13. Seal `RustAnalyzerMCPServer` & `RustAnalyzerClient`
       (`rust-analyzer-mcp-server/src/`):** Add `_witness: Witness` +
       `#[derive(Debug)] struct Witness;` to `RustAnalyzerMCPServer` in `mcp/server.rs`,
       and in `lsp/client.rs` remove `#[derive(Default)]` on `RustAnalyzerClient`,
@@ -1033,16 +1035,16 @@ pub struct TempDir {
       after `canonicalize_path(&workspace_root)`, and add `_witness: Witness` + private
       `struct Witness;` (remembering
       `cargo install --path rust-analyzer-mcp-server --force` after modifying this crate).
-- [ ] **14. Privatize `TempDir::inner` (`tui/src/core/script/temp_dir.rs`):** Change
+- [x] **14. Privatize `TempDir::inner` (`tui/src/core/script/temp_dir.rs`):** Change
       `pub inner: std::path::PathBuf` on `TempDir` to private `inner: std::path::PathBuf`
       (matching `TempDirChildPath`), preventing both struct-literal forgery and
       post-construction `temp_dir.inner = ...` mutation before `Drop` runs
       `std::fs::remove_dir_all(&self.inner)` while retaining `Deref<Target = PathBuf>`,
       `AsRef<Path>`, and `Display`.
-- [ ] Run `./check.fish --fmt`, `./check.fish --quick`, targeted tests across `r3bl_tui`,
-      `r3bl-cmdr`, and `r3bl-rust-analyzer-mcp-server`,
-      `cargo doc --no-deps -q --workspace`, and audit `git diff` across all modified
-      files.
+- [x] Run `./check.fish --fmt`, `./check.fish --quick`, targeted tests across `r3bl_tui`,
+      `r3bl-cmdr`, and `r3bl-rust-analyzer-mcp-server`, `./check.fish --quick-doc`,
+      `cargo install --path rust-analyzer-mcp-server --force`, and audit `git diff` across
+      all modified files.
 
 ---
 
@@ -1058,6 +1060,11 @@ Verify every file modified across Phases 1 through 11 before moving this task fi
     - [ ] `tui/src/core/terminal_io/capabilities/capabilities_impl.rs`
     - [x] `tui/src/tui/mod.rs`
 - [ ] **Script execution environment (`tui/` & `cmdr/`):**
+    - [ ] `tui/src/core/script/hermetic_exec_context/mod.rs`
+    - [ ] `tui/src/core/script/hermetic_exec_context/constants.rs`
+    - [ ] `tui/src/core/script/hermetic_exec_context/config.rs` _(renamed from
+          `types.rs`)_
+    - [ ] `tui/src/core/script/hermetic_exec_context/context.rs`
     - [x] `tui/src/core/script/mod.rs`
     - [x] `tui/src/core/script/environment.rs` _(deleted)_
     - [ ] `tui/src/core/script/temp_dir.rs`
@@ -1074,11 +1081,6 @@ Verify every file modified across Phases 1 through 11 before moving this task fi
     - [ ] `tui/src/core/script/env_source/conformance_tests/test_fixtures.rs`
     - [ ] `tui/src/core/script/git/status_ops.rs`
     - [ ] `cmdr/src/giti/branch/branch_checkout_command.rs`
-    - [ ] `tui/src/core/script/hermetic_exec_context/mod.rs`
-    - [ ] `tui/src/core/script/hermetic_exec_context/constants.rs`
-    - [ ] `tui/src/core/script/hermetic_exec_context/config.rs` _(renamed from
-          `types.rs`)_
-    - [ ] `tui/src/core/script/hermetic_exec_context/context.rs`
 - [ ] **Shared test fixtures (`tui/` & `cmdr/`):**
     - [ ] `tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mod.rs`
@@ -1089,8 +1091,7 @@ Verify every file modified across Phases 1 through 11 before moving this task fi
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/deferred_upgrade_unhappy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_unhappy_paths.rs`
-- [ ] **Phase 11 — Constructor witness & field encapsulation (`tui/`, `cmdr/`,
-      `rust-analyzer-mcp-server/`):**
+- [ ] **Phase 11 — Constructor witness & field encapsulation (`tui/`, `cmdr/`, etc):**
     - [ ] `tui/src/core/ansi/terminal_raw_mode/raw_mode_core.rs`
     - [ ] `tui/src/core/log/rolling_file_appender_impl.rs`
     - [ ] `tui/src/core/log/tracing_config.rs`
@@ -1125,6 +1126,7 @@ Verify every file modified across Phases 1 through 11 before moving this task fi
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/typestates/check_failed.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/typestates/upgrading.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/typestates/completed.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/upgrade_journey_macro.rs`
     - [ ] `rust-analyzer-mcp-server/src/mcp/server.rs`
     - [ ] `rust-analyzer-mcp-server/src/lsp/client.rs`
 - [ ] **Skills & task docs:**

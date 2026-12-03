@@ -122,7 +122,7 @@ impl TracingConfig {
         let layers = try_create_layers(&self)?;
         Ok(ThreadLocalLogFileGuard {
             _default_guard: tracing_subscriber::registry().with(layers).set_default(),
-            _log_file_guard: GlobalLogFileGuard,
+            _log_file_guard: GlobalLogFileGuard::new(),
         })
     }
 
@@ -144,7 +144,7 @@ impl TracingConfig {
             .with(layers)
             .try_init()
             .map_err(TracingInitError::GlobalSubscriberAlreadySet)?;
-        Ok(GlobalLogFileGuard)
+        Ok(GlobalLogFileGuard::new())
     }
 }
 

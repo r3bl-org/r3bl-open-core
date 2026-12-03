@@ -98,6 +98,15 @@ pub struct SubscriberGuard<W: RRTWorker> {
     /// Clone of the broadcast sender, used to create additional subscriptions from an
     /// existing guard.
     pub sender: BroadcastSender<W::Output>,
+
+    /// Zero-sized witness enforcing construction via [`Self::new`]. Placed last so
+    /// [`receiver`], [`interrupt_on_drop`], and [`sender`] drop in exact declaration
+    /// order.
+    ///
+    /// [`interrupt_on_drop`]: Self::interrupt_on_drop
+    /// [`receiver`]: Self::receiver
+    /// [`sender`]: Self::sender
+    _witness: Witness,
 }
 
 impl<W: RRTWorker> SubscriberGuard<W> {
@@ -130,15 +139,20 @@ impl<W: RRTWorker> SubscriberGuard<W> {
         }
     }
 
-    pub fn new(
+    #[must_use]
+    pub(super) fn new(
         sender: BroadcastSender<W::Output>,
         receiver: Receiver<RRTEvent<W::Output>>,
         shared_state: Arc<ThreadLifecycleMonitor<W>>,
     ) -> Self {
         Self {
             receiver,
-            interrupt_on_drop: InterruptOnDrop { shared_state },
+            interrupt_on_drop: InterruptOnDrop {
+                shared_state,
+                _witness: Witness,
+            },
             sender,
+            _witness: Witness,
         }
     }
 
@@ -178,7 +192,14 @@ impl<W: RRTWorker> SubscriberGuard<W> {
 #[allow(missing_debug_implementations)]
 pub struct InterruptOnDrop<W: RRTWorker> {
     pub shared_state: Arc<ThreadLifecycleMonitor<W>>,
+
+    /// Zero-sized witness enforcing construction inside [`SubscriberGuard::new`].
+    _witness: Witness,
 }
+
+/// Zero-sized private token preventing struct-literal construction of [`SubscriberGuard`]
+/// and [`InterruptOnDrop`] outside [`SubscriberGuard::new`].
+struct Witness;
 
 impl<W: RRTWorker> Drop for InterruptOnDrop<W> {
     fn drop(&mut self) {

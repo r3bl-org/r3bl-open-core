@@ -126,7 +126,7 @@ pub fn validate_scroll_on_resize(args: EditorArgsMut<'_>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{DEFAULT_SYN_HI_FILE_EXT, EditorBuffer, EditorEngine, EditorEngineConfig,
+    use crate::{DEFAULT_SYN_HI_FILE_EXT, EditorBuffer, EditorEngineConfig,
                 FileExtensionToken, LineMode, c_caret, c_col, c_pos, c_row,
                 editor::test_fixtures_editor::mock_real_objects_for_editor, vp_caret,
                 vp_height, vp_pos, vp_row, vp_width};
@@ -135,12 +135,10 @@ mod tests {
     fn test_validate_vertical_scroll_caret_overflows_max_c_row() {
         let mut buffer =
             EditorBuffer::new_empty(FileExtensionToken(DEFAULT_SYN_HI_FILE_EXT));
-        let mut engine: EditorEngine = EditorEngine {
-            config_options: EditorEngineConfig {
-                multiline_mode: LineMode::MultiLine,
-                ..Default::default()
-            },
-            ..mock_real_objects_for_editor::make_editor_engine()
+        let mut engine = mock_real_objects_for_editor::make_editor_engine();
+        engine.config_options = EditorEngineConfig {
+            multiline_mode: LineMode::MultiLine,
+            ..Default::default()
         };
 
         let viewport = vp_height(10) + vp_width(10);
@@ -167,12 +165,10 @@ mod tests {
     fn test_validate_vertical_scroll_caret_underflow_safety() {
         let mut buffer =
             EditorBuffer::new_empty(FileExtensionToken(DEFAULT_SYN_HI_FILE_EXT));
-        let mut engine: EditorEngine = EditorEngine {
-            config_options: EditorEngineConfig {
-                multiline_mode: LineMode::MultiLine,
-                ..Default::default()
-            },
-            ..mock_real_objects_for_editor::make_editor_engine()
+        let mut engine = mock_real_objects_for_editor::make_editor_engine();
+        engine.config_options = EditorEngineConfig {
+            multiline_mode: LineMode::MultiLine,
+            ..Default::default()
         };
 
         let viewport = vp_height(10) + vp_width(10);
@@ -202,12 +198,10 @@ mod tests {
     fn test_validate_vertical_scroll_within_viewport() {
         let mut buffer =
             EditorBuffer::new_empty(FileExtensionToken(DEFAULT_SYN_HI_FILE_EXT));
-        let mut engine: EditorEngine = EditorEngine {
-            config_options: EditorEngineConfig {
-                multiline_mode: LineMode::MultiLine,
-                ..Default::default()
-            },
-            ..mock_real_objects_for_editor::make_editor_engine()
+        let mut engine = mock_real_objects_for_editor::make_editor_engine();
+        engine.config_options = EditorEngineConfig {
+            multiline_mode: LineMode::MultiLine,
+            ..Default::default()
         };
 
         let viewport = vp_height(10) + vp_width(10);
@@ -233,12 +227,10 @@ mod tests {
     fn test_validate_vertical_scroll_above_viewport() {
         let mut buffer =
             EditorBuffer::new_empty(FileExtensionToken(DEFAULT_SYN_HI_FILE_EXT));
-        let mut engine: EditorEngine = EditorEngine {
-            config_options: EditorEngineConfig {
-                multiline_mode: LineMode::MultiLine,
-                ..Default::default()
-            },
-            ..mock_real_objects_for_editor::make_editor_engine()
+        let mut engine = mock_real_objects_for_editor::make_editor_engine();
+        engine.config_options = EditorEngineConfig {
+            multiline_mode: LineMode::MultiLine,
+            ..Default::default()
         };
 
         let viewport = vp_height(10) + vp_width(10);
@@ -268,12 +260,10 @@ mod tests {
     fn test_validate_vertical_scroll_below_viewport() {
         let mut buffer =
             EditorBuffer::new_empty(FileExtensionToken(DEFAULT_SYN_HI_FILE_EXT));
-        let mut engine: EditorEngine = EditorEngine {
-            config_options: EditorEngineConfig {
-                multiline_mode: LineMode::MultiLine,
-                ..Default::default()
-            },
-            ..mock_real_objects_for_editor::make_editor_engine()
+        let mut engine = mock_real_objects_for_editor::make_editor_engine();
+        engine.config_options = EditorEngineConfig {
+            multiline_mode: LineMode::MultiLine,
+            ..Default::default()
         };
 
         let viewport = vp_height(10) + vp_width(10);
@@ -307,12 +297,10 @@ mod tests {
     fn test_validate_vertical_scroll_at_bottom_edge() {
         let mut buffer =
             EditorBuffer::new_empty(FileExtensionToken(DEFAULT_SYN_HI_FILE_EXT));
-        let mut engine: EditorEngine = EditorEngine {
-            config_options: EditorEngineConfig {
-                multiline_mode: LineMode::MultiLine,
-                ..Default::default()
-            },
-            ..mock_real_objects_for_editor::make_editor_engine()
+        let mut engine = mock_real_objects_for_editor::make_editor_engine();
+        engine.config_options = EditorEngineConfig {
+            multiline_mode: LineMode::MultiLine,
+            ..Default::default()
         };
 
         let viewport = vp_height(10) + vp_width(10);
@@ -341,12 +329,10 @@ mod tests {
     fn test_validate_vertical_scroll_one_past_bottom_edge() {
         let mut buffer =
             EditorBuffer::new_empty(FileExtensionToken(DEFAULT_SYN_HI_FILE_EXT));
-        let mut engine: EditorEngine = EditorEngine {
-            config_options: EditorEngineConfig {
-                multiline_mode: LineMode::MultiLine,
-                ..Default::default()
-            },
-            ..mock_real_objects_for_editor::make_editor_engine()
+        let mut engine = mock_real_objects_for_editor::make_editor_engine();
+        engine.config_options = EditorEngineConfig {
+            multiline_mode: LineMode::MultiLine,
+            ..Default::default()
         };
 
         let viewport = vp_height(10) + vp_width(10);
@@ -386,12 +372,10 @@ mod tests {
     fn test_validate_horizontal_scroll_caret_col_overflows_max_c_col() {
         let mut buffer =
             EditorBuffer::new_empty(FileExtensionToken(DEFAULT_SYN_HI_FILE_EXT));
-        let mut engine: EditorEngine = EditorEngine {
-            config_options: EditorEngineConfig {
-                multiline_mode: LineMode::MultiLine,
-                ..Default::default()
-            },
-            ..mock_real_objects_for_editor::make_editor_engine()
+        let mut engine = mock_real_objects_for_editor::make_editor_engine();
+        engine.config_options = EditorEngineConfig {
+            multiline_mode: LineMode::MultiLine,
+            ..Default::default()
         };
 
         // Create a line with 10 characters: "0123456789"
@@ -425,12 +409,10 @@ mod tests {
     fn test_validate_horizontal_scroll_viewport_origin_col_overflows_max_c_col() {
         let mut buffer =
             EditorBuffer::new_empty(FileExtensionToken(DEFAULT_SYN_HI_FILE_EXT));
-        let mut engine: EditorEngine = EditorEngine {
-            config_options: EditorEngineConfig {
-                multiline_mode: LineMode::MultiLine,
-                ..Default::default()
-            },
-            ..mock_real_objects_for_editor::make_editor_engine()
+        let mut engine = mock_real_objects_for_editor::make_editor_engine();
+        engine.config_options = EditorEngineConfig {
+            multiline_mode: LineMode::MultiLine,
+            ..Default::default()
         };
 
         // Create a line with 10 characters.
@@ -464,12 +446,10 @@ mod tests {
     fn test_validate_horizontal_scroll_within_viewport() {
         let mut buffer =
             EditorBuffer::new_empty(FileExtensionToken(DEFAULT_SYN_HI_FILE_EXT));
-        let mut engine: EditorEngine = EditorEngine {
-            config_options: EditorEngineConfig {
-                multiline_mode: LineMode::MultiLine,
-                ..Default::default()
-            },
-            ..mock_real_objects_for_editor::make_editor_engine()
+        let mut engine = mock_real_objects_for_editor::make_editor_engine();
+        engine.config_options = EditorEngineConfig {
+            multiline_mode: LineMode::MultiLine,
+            ..Default::default()
         };
 
         // Create a line with 20 characters.
@@ -507,12 +487,10 @@ mod tests {
     fn test_validate_horizontal_scroll_at_left_edge() {
         let mut buffer =
             EditorBuffer::new_empty(FileExtensionToken(DEFAULT_SYN_HI_FILE_EXT));
-        let mut engine: EditorEngine = EditorEngine {
-            config_options: EditorEngineConfig {
-                multiline_mode: LineMode::MultiLine,
-                ..Default::default()
-            },
-            ..mock_real_objects_for_editor::make_editor_engine()
+        let mut engine = mock_real_objects_for_editor::make_editor_engine();
+        engine.config_options = EditorEngineConfig {
+            multiline_mode: LineMode::MultiLine,
+            ..Default::default()
         };
 
         // Create a line with 20 characters.
@@ -545,12 +523,10 @@ mod tests {
     fn test_validate_horizontal_scroll_right_of_viewport() {
         let mut buffer =
             EditorBuffer::new_empty(FileExtensionToken(DEFAULT_SYN_HI_FILE_EXT));
-        let mut engine: EditorEngine = EditorEngine {
-            config_options: EditorEngineConfig {
-                multiline_mode: LineMode::MultiLine,
-                ..Default::default()
-            },
-            ..mock_real_objects_for_editor::make_editor_engine()
+        let mut engine = mock_real_objects_for_editor::make_editor_engine();
+        engine.config_options = EditorEngineConfig {
+            multiline_mode: LineMode::MultiLine,
+            ..Default::default()
         };
 
         // Create a line with 30 characters.
@@ -594,12 +570,10 @@ mod tests {
     fn test_validate_horizontal_scroll_caret_underflow_safety() {
         let mut buffer =
             EditorBuffer::new_empty(FileExtensionToken(DEFAULT_SYN_HI_FILE_EXT));
-        let mut engine: EditorEngine = EditorEngine {
-            config_options: EditorEngineConfig {
-                multiline_mode: LineMode::MultiLine,
-                ..Default::default()
-            },
-            ..mock_real_objects_for_editor::make_editor_engine()
+        let mut engine = mock_real_objects_for_editor::make_editor_engine();
+        engine.config_options = EditorEngineConfig {
+            multiline_mode: LineMode::MultiLine,
+            ..Default::default()
         };
 
         // Create a line with 8 characters: "01234567"
@@ -627,12 +601,10 @@ mod tests {
     fn test_validate_scroll_on_resize_simultaneous_2d() {
         let mut buffer =
             EditorBuffer::new_empty(FileExtensionToken(DEFAULT_SYN_HI_FILE_EXT));
-        let mut engine: EditorEngine = EditorEngine {
-            config_options: EditorEngineConfig {
-                multiline_mode: LineMode::MultiLine,
-                ..Default::default()
-            },
-            ..mock_real_objects_for_editor::make_editor_engine()
+        let mut engine = mock_real_objects_for_editor::make_editor_engine();
+        engine.config_options = EditorEngineConfig {
+            multiline_mode: LineMode::MultiLine,
+            ..Default::default()
         };
 
         // 30 lines, each with 30 characters.

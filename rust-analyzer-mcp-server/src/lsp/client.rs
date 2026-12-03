@@ -18,7 +18,6 @@ use std::{fmt::{self, Debug},
 
 /// Synchronous JSON-RPC translation client that communicates with a background
 /// `rust-analyzer` child process.
-#[derive(Default)]
 pub struct RustAnalyzerClient {
     /// Canonical workspace root directory.
     pub workspace_root: PathBuf,
@@ -50,7 +49,14 @@ pub struct RustAnalyzerClient {
 
     /// Live server readiness and indexing status monitor.
     pub readiness_monitor: Arc<ServerReadinessMonitor>,
+
+    /// Zero-sized witness enforcing construction via [`Self::new`].
+    _witness: Witness,
 }
+
+/// Zero-sized private token preventing struct-literal construction of
+/// [`RustAnalyzerClient`] outside [`RustAnalyzerClient::new`].
+struct Witness;
 
 /// Lifecycle state of the Language Server Protocol (LSP) handshake with `rust-analyzer`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -127,9 +133,18 @@ impl RustAnalyzerClient {
     /// root.
     #[must_use]
     pub fn new(workspace_root: PathBuf) -> Self {
-        let mut client = Self::default();
-        client.workspace_root = canonicalize_path(&workspace_root);
-        client
+        Self {
+            workspace_root: canonicalize_path(&workspace_root),
+            rust_analyzer_child_proc: None,
+            pending_requests: SafePendingRequestsTable::default(),
+            request_id: JsonRpcRequestId::default(),
+            lsp_writer: None,
+            handshake_status: HandshakeStatus::default(),
+            open_documents: Vec::new(),
+            diagnostics: SafeDiagnosticsTable::default(),
+            readiness_monitor: Arc::new(ServerReadinessMonitor::default()),
+            _witness: Witness,
+        }
     }
 
     /// Returns `true` if the background `rust-analyzer` process is currently running and

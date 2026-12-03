@@ -548,7 +548,14 @@ pub struct DirectToAnsiInputDevice {
     /// [`receiver_count()`]: tokio::sync::broadcast::Sender::receiver_count
     /// [`try_new()`]: Self::try_new
     pub subscriber_guard: InputSubscriberGuard,
+
+    /// Zero-sized witness enforcing singleton construction via [`Self::try_new`].
+    _witness: Witness,
 }
+
+/// Zero-sized private token preventing struct-literal construction of
+/// [`DirectToAnsiInputDevice`] outside [`DirectToAnsiInputDevice::try_new`].
+struct Witness;
 
 impl DirectToAnsiInputDevice {
     /// Creates the input device.
@@ -596,7 +603,10 @@ impl DirectToAnsiInputDevice {
     pub fn try_new() -> Result<Self, SubscribeError<MioPollWorkerCreateError>> {
         super::at_most_one_instance_assert::claim_and_assert();
         match global_input_resource::SINGLETON.try_subscribe(()) {
-            Ok(subscriber_guard) => Ok(Self { subscriber_guard }),
+            Ok(subscriber_guard) => Ok(Self {
+                subscriber_guard,
+                _witness: Witness,
+            }),
             Err(err) => {
                 super::at_most_one_instance_assert::release();
                 Err(err)

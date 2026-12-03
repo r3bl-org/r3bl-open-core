@@ -61,7 +61,14 @@ pub struct ReadlineAsyncContext {
     /// Shutdown completion channel. Requesting a shutdown is a complex process, and this
     /// channel is used to signal when that process has completed.
     pub shutdown_complete_sender: broadcast::Sender<()>,
+
+    /// Zero-sized witness enforcing construction via [`Self::try_new`].
+    _witness: Witness,
 }
+
+/// Zero-sized private token preventing struct-literal construction of
+/// [`ReadlineAsyncContext`] outside [`ReadlineAsyncContext::try_new`].
+struct Witness;
 
 /// Don't change the `content`. Print it as is. And it is compatible w/ the
 /// [`ReadlineAsyncContext::try_read_line`] method.
@@ -191,6 +198,7 @@ impl ReadlineAsyncContext {
             readline,
             shared_writer: stdout,
             shutdown_complete_sender,
+            _witness: Witness,
         })
     }
 

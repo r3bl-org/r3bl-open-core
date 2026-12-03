@@ -168,7 +168,21 @@ pub fn try_create(path_str: &str) -> Result<NonBlocking, TracingInitError> {
 /// [`try_initialize_logging_global`]: crate::log::try_initialize_logging_global
 /// [RAII]: https://en.wikipedia.org/wiki/Resource_acquisition_is_initialization
 #[derive(Debug)]
-pub struct GlobalLogFileGuard;
+pub struct GlobalLogFileGuard {
+    /// Zero-sized witness enforcing construction inside [`crate::core::log`].
+    _witness: Witness,
+}
+
+/// Zero-sized private token preventing construction of [`GlobalLogFileGuard`] outside
+/// [`crate::core::log`].
+#[derive(Debug)]
+struct Witness;
+
+impl GlobalLogFileGuard {
+    /// Creates a [`GlobalLogFileGuard`] inside [`crate::core::log`].
+    #[must_use]
+    pub(in crate::core::log) const fn new() -> Self { Self { _witness: Witness } }
+}
 
 impl Drop for GlobalLogFileGuard {
     fn drop(&mut self) {
@@ -188,8 +202,8 @@ mod tests {
     #[test]
     #[serial]
     fn test_try_create_missing_parent_directory() {
-        drop(GlobalLogFileGuard);
-        let _guard = GlobalLogFileGuard;
+        drop(GlobalLogFileGuard::new());
+        let _guard = GlobalLogFileGuard::new();
 
         let res_empty = try_create("");
         assert!(matches!(
@@ -207,8 +221,8 @@ mod tests {
     #[test]
     #[serial]
     fn test_try_create_missing_file_name() {
-        drop(GlobalLogFileGuard);
-        let _guard = GlobalLogFileGuard;
+        drop(GlobalLogFileGuard::new());
+        let _guard = GlobalLogFileGuard::new();
 
         let res_dot = try_create(".");
         assert!(matches!(
@@ -220,8 +234,8 @@ mod tests {
     #[test]
     #[serial]
     fn test_try_create_existing_directory_returns_err_instead_of_panicking() {
-        drop(GlobalLogFileGuard);
-        let _guard = GlobalLogFileGuard;
+        drop(GlobalLogFileGuard::new());
+        let _guard = GlobalLogFileGuard::new();
 
         let dir = try_create_temp_dir().expect("temp dir should be created");
         let dir_path_str = dir.to_str().expect("temp dir path should be valid UTF-8");
@@ -240,8 +254,8 @@ mod tests {
     #[test]
     #[serial]
     fn test_try_create_directory_blocked_by_file_returns_err() {
-        drop(GlobalLogFileGuard);
-        let _guard = GlobalLogFileGuard;
+        drop(GlobalLogFileGuard::new());
+        let _guard = GlobalLogFileGuard::new();
 
         let dir = try_create_temp_dir().expect("temp dir should be created");
         let blocker_file = dir.join("not_a_dir");
@@ -261,8 +275,8 @@ mod tests {
     #[test]
     #[serial]
     fn test_try_create_twice_returns_already_initialized() {
-        drop(GlobalLogFileGuard);
-        let _guard = GlobalLogFileGuard;
+        drop(GlobalLogFileGuard::new());
+        let _guard = GlobalLogFileGuard::new();
 
         let dir = try_create_temp_dir().expect("temp dir should be created");
         let log_path = dir.join("app.log");

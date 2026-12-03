@@ -20,7 +20,7 @@ pub struct TempDirError {
 
 #[derive(Debug)]
 pub struct TempDir {
-    pub inner: std::path::PathBuf,
+    inner: std::path::PathBuf,
 }
 
 impl TempDir {

@@ -18,11 +18,24 @@ use std::sync::Arc;
 #[allow(missing_debug_implementations)]
 pub struct TerminationGuard<W: RRTWorker> {
     pub shared_state: Arc<ThreadLifecycleMonitor<W>>,
+
+    /// Zero-sized witness enforcing construction via [`Self::new`].
+    _witness: Witness,
 }
 
-impl<W: RRTWorker> From<Arc<ThreadLifecycleMonitor<W>>> for TerminationGuard<W> {
-    fn from(shared_state: Arc<ThreadLifecycleMonitor<W>>) -> TerminationGuard<W> {
-        TerminationGuard { shared_state }
+/// Zero-sized private token preventing struct-literal construction of
+/// [`TerminationGuard`] outside [`TerminationGuard::new`].
+struct Witness;
+
+impl<W: RRTWorker> TerminationGuard<W> {
+    /// Creates a [`TerminationGuard`] for the RRT worker loop inside
+    /// [`crate::core::resilient_reactor_thread`].
+    #[must_use]
+    pub(super) fn new(shared_state: Arc<ThreadLifecycleMonitor<W>>) -> Self {
+        Self {
+            shared_state,
+            _witness: Witness,
+        }
     }
 }
 

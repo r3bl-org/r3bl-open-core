@@ -1,6 +1,6 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use super::StateMarker;
+use super::{StateMarker, Witness};
 use crate::{FetchManifestError, ThreadRunnerError};
 
 /// Control Plane failure reason recorded in [`CheckFailed::error`] when a manifest check
@@ -40,5 +40,8 @@ pub struct CheckFailed {
     ///
     /// [`CheckFailedError`]: crate::self_upgrade::CheckFailedError
     pub error: CheckFailedError,
+
+    /// Zero-sized witness enforcing construction inside `typestates`.
+    pub(super) _witness: Witness,
 }
 impl StateMarker for CheckFailed {}

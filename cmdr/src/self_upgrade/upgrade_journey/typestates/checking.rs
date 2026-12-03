@@ -1,7 +1,7 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
 use super::{CheckFailed, CheckFailedError, StateMarker, UpToDate, UpgradeAvailable,
-            Upgrading};
+            Upgrading, Witness};
 use crate::{CrateMetadata, DEBUG_SELF_UPGRADE, EndpointUrl, FetchManifestOutput,
             UpgradeActionOnExit, UpgradeJourney, UpgradeStrategy, VERSIONS_JSONC_FILE,
             try_fetch_manifest};
@@ -24,6 +24,9 @@ pub struct Checking {
     ///
     /// [`UpgradeStrategy`]: crate::self_upgrade::UpgradeStrategy
     pub strategy: UpgradeStrategy,
+
+    /// Zero-sized witness enforcing construction inside `typestates`.
+    pub(super) _witness: Witness,
 }
 impl StateMarker for Checking {}
 
@@ -35,7 +38,10 @@ impl UpgradeJourney<Checking> {
     ) -> UpgradeJourney<UpToDate> {
         UpgradeJourney {
             config: self.config,
-            state: UpToDate { metadata },
+            state: UpToDate {
+                metadata,
+                _witness: Witness,
+            },
         }
     }
 
@@ -52,6 +58,7 @@ impl UpgradeJourney<Checking> {
                 action_on_exit,
                 metadata,
                 binaries_release_base_url,
+                _witness: Witness,
             },
         }
     }
@@ -67,6 +74,7 @@ impl UpgradeJourney<Checking> {
             state: Upgrading {
                 metadata,
                 binaries_release_base_url,
+                _witness: Witness,
             },
         }
     }
@@ -78,7 +86,10 @@ impl UpgradeJourney<Checking> {
     ) -> UpgradeJourney<CheckFailed> {
         UpgradeJourney {
             config: self.config,
-            state: CheckFailed { error },
+            state: CheckFailed {
+                error,
+                _witness: Witness,
+            },
         }
     }
 

@@ -184,8 +184,8 @@ mod tests {
     #[serial]
     fn test_try_create_file_layer() {
         // Clean slate on entry and auto-reset on exit via Drop.
-        drop(GlobalLogFileGuard);
-        let _guard = GlobalLogFileGuard;
+        drop(GlobalLogFileGuard::new());
+        let _guard = GlobalLogFileGuard::new();
 
         let dir = try_create_temp_dir().expect("conversion error");
         let file_path = dir.join("test_file_layer.log");
@@ -206,8 +206,8 @@ mod tests {
     #[serial]
     fn test_try_create_both_layers() {
         // Clean slate on entry and auto-reset on exit via Drop.
-        drop(GlobalLogFileGuard);
-        let _guard = GlobalLogFileGuard;
+        drop(GlobalLogFileGuard::new());
+        let _guard = GlobalLogFileGuard::new();
 
         let dir = try_create_temp_dir().expect("conversion error");
         let file_path = dir.join("test_both_layers.log");

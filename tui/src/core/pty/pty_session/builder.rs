@@ -2,7 +2,7 @@
 
 use super::{config::{CaptureFlag, DefaultPtySessionConfig, PtySessionConfig},
             events::{PtyInputEvent, PtyOutputEvent},
-            session::{AsyncPtySession, PtySession},
+            session::{AsyncPtySession, PtySession, Witness},
             try_spawn_pty_orchestrator_thread};
 use crate::{DefaultSize, HashMap, PtyCommand, PtyError, PtyPair};
 use std::path::PathBuf;
@@ -350,6 +350,7 @@ impl PtySessionBuilder {
             rx_output_event: output_event_ch_rx_half,
             orchestrator_task_handle,
             child_process_termination_handle,
+            _witness: Witness,
         })
     }
 
@@ -463,6 +464,7 @@ impl PtySessionBuilder {
             rx_output_event: async_output_rx,
             orchestrator_task_handle,
             child_process_termination_handle,
+            _witness: Witness,
         })
     }
 
