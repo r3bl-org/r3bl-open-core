@@ -30,7 +30,7 @@ pub struct UpgradeAvailable {
     pub binaries_release_base_url: EndpointUrl,
 
     /// Zero-sized witness enforcing construction inside `typestates`.
-    pub(super) _witness: Witness,
+    pub(in crate::self_upgrade::upgrade_journey::typestates) _witness: Witness,
 }
 impl StateMarker for UpgradeAvailable {}
 

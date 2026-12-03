@@ -139,8 +139,19 @@ impl<W: RRTWorker> SubscriberGuard<W> {
         }
     }
 
+    /// Creates a [`SubscriberGuard`], restricted to
+    /// [`crate::core::resilient_reactor_thread`].
+    ///
+    /// Dropping a [`SubscriberGuard`] drops its `receiver` and `interrupt_on_drop`
+    /// handle, waking the dedicated worker thread and shutting it down once no
+    /// subscribers remain. Restricting creation to the `resilient_reactor_thread` module
+    /// ensures a guard is only issued alongside a live broadcast subscription and running
+    /// worker thread; callers obtain guards via [`RRT::try_subscribe`] or
+    /// [`Self::try_subscribe`].
+    ///
+    /// [`RRT::try_subscribe`]: crate::resilient_reactor_thread::RRT::try_subscribe
     #[must_use]
-    pub(super) fn new(
+    pub(in crate::core::resilient_reactor_thread) fn new(
         sender: BroadcastSender<W::Output>,
         receiver: Receiver<RRTEvent<W::Output>>,
         shared_state: Arc<ThreadLifecycleMonitor<W>>,
@@ -185,6 +196,12 @@ impl<W: RRTWorker> SubscriberGuard<W> {
 
 /// Calls [`ThreadLifecycleMonitor::interrupt_if_running()`] when dropped. See
 /// [`SubscriberGuard`]'s [Drop Behavior] section for why field ordering matters.
+///
+/// Even though `shared_state` is `pub`, callers cannot construct this struct directly:
+/// - A private `_witness` field ensures only [`SubscriberGuard::new`] can create it.
+/// - Without the private `_witness`, external code could crate and drop a standalone
+///   [`InterruptOnDrop`], which would interrupt a live worker thread even though no
+///   [`SubscriberGuard`] was dropped.
 ///
 /// [`ThreadLifecycleMonitor::interrupt_if_running()`]:
 ///     super::ThreadLifecycleMonitor::interrupt_if_running
@@ -292,7 +309,8 @@ mod drop_order_tests {
         fn create_and_register_os_sources(
             _config: Self::Config,
             _receiver: broadcast::Receiver<Self::Input>,
-        ) -> Result<super::super::RRTWorkerAndInterrupt<Self>, Self::CreateError> {
+        ) -> Result<super::super::RRTWorkerAndInterrupt<Self>, Self::CreateError>
+        {
             unimplemented!("Not used in drop-order test")
         }
 

@@ -565,6 +565,10 @@ impl DirectToAnsiInputDevice {
     /// Only ONE [`DirectToAnsiInputDevice`] can exist at a time. There is only one
     /// [`stdin`], so having multiple "devices" is semantically incorrect.
     ///
+    /// Construction is sealed to [`try_new()`] so callers cannot build a struct literal
+    /// directly, bypass the singleton assertion, or trigger [`Drop`] (which releases the
+    /// singleton claim and drops `subscriber_guard`) without owning the singleton.
+    ///
     /// For additional receivers, use [`try_subscribe()`] (fallible) to get an
     /// [`InputSubscriberGuard`], then replicate from that guard using
     /// [`InputSubscriberGuard::try_subscribe()`].

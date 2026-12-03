@@ -93,7 +93,7 @@ The workspace uses a 3-tier module visibility vocabulary:
 
 | Declaration | Tier | Scope & Rules |
 | :--- | :--- | :--- |
-| `mod foo;` / `pub(super) mod foo;` | **Folder-local (Intra-module)** | Default minimum scope. Visible to parent `mod.rs` and folder siblings/descendants (and still documented via `--document-private-items`). |
+| `mod foo;` / `pub(in crate::<parent>)` | **Folder-local (Intra-module)** | Default minimum scope. Visible to parent `mod.rs` and folder siblings/descendants (and still documented via `--document-private-items`). Prefer explicit `pub(in crate::<parent>)` over `pub(super)` on module-scoped items so the allowed module boundary is immediately readable. |
 | `pub(crate) mod foo; // <reason>.` | **Crate-wide (Intra-crate)** | Cross-folder crate-internal path access (cousin folders, ancestor-to-grandchild `mod@crate::...` rustdoc links, or out-of-folder tests). Always include a 1-line inline reason comment. |
 | `pub mod foo;` | **Public (Inter-crate)** | Intentional public API namespace (domain hubs or explicit non-globbed namespaces). External crates can import paths through it. |
 

@@ -158,19 +158,30 @@ channel pairing.
 pub struct RawModeGuard;
 // Anyone can write `drop(RawModeGuard);` and disable raw mode prematurely.
 
-// ✅ GOOD: Zero-sized witness seals construction to `try_new()`.
+// ✅ GOOD: Zero-sized witness seals construction to `try_new()`, and the constructor's
+// rustdoc explains what Drop does and why external/forged construction is blocked.
 pub struct RawModeGuard {
     _witness: Witness,
 }
 struct Witness;
 
-// ✅ GOOD: `pub` fields stay split-borrowable inside `tokio::select!` while `pub(super)`
+impl RawModeGuard {
+    /// Creates a new guard and enables raw mode.
+    ///
+    /// Dropping a [`RawModeGuard`] automatically disables raw mode and restores the
+    /// terminal (even on panic). Requiring construction through [`Self::try_new`]
+    /// prevents callers from creating a guard without first enabling raw mode, ensuring
+    /// drop never disables raw mode that this guard did not acquire.
+    pub fn try_new() -> Result<Self, RawModeError> { /* ... */ }
+}
+
+// ✅ GOOD: `pub` fields stay split-borrowable inside `tokio::select!` while private
 // witness forces construction through `PtySessionBuilder::try_start_async()`.
 pub struct AsyncPtySession {
     pub tx_input_event: AsyncInputEventSenderHalf,
     pub rx_output_event: AsyncOutputEventReceiverHalf,
     pub orchestrator_task_handle: AsyncPtyOrchestratorHandle,
     pub child_process_termination_handle: ControlledChildTerminationHandle,
-    pub(super) _witness: Witness,
+    _witness: Witness,
 }
 ```

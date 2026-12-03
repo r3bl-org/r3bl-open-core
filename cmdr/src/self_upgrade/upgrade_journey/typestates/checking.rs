@@ -26,7 +26,7 @@ pub struct Checking {
     pub strategy: UpgradeStrategy,
 
     /// Zero-sized witness enforcing construction inside `typestates`.
-    pub(super) _witness: Witness,
+    pub(in crate::self_upgrade::upgrade_journey::typestates) _witness: Witness,
 }
 impl StateMarker for Checking {}
 

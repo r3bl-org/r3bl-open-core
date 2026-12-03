@@ -149,7 +149,9 @@ impl ExecEnvWitness {
     /// Mints a witness token for [`HermeticExecContext::try_new`].
     ///
     /// [`HermeticExecContext::try_new`]: crate::HermeticExecContext::try_new
-    pub(super) const fn new() -> Self { Self { _private_inner: () } }
+    pub(in crate::core::script::hermetic_exec_context) const fn new() -> Self {
+        Self { _private_inner: () }
+    }
 }
 
 /// Configuration for [`HermeticExecContext::try_new`] that specifies how to generate a

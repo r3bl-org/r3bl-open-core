@@ -1048,15 +1048,165 @@ pub struct TempDir {
 
 ---
 
+### Phase 12: Eliminate Unused & Wasteful `Default` Implementations on Engines, Components, & Singletons
+
+Audit of `Default` derives and manual `impl Default` blocks across `dialog/`, `editor/`,
+and Phase 11 sealed-constructor modules uncovered 5 unused or actively wasteful `Default`
+implementations (including hidden throwaway `DialogEngine` and `EditorEngine` allocations
+inside `..Default::default()` struct literals used solely to populate `PhantomData`).
+
+**Target files:**
+
+- `tui/src/tui/dialog/dialog_component/dialog_component_struct.rs`
+- `tui/src/tui/editor/editor_component/editor_component_struct.rs`
+- `tui/src/tui/dialog/dialog_engine/dialog_engine_struct.rs`
+- `tui/src/tui/dialog/test_dialog.rs`
+- `tui/src/tui/terminal_lib_backends/direct_to_ansi/input/input_device_public_api.rs`
+- `tui/src/core/resilient_reactor_thread/rrt.rs`
+- `.agents/skills/design-philosophy/patterns.md`
+
+#### Audit Assessment
+
+- **Remove (unused or wasteful `Default` impls):**
+    - **`DialogComponent` & `DialogComponentData`** (`dialog_component_struct.rs`) — _0
+      prod callers, 0 test callers_: `DialogComponent::new()` uses `..Default::default()`
+      solely to fill `_phantom: PhantomData`, allocating and immediately dropping a
+      throwaway `DialogEngine` (`ColorWheel` + `EditorEngine`) on every call.
+    - **`EditorComponentData`** (`editor_component_struct.rs`) — _0 prod callers, 0 test
+      callers_: `EditorComponent::new()` uses `..Default::default()` solely to fill
+      `_phantom: PhantomData`, constructing and immediately dropping a throwaway
+      `EditorEngine` on every call.
+    - **`DialogEngine`** (`dialog_engine_struct.rs`) — _0 prod callers, 1 test caller
+      (`test_dialog.rs`)_: Only existed for `DialogComponentData`'s `#[derive(Default)]`
+      and one test fixture; `DialogEngine::new(dialog_options, editor_options)` becomes
+      the single unambiguous constructor.
+    - **`DirectToAnsiInputDevice`** (`input_device_public_api.rs`) — _0 prod callers, 0
+      test callers_: Panicking `Default` (`Self::try_new().expect(...)`) on a fallible
+      singleton contradicts `try_new()`'s "total honesty" API
+      (`InputDevice::new_direct_to_ansi()` calls `try_new()` directly).
+    - **`RRT<W>`** (`rrt.rs`) — _0 prod callers, 0 test callers_: Unused wrapper around
+      `pub const fn RRT::new()` (`Default::default()` is non-`const` and unusable in
+      `static SINGLETON` declarations).
+- **Keep / Already Clean:**
+    - **`EditorEngine`** (`engine_struct.rs`) — _0 prod callers, 25+ test callers_:
+      Delegates cleanly to `EditorEngine::new(EditorEngineConfig::default())` and is
+      heavily used across 25+ editor, buffer, and render-cache unit tests.
+    - **`EditorBuffer`** (`buffer_struct.rs`) — _App `S: Default` + 15+ test callers_:
+      Pure data struct (all fields private) required by `S: Default` component/app state
+      bounds.
+    - **`DialogEngineConfig` / `EditorEngineConfig` / `RestartPolicy`** — _Used in prod &
+      tests_: Pure Tier-1 configuration value structs with natural defaults.
+    - **`DialogBuffer`** (`dialog_buffer_struct.rs`): Already clean — has no `Default`
+      impl (only `DialogBuffer::new_empty()`).
+
+#### Target Signatures
+
+```rust
+// 1. `dialog_component_struct.rs` — drop `#[derive(Default)]` & initialize `_phantom` directly:
+#[derive(Debug)]
+pub struct DialogComponent<S, AS>
+where
+    S: Debug + Default + Clone + Sync + Send,
+    AS: Debug + Default + Clone + Sync + Send,
+{
+    pub data: DialogComponentData<S, AS>,
+}
+
+#[derive(Debug)]
+pub struct DialogComponentData<S, AS>
+where
+    S: Debug + Default + Clone + Sync + Send,
+    AS: Debug + Default + Clone + Sync + Send,
+{
+    pub id: FlexBoxId,
+    pub dialog_engine: DialogEngine,
+    pub on_dialog_press_handler: Option<OnDialogPressFn<S, AS>>,
+    pub on_dialog_editor_change_handler: Option<OnDialogEditorChangeFn<S, AS>>,
+    _phantom: std::marker::PhantomData<AS>,
+}
+
+// Inside `DialogComponent::new`:
+Self {
+    data: DialogComponentData {
+        id,
+        dialog_engine,
+        on_dialog_press_handler: Some(on_dialog_press_handler),
+        on_dialog_editor_change_handler: Some(on_dialog_editor_change_handler),
+        _phantom: std::marker::PhantomData,
+    },
+}
+
+// 2. `editor_component_struct.rs` — drop `#[derive(Default)]` & initialize `_phantom` directly:
+#[derive(Debug)]
+pub struct EditorComponentData<S, AS>
+where
+    S: Debug + Default + Clone + Sync + Send,
+    AS: Debug + Default + Clone + Sync + Send,
+{
+    pub editor_engine: EditorEngine,
+    pub id: FlexBoxId,
+    pub on_editor_buffer_change_handler: Option<OnEditorBufferChangeFn<AS>>,
+    _phantom: std::marker::PhantomData<S>,
+}
+
+// Inside `EditorComponent::new`:
+Self {
+    data: EditorComponentData {
+        editor_engine: EditorEngine::new(config_options),
+        id,
+        on_editor_buffer_change_handler: Some(on_buffer_change),
+        _phantom: std::marker::PhantomData,
+    },
+}
+```
+
+#### Steps
+
+- [ ] **1. Remove `#[derive(Default)]` on `DialogComponent` & `DialogComponentData`
+      (`tui/src/tui/dialog/dialog_component/dialog_component_struct.rs`):** Replace
+      `#[derive(Debug, Default)]` with `#[derive(Debug)]` on both structs, and in
+      `DialogComponent::new()` replace `..Default::default()` with
+      `_phantom: std::marker::PhantomData` to eliminate the throwaway `DialogEngine`
+      allocation on every call.
+- [ ] **2. Remove `#[derive(Default)]` on `EditorComponentData`
+      (`tui/src/tui/editor/editor_component/editor_component_struct.rs`):** Replace
+      `#[derive(Debug, Default)]` with `#[derive(Debug)]` on `EditorComponentData`, and in
+      `EditorComponent::new()` replace `..Default::default()` with
+      `_phantom: std::marker::PhantomData` to eliminate the throwaway `EditorEngine`
+      allocation on every call.
+- [ ] **3. Remove unused `impl Default for DialogEngine`
+      (`tui/src/tui/dialog/dialog_engine/dialog_engine_struct.rs` &
+      `tui/src/tui/dialog/test_dialog.rs`):** Delete `impl Default for DialogEngine` in
+      `dialog_engine_struct.rs`, and update `make_dialog_engine()` in `test_dialog.rs` to
+      call
+      `DialogEngine::new(DialogEngineConfig::default(), EditorEngineConfig::default())`.
+- [ ] **4. Remove panicking `impl Default for DirectToAnsiInputDevice`
+      (`tui/src/tui/terminal_lib_backends/direct_to_ansi/input/input_device_public_api.rs`):**
+      Delete the unused `impl Default for DirectToAnsiInputDevice` so callers must go
+      through fallible `DirectToAnsiInputDevice::try_new()`.
+- [ ] **5. Remove unused `impl<W: RRTWorker> Default for RRT<W>`
+      (`tui/src/core/resilient_reactor_thread/rrt.rs`):** Delete `impl Default for RRT<W>`
+      so `pub const fn RRT::new()` is the single constructor.
+- [ ] **6. Update `Default` example in `design-philosophy` skill
+      (`.agents/skills/design-philosophy/patterns.md`):** Update the custom `Default`
+      delegation example from `DialogEngine` to `EditorEngine`, and note not to implement
+      `Default` at all on fallible singletons or types with zero `Default` callers (nor
+      use `..Default::default()` solely to fill `PhantomData`).
+- [ ] **7. Verification:** Run `./check.fish --quick`, targeted `r3bl_tui` tests, and
+      audit `git diff` across all modified files.
+
+---
+
 ### Mandatory Manual Review
 
-Verify every file modified across Phases 1 through 11 before moving this task file to
+Verify every file modified across Phases 1 through 12 before moving this task file to
 `task/done/`:
 
 - [ ] **Production code (`tui/`):**
     - [x] `tui/src/core/common/type_aliases.rs`
     - [x] `tui/src/core/common/os_string_ext.rs`
-    - [ ] `tui/src/core/pty/pty_session/builder.rs`
+    - [ ] `tui/src/core/pty/pty_session/session_struct.rs` _(merged `session.rs` &
+          `builder.rs`)_
     - [ ] `tui/src/core/terminal_io/capabilities/capabilities_impl.rs`
     - [x] `tui/src/tui/mod.rs`
 - [ ] **Script execution environment (`tui/` & `cmdr/`):**
@@ -1092,25 +1242,25 @@ Verify every file modified across Phases 1 through 11 before moving this task fi
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_unhappy_paths.rs`
 - [ ] **Phase 11 — Constructor witness & field encapsulation (`tui/`, `cmdr/`, etc):**
-    - [ ] `tui/src/core/ansi/terminal_raw_mode/raw_mode_core.rs`
-    - [ ] `tui/src/core/log/rolling_file_appender_impl.rs`
-    - [ ] `tui/src/core/log/tracing_config.rs`
-    - [ ] `tui/src/core/log/log_public_api.rs`
-    - [ ] `tui/src/core/log/tracing_init.rs`
-    - [ ] `tui/src/tui/terminal_lib_backends/direct_to_ansi/input/input_device_public_api.rs`
-    - [ ] `tui/src/core/pty/pty_session/session.rs`
-    - [ ] `tui/src/core/pty/pty_session/builder.rs`
-    - [ ] `tui/src/readline_async/readline_async_api.rs`
-    - [ ] `tui/src/core/test_fixtures/pty_test_fixtures/pty_test_watchdog.rs`
-    - [ ] `tui/src/core/resilient_reactor_thread/rrt_subscriber_guard.rs`
-    - [ ] `tui/src/core/resilient_reactor_thread/rrt_termination_guard.rs`
-    - [ ] `tui/src/core/resilient_reactor_thread/rrt_engine.rs`
-    - [ ] `tui/src/core/resilient_reactor_thread/rrt.rs`
-    - [ ] `tui/src/core/resilient_reactor_thread/unit_tests/group_b_state_machine.rs`
-    - [ ] `tui/src/tui/editor/editor_engine/engine_struct.rs`
-    - [ ] `tui/src/tui/editor/test_fixtures_editor.rs`
-    - [ ] `tui/src/tui/editor/editor_engine/validate_scroll_on_resize.rs`
-    - [ ] `tui/src/tui/editor/editor_component/editor_event.rs`
+    - [x] `tui/src/core/ansi/terminal_raw_mode/raw_mode_core.rs`
+    - [x] `tui/src/core/log/rolling_file_appender_impl.rs`
+    - [x] `tui/src/core/log/tracing_config.rs`
+    - [x] `tui/src/core/log/log_public_api.rs`
+    - [x] `tui/src/core/log/tracing_init.rs`
+    - [x] `tui/src/tui/terminal_lib_backends/direct_to_ansi/input/input_device_public_api.rs`
+    - [x] `tui/src/core/pty/pty_session/session_struct.rs` _(merged `session.rs` &
+          `builder.rs`)_
+    - [x] `tui/src/readline_async/readline_async_api.rs`
+    - [x] `tui/src/core/test_fixtures/pty_test_fixtures/pty_test_watchdog.rs`
+    - [x] `tui/src/core/resilient_reactor_thread/rrt_subscriber_guard.rs`
+    - [x] `tui/src/core/resilient_reactor_thread/rrt_termination_guard.rs`
+    - [x] `tui/src/core/resilient_reactor_thread/rrt_engine.rs`
+    - [x] `tui/src/core/resilient_reactor_thread/rrt.rs`
+    - [x] `tui/src/core/resilient_reactor_thread/unit_tests/group_b_state_machine.rs`
+    - [x] `tui/src/tui/editor/editor_engine/engine_struct.rs`
+    - [x] `tui/src/tui/editor/test_fixtures_editor.rs`
+    - [x] `tui/src/tui/editor/editor_engine/validate_scroll_on_resize.rs`
+    - [x] `tui/src/tui/editor/editor_component/editor_event.rs`
     - [ ] `tui/src/tui/dialog/dialog_engine/dialog_engine_struct.rs`
     - [ ] `tui/src/tui/dialog/test_dialog.rs`
     - [ ] `tui/src/tui/dialog/dialog_buffer/dialog_buffer_struct.rs`
@@ -1129,6 +1279,14 @@ Verify every file modified across Phases 1 through 11 before moving this task fi
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/upgrade_journey_macro.rs`
     - [ ] `rust-analyzer-mcp-server/src/mcp/server.rs`
     - [ ] `rust-analyzer-mcp-server/src/lsp/client.rs`
+- [ ] **Phase 12 — Eliminate unused & wasteful `Default` impls (`tui/` & skills):**
+    - [ ] `tui/src/tui/dialog/dialog_component/dialog_component_struct.rs`
+    - [ ] `tui/src/tui/editor/editor_component/editor_component_struct.rs`
+    - [ ] `tui/src/tui/dialog/dialog_engine/dialog_engine_struct.rs`
+    - [ ] `tui/src/tui/dialog/test_dialog.rs`
+    - [ ] `tui/src/tui/terminal_lib_backends/direct_to_ansi/input/input_device_public_api.rs`
+    - [ ] `tui/src/core/resilient_reactor_thread/rrt.rs`
+    - [ ] `.agents/skills/design-philosophy/patterns.md`
 - [ ] **Skills & task docs:**
     - [ ] `.agents/skills/check-code-quality/SKILL.md`
     - [ ] `.agents/skills/concurrency-safety/SKILL.md`

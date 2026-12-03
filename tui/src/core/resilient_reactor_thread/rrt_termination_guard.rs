@@ -28,10 +28,18 @@ pub struct TerminationGuard<W: RRTWorker> {
 struct Witness;
 
 impl<W: RRTWorker> TerminationGuard<W> {
-    /// Creates a [`TerminationGuard`] for the RRT worker loop inside
+    /// Creates a [`TerminationGuard`], restricted to
     /// [`crate::core::resilient_reactor_thread`].
+    ///
+    /// Dropping a [`TerminationGuard`] transitions the dedicated worker thread's state to
+    /// [`ThreadState::Stopped`] and wakes any subscribers waiting on the monitor.
+    /// Restricting creation to the `resilient_reactor_thread` module prevents external
+    /// code from prematurely marking a live worker as stopped; only the RRT worker loop
+    /// itself should hold this guard and drop it when exiting.
     #[must_use]
-    pub(super) fn new(shared_state: Arc<ThreadLifecycleMonitor<W>>) -> Self {
+    pub(in crate::core::resilient_reactor_thread) fn new(
+        shared_state: Arc<ThreadLifecycleMonitor<W>>,
+    ) -> Self {
         Self {
             shared_state,
             _witness: Witness,

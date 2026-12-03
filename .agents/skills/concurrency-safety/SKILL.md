@@ -89,6 +89,19 @@ documentation links without opening struct-literal construction holes.
   value literal, allowing any caller to write `drop(RawModeGuard)` and run `Drop` teardown
   without ever acquiring the resource. Always add a private zero-sized `_witness: Witness`
   field.
+- **Never Use `pub(super)` — Use `pub(in crate::<path>)`**: When restricting a guard
+  constructor or witness field to an enclosing module (e.g.,
+  `pub(in crate::core::log)`, `pub(in crate::core::resilient_reactor_thread)`), always
+  write the explicit `pub(in crate::<path>)` path instead of `pub(super)` so readers can
+  see the exact allowed module boundary at a glance.
+- **Explain *Why* in Plain English on Sealed RAII Constructors and Guard Structs**:
+  - For **sealed constructors** (`new()` / `try_new()`, including
+    `pub(in crate::<path>)` helpers): document (1) what `Drop` teardown does, (2) why
+    restricting creation prevents outside modules from triggering accidental teardown or
+    creating an inert guard, and (3) which public entry point callers should use instead.
+  - For **constructorless helper structs** with `pub` fields (like `InterruptOnDrop`):
+    document on the struct itself why external code must not instantiate a standalone
+    struct literal directly, and which enclosing constructor owns its creation.
 - **Seal Split-Borrowed Handles with `_witness: Witness`**: When a concurrency/session
   handle (`AsyncPtySession`, `ReadlineAsyncContext`, `SubscriberGuard`,
   `DirectToAnsiInputDevice`, `PtyTestWatchdog`, `RRT`) genuinely needs `pub` fields for
