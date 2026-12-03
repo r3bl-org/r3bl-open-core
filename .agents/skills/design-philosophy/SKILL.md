@@ -156,22 +156,45 @@ Use the type system to prevent bugs at compile time.
   `enum`)**: Attach a zero-sized `_witness` whenever construction must be funneled through
   `new` / `try_new` / a builder so unvalidated literals fail at compile time across both
   intra-crate and cross-crate callers:
+    - **Prefer `pub(in crate::<ancestor_module>)` — never use `pub(super)`**: Whenever a
+      witness field, witness type, or restricted constructor must be visible to sibling
+      submodules, always spell out the exact ancestor path with
+      `pub(in crate::<path>)` (e.g., `pub(in crate::core::log)`,
+      `pub(in crate::core::resilient_reactor_thread)`,
+      `pub(in crate::self_upgrade::upgrade_journey::typestates)`). Never write
+      `pub(super)` — explicit `crate::...` paths let readers immediately see the allowed
+      module boundary without mentally resolving `super`.
     - **`pub struct` (with `pub` fields)**: Use a **private** field `_witness: Witness`
-      with a **private** `struct Witness;` (`HermeticExecContext`), or
-      `pub(super) struct Witness;` when constructed by a sibling submodule builder
-      (`PtySessionBuilder` -> `PtySession`).
+      with a **private** `struct Witness;` (`HermeticExecContext`, `AsyncPtySession`),
+      or `pub(in crate::<path>)` when constructed by a sibling submodule factory
+      (`GlobalLogFileGuard`, `UpgradeJourney` typestates).
     - **Zero-field RAII unit guard (`pub struct Guard`)**: **Never** write an RAII guard
       with `Drop` side effects as a bare unit struct (`pub struct RawModeGuard;`,
       `pub struct GlobalLogFileGuard;`). A `pub` unit struct is _also_ a public value
       literal, allowing `drop(RawModeGuard)` anywhere to run `Drop` teardown without ever
       calling `try_new()`. Always seal zero-field RAII guards with `_witness: Witness` (or
       a private `()` tuple field).
+    - **Document *why* in plain English for every `_witness` (both constructor-sealed and
+      constructorless structs)**:
+        1. **Protecting a sealed constructor (`pub(in crate::<path>) fn new` /
+           `pub fn try_new`)**: On the constructor's rustdoc, explain in plain English:
+           (a) what `Drop` or initialization does, (b) why restricting creation prevents
+           outside modules from accidentally triggering teardown or creating an
+           unbacked/inert guard, and (c) which public entry point callers should use or
+           hold instead (e.g., `GlobalLogFileGuard::new()`, `SubscriberGuard::new()`,
+           `TerminationGuard::new()`, `PtyTestWatchdog::new()`, `RawModeGuard::try_new()`).
+        2. **Protecting a struct with no constructor from direct instantiation**: When a
+           `pub struct` with `pub` fields has no constructor of its own and is only built
+           by an enclosing type (e.g., `InterruptOnDrop`, constructed only inside
+           `SubscriberGuard::new`), document on the struct itself in plain English why
+           external code must not construct and drop a standalone literal and which
+           enclosing constructor owns its creation.
     - **`pub enum`**: Every variant field is unconditionally `pub`, so a private witness
       type fails with `E0446`. Instead, use a **`pub` opaque witness struct** with a
       private inner field (`pub struct FooWitness { _private_inner: () }`) and a
-      `pub(super) const fn new() -> Self` constructor (`ExecEnv`). This seals construction
-      everywhere outside the module (intra-crate and cross-crate) while keeping exhaustive
-      `match` without `_ =>`. See
+      `pub(in crate::<path>) const fn new() -> Self` constructor (`ExecEnv`). This seals
+      construction everywhere outside the module (intra-crate and cross-crate) while
+      keeping exhaustive `match` without `_ =>`. See
       [Zero-Sized Witness Tokens & Encapsulation Tiers in `patterns.md`](patterns.md#zero-sized-witness-tokens--encapsulation-tiers).
 - Design enums and structs so invalid combinations cannot be constructed
 - Move validation from runtime to compile time where possible

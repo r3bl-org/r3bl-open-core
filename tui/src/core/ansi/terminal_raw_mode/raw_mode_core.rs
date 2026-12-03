@@ -235,6 +235,11 @@ struct Witness;
 impl RawModeGuard {
     /// Creates a new guard and enables raw mode.
     ///
+    /// Dropping a [`RawModeGuard`] automatically disables raw mode and restores the
+    /// terminal (even on panic). Requiring construction through [`Self::try_new`]
+    /// prevents callers from creating a guard without first enabling raw mode, ensuring
+    /// drop never disables raw mode that this guard did not acquire.
+    ///
     /// # Errors
     ///
     /// Returns [`RawModeError`] if raw mode cannot be enabled.

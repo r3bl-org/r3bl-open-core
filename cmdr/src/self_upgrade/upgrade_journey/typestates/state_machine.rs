@@ -14,7 +14,7 @@ use crate::UpgradeConfig;
 /// External callers (code in other modules) can only construct
 /// [`UpgradeJourney<NotStarted>`], via [`UpgradeJourney::new`] or [`upgrade_journey!`],
 /// and call [`.start()`]. And nothing else, by design. Because `config` and `state` are
-/// restricted to `pub(super)` (`typestates/`) and all `into_*` transition methods are
+/// restricted to `pub(in crate::self_upgrade::upgrade_journey::typestates)` and all `into_*` transition methods are
 /// module-private (`pub(in crate::self_upgrade)`), code in other modules cannot forge
 /// state transitions. This gives us compile-time (witness) proof that the state
 /// transitions are legit - so we don't need to perform runtime validation.
@@ -133,8 +133,8 @@ use crate::UpgradeConfig;
 /// [Typestate Pattern]: https://stanford-cs242.github.io/f19/lectures/08-2-typestate.html
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UpgradeJourney<State: StateMarker> {
-    pub(super) config: UpgradeConfig,
-    pub(super) state: State,
+    pub(in crate::self_upgrade::upgrade_journey::typestates) config: UpgradeConfig,
+    pub(in crate::self_upgrade::upgrade_journey::typestates) state: State,
 }
 
 impl<State: StateMarker> UpgradeJourney<State> {

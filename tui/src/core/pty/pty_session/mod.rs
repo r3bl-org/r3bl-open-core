@@ -88,16 +88,14 @@
 pub(crate) mod events; // Cross-folder rustdoc module link for child key_press_generator (protocol_conversion).
 
 // Attach. Folder-local (Intra-module).
-mod builder;
 mod config;
-mod session;
+mod session_struct;
 mod threads;
 mod type_aliases;
 
 // Re-export.
-pub use builder::*;
 pub use config::*;
 pub use events::*;
-pub use session::*;
+pub use session_struct::*;
 pub use threads::*;
 pub use type_aliases::*;

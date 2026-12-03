@@ -31,11 +31,15 @@ use syntect::{highlighting::Theme, parsing::SyntaxSet};
 pub struct EditorEngine {
     /// Set by [`crate::engine_public_api::render_engine`].
     pub current_box: PartialFlexBox,
+
     pub config_options: EditorEngineConfig,
+
     /// Syntax highlighting support. This is a very heavy object to create, re-use it.
     pub syntax_set: &'static SyntaxSet,
+
     /// Syntax highlighting support. This is a very heavy object to create, re-use it.
     pub theme: &'static Theme,
+
     pub ast_cache: Option<StyleUSSpanLines>,
 
     /// Zero-sized witness enforcing construction via [`Self::new`].

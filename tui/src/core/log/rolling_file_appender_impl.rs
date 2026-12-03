@@ -179,7 +179,17 @@ pub struct GlobalLogFileGuard {
 struct Witness;
 
 impl GlobalLogFileGuard {
-    /// Creates a [`GlobalLogFileGuard`] inside [`crate::core::log`].
+    /// Creates a [`GlobalLogFileGuard`], restricted to [`crate::core::log`].
+    ///
+    /// Dropping a [`GlobalLogFileGuard`] takes the [`WorkerGuard`] from
+    /// [`ROLLING_LOG_FILE_WRITER_GUARD`] and drops it, flushing buffered logs and
+    /// permanently shutting down the background log writer thread. Restricting creation
+    /// to the `log` module prevents external code from accidentally triggering this
+    /// teardown; typically `main()` (via the guard returned by
+    /// [`try_initialize_logging_global`]) controls when the log file is flushed and
+    /// closed.
+    ///
+    /// [`try_initialize_logging_global`]: crate::log::try_initialize_logging_global
     #[must_use]
     pub(in crate::core::log) const fn new() -> Self { Self { _witness: Witness } }
 }

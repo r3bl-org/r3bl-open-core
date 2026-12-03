@@ -314,9 +314,9 @@ as well as cross-crate):
 | Target Shape                                      | Witness Definition                                                                                                     | Why                                                                                                                                                                                                                                                                                                                             | Codebase Example                                                                                               |
 | :------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------- |
 | **`pub struct` (same-file constructor)**          | Private field `_witness: Witness` + private `struct Witness;`                                                          | Private struct fields are invisible outside the defining file; no extra `pub` type leaks into the API                                                                                                                                                                                                                           | `HermeticExecContext` (`tui/src/core/script/hermetic_exec_context/context.rs`)                                 |
-| **`pub struct` (sibling-module builder/factory)** | `pub(super) _witness: Witness` + `pub(super) struct Witness;` (or `pub(in crate::...)`)                                | Lets `builder.rs` construct `session.rs` types while sealing construction everywhere outside the parent module                                                                                                                                                                                                                  | `PtySession` / `AsyncPtySession`, `GlobalLogFileGuard`                                                         |
+| **`pub struct` (sibling-module builder/factory)** | `pub(in crate::<parent>) _witness: Witness` + `pub(in crate::<parent>) struct Witness;` (never `pub(super)`) | Lets a sibling factory construct the struct while spelling out the exact allowed module boundary and sealing construction everywhere outside it | `GlobalLogFileGuard`, `UpgradeJourney` typestates |
 | **Zero-field RAII guard (`Drop` side effects)**   | Private field `_witness: Witness` + private `struct Witness;` (never `pub struct Guard;`)                              | Bare `pub struct Guard;` is also a public value constructor, letting any caller write `drop(Guard)` to trigger teardown without calling `try_new()`                                                                                                                                                                             | `RawModeGuard`, `GlobalLogFileGuard`                                                                           |
-| **`pub enum`**                                    | Variant field `_witness: FooWitness` + `pub struct FooWitness { _private_inner: () }` with `pub(super) const fn new()` | Every field of a `pub enum` variant is implicitly `pub`, so a private witness type triggers `E0446`; a `pub` opaque struct with a private inner field satisfies `E0446`, blocks construction everywhere outside the module (both intra-crate and cross-crate), and preserves exhaustive variant matching (no `_ =>` arm needed) | `ExecEnv` / `ExecEnvWitness` (`tui/src/core/script/hermetic_exec_context/config.rs`), `RemoteVersionCheckGate` |
+| **`pub enum`**                                    | Variant field `_witness: FooWitness` + `pub struct FooWitness { _private_inner: () }` with `pub(in crate::<parent>) const fn new()` | Every field of a `pub enum` variant is implicitly `pub`, so a private witness type triggers `E0446`; a `pub` opaque struct with a private inner field satisfies `E0446`, blocks construction everywhere outside the module (both intra-crate and cross-crate), and preserves exhaustive variant matching (no `_ =>` arm needed) | `ExecEnv` / `ExecEnvWitness` (`tui/src/core/script/hermetic_exec_context/config.rs`), `RemoteVersionCheckGate` |
 
 #### Bad: Prose Warnings, Bare Unit RAII Guards, Derived `Default` Bypass, & Exposed `Drop` Paths
 
@@ -369,10 +369,41 @@ impl Default for DialogEngine {
     }
 }
 
-// ✅ Good (Zero-field RAII guard): `_witness` prevents `drop(RawModeGuard)` forgery;
-// callers can ONLY obtain a guard via `RawModeGuard::try_new()`.
+// ✅ Good (Zero-field RAII guard + "why" rustdoc on sealed constructor): `_witness`
+// prevents `drop(GlobalLogFileGuard)` forgery, and the constructor doc explains the
+// Drop side effect, why external creation is restricted, and what callers should hold.
+#[derive(Debug)]
+pub struct GlobalLogFileGuard {
+    _witness: Witness,
+}
+
+impl GlobalLogFileGuard {
+    /// Creates a [`GlobalLogFileGuard`], restricted to [`crate::core::log`].
+    ///
+    /// Dropping a [`GlobalLogFileGuard`] flushes buffered logs and permanently shuts
+    /// down the process-wide background log writer thread. Restricting creation to the
+    /// `log` module prevents external code from accidentally triggering that teardown;
+    /// typically `main()` (via the guard returned by [`try_initialize_logging_global`])
+    /// controls when the log file is flushed and closed.
+    pub(in crate::core::log) const fn new() -> Self { Self { _witness: Witness } }
+}
+
+// ✅ Good (Zero-field RAII guard with public fallible constructor): `_witness` prevents
+// `drop(RawModeGuard)` forgery; callers can ONLY obtain a guard via `RawModeGuard::try_new()`.
 #[derive(Debug)]
 pub struct RawModeGuard {
+    _witness: Witness,
+}
+
+// ✅ Good (Constructorless RAII helper struct): Even though `shared_state` is `pub`,
+// `_witness` blocks direct struct-literal instantiation outside `SubscriberGuard::new`,
+// and the struct rustdoc explains WHY in plain English.
+/// Even though `shared_state` is `pub`, callers cannot construct this struct directly:
+/// - A private `_witness` field ensures only [`SubscriberGuard::new`] can create it.
+/// - Without it, external code could build and drop a standalone `InterruptOnDrop`,
+///   interrupting a live worker thread even though no [`SubscriberGuard`] was dropped.
+pub struct InterruptOnDrop<W: RRTWorker> {
+    pub shared_state: Arc<ThreadLifecycleMonitor<W>>,
     _witness: Witness,
 }
 
@@ -397,7 +428,9 @@ pub struct ExecEnvWitness {
 }
 
 impl ExecEnvWitness {
-    pub(super) const fn new() -> Self { Self { _private_inner: () } }
+    pub(in crate::core::script::hermetic_exec_context) const fn new() -> Self {
+        Self { _private_inner: () }
+    }
 }
 ```
 
