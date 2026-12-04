@@ -10,7 +10,7 @@ use std::fmt::Debug;
 /// This is a shim which allows the reusable [`DialogEngine`] to be used in the context of
 /// [Component]. The main methods here simply pass thru all their arguments to the
 /// [`DialogEngine`].
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct DialogComponent<S, AS>
 where
     S: Debug + Default + Clone + Sync + Send,
@@ -19,20 +19,22 @@ where
     pub data: DialogComponentData<S, AS>,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct DialogComponentData<S, AS>
 where
     S: Debug + Default + Clone + Sync + Send,
     AS: Debug + Default + Clone + Sync + Send,
 {
     pub id: FlexBoxId,
+
     pub dialog_engine: DialogEngine,
+
     /// Make sure to dispatch actions to handle the user's dialog choice
     /// [`crate::DialogChoice`].
     pub on_dialog_press_handler: Option<OnDialogPressFn<S, AS>>,
+
     /// Make sure to dispatch an action to update the dialog buffer's editor buffer.
     pub on_dialog_editor_change_handler: Option<OnDialogEditorChangeFn<S, AS>>,
-    _phantom: std::marker::PhantomData<AS>,
 }
 
 impl<S, AS> Component<S, AS> for DialogComponent<S, AS>
@@ -209,7 +211,6 @@ where
                 dialog_engine,
                 on_dialog_press_handler: Some(on_dialog_press_handler),
                 on_dialog_editor_change_handler: Some(on_dialog_editor_change_handler),
-                ..Default::default()
             },
         }
     }

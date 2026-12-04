@@ -2,9 +2,10 @@
 
 #[cfg(test)]
 pub(super) mod mock_real_objects_for_dialog {
-    use crate::{DefaultSize, DialogBuffer, DialogEngine, FlexBoxId, GlobalData,
-                HasDialogBuffers, HashMap, HudData, OfsBufPool, OutputDevice,
-                OutputDeviceExt, RenderPipeline, StdoutMock, VPSize,
+    use crate::{DefaultSize, DialogBuffer, DialogEngine, DialogEngineConfig,
+                EditorEngineConfig, FlexBoxId, GlobalData, HasDialogBuffers, HashMap,
+                HudData, OfsBufPool, OutputDevice, OutputDeviceExt, RenderPipeline,
+                StdoutMock, VPSize,
                 editor::test_fixtures_editor::mock_real_objects_for_editor};
     use std::fmt::Debug;
     use tokio::sync::mpsc;
@@ -59,7 +60,10 @@ pub(super) mod mock_real_objects_for_dialog {
 
     #[must_use]
     pub fn make_dialog_engine() -> DialogEngine {
-        let mut engine = DialogEngine::default();
+        let mut engine = DialogEngine::new(
+            DialogEngineConfig::default(),
+            EditorEngineConfig::default(),
+        );
         engine.editor_engine = mock_real_objects_for_editor::make_editor_engine();
         engine
     }

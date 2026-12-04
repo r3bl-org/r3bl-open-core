@@ -24,7 +24,7 @@ where
     pub data: EditorComponentData<S, AS>,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct EditorComponentData<S, AS>
 where
     S: Debug + Default + Clone + Sync + Send,
@@ -197,7 +197,7 @@ mod constructor {
                     editor_engine: EditorEngine::new(config_options),
                     id,
                     on_editor_buffer_change_handler: Some(on_buffer_change),
-                    ..Default::default()
+                    _phantom: std::marker::PhantomData,
                 },
             }
         }

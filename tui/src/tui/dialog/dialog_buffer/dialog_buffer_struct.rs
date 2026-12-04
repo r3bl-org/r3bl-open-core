@@ -4,11 +4,9 @@ use crate::{ChUnit, DEFAULT_SYN_HI_FILE_EXT, EditorBuffer, FileExtensionToken,
             InlineString, ItemsOwned, ch};
 use std::fmt::{Debug, Display, Formatter};
 
-/// Please do not construct this struct directly and use
-/// [`new_empty`] instead.
+/// Stores the data for a modal dialog. Construct via [`new_empty`].
 ///
-/// Stores the data for a modal dialog. It contains the text content in an
-/// [`EditorBuffer`] and a title that is displayed.
+/// Contains the text content in an [`EditorBuffer`] and a title that is displayed.
 ///
 /// [`new_empty`]: DialogBuffer::new_empty
 #[derive(Clone, PartialEq)]

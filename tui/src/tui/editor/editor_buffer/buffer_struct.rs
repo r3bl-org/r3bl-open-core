@@ -13,9 +13,7 @@ use crate::{CCaret, CCol, CHeight, CPos, CRow, CWidth, CursorPositionBoundsStatu
 use std::fmt::{Debug, Display, Formatter};
 
 /// Stores the data for a single editor buffer using [`ZeroCopyGapBuffer`] for efficient
-/// text storage.
-///
-/// Please do not construct this struct directly and use [`new_empty`] instead.
+/// text storage. Construct via [`new_empty`].
 ///
 /// As of 2025, [`EditorBuffer`] uses [`ZeroCopyGapBuffer`] directly as a concrete type
 /// for efficient content storage with zero-copy access. Prior to that it was using an
