@@ -17,39 +17,42 @@ use std::{fmt::{self, Debug},
           sync::Arc};
 
 /// Synchronous JSON-RPC translation client that communicates with a background
-/// `rust-analyzer` child process.
-#[derive(Default)]
+/// `rust-analyzer` child process. Construct via [`Self::new`].
+///
+/// All fields are private or scoped to `pub(in crate::lsp)` so construction always
+/// canonicalizes `workspace_root` via [`resolve_to_canonical_path`] and child-process
+/// lifecycle remains managed by [`Self::try_start`], [`Self::shutdown`], and [`Drop`].
 pub struct RustAnalyzerClient {
     /// Canonical workspace root directory.
-    pub workspace_root: PathBuf,
+    pub(in crate::lsp) workspace_root: PathBuf,
 
     /// Handle to the spawned `rust-analyzer` child process.
-    pub rust_analyzer_child_proc: Option<Child>,
+    rust_analyzer_child_proc: Option<Child>,
 
     /// Thread-safe registry mapping in-flight JSON-RPC request IDs to single-use reply
     /// channels.
-    pub pending_requests: SafePendingRequestsTable,
+    pub(in crate::lsp) pending_requests: SafePendingRequestsTable,
 
     /// Monotonically increasing request ID counter.
-    pub request_id: JsonRpcRequestId,
+    pub(in crate::lsp) request_id: JsonRpcRequestId,
 
     /// Thread-safe writer handle to `rust-analyzer` [`stdin`].
     ///
     /// [`stdin`]: std::io::stdin
-    pub lsp_writer: Option<LspWriter>,
+    pub(in crate::lsp) lsp_writer: Option<LspWriter>,
 
     /// Current handshake state with the language server.
-    pub handshake_status: HandshakeStatus,
+    handshake_status: HandshakeStatus,
 
     /// Set of document URIs currently opened via `textDocument/didOpen`.
-    pub open_documents: Vec<DocumentUri>,
+    pub(in crate::lsp) open_documents: Vec<DocumentUri>,
 
     /// Cache of compiler diagnostics received via `textDocument/publishDiagnostics`
     /// notifications, keyed by document URI.
-    pub diagnostics: SafeDiagnosticsTable,
+    pub(in crate::lsp) diagnostics: SafeDiagnosticsTable,
 
     /// Live server readiness and indexing status monitor.
-    pub readiness_monitor: Arc<ServerReadinessMonitor>,
+    readiness_monitor: Arc<ServerReadinessMonitor>,
 }
 
 /// Lifecycle state of the Language Server Protocol (LSP) handshake with `rust-analyzer`.
@@ -75,7 +78,7 @@ impl Debug for RustAnalyzerClient {
 /// working directory. On Windows, verbatim UNC prefixes (`\\?\`) are stripped for
 /// compatibility with tools and language servers.
 #[must_use]
-pub fn canonicalize_path(path: &Path) -> PathBuf {
+pub fn resolve_to_canonical_path(path: &Path) -> PathBuf {
     let canonical = path.canonicalize().unwrap_or_else(|_| {
         if path.is_absolute() {
             path.to_path_buf()
@@ -101,7 +104,7 @@ pub fn canonicalize_path(path: &Path) -> PathBuf {
 /// On Windows, backslashes are converted to forward slashes and prefixed with `file:///`.
 #[must_use]
 pub fn path_to_file_uri(path: &Path) -> String {
-    let path_buf = canonicalize_path(path);
+    let path_buf = resolve_to_canonical_path(path);
     let s = path_buf.to_string_lossy();
     #[cfg(windows)]
     {
@@ -124,12 +127,21 @@ pub fn path_to_file_uri(path: &Path) -> String {
 
 impl RustAnalyzerClient {
     /// Creates a new `RustAnalyzerClient` instance targeting the specified workspace
-    /// root.
+    /// root, canonicalizing `workspace_root` via [`resolve_to_canonical_path`] so
+    /// `file://` URIs match `rust-analyzer`'s workspace root.
     #[must_use]
     pub fn new(workspace_root: PathBuf) -> Self {
-        let mut client = Self::default();
-        client.workspace_root = canonicalize_path(&workspace_root);
-        client
+        Self {
+            workspace_root: resolve_to_canonical_path(&workspace_root),
+            rust_analyzer_child_proc: None,
+            pending_requests: SafePendingRequestsTable::default(),
+            request_id: JsonRpcRequestId::default(),
+            lsp_writer: None,
+            handshake_status: HandshakeStatus::default(),
+            open_documents: Vec::new(),
+            diagnostics: SafeDiagnosticsTable::default(),
+            readiness_monitor: Arc::new(ServerReadinessMonitor::default()),
+        }
     }
 
     /// Returns `true` if the background `rust-analyzer` process is currently running and
@@ -147,13 +159,13 @@ impl RustAnalyzerClient {
     ///
     /// Returns [`McpServerError`] if the binary cannot be found, process spawning fails,
     /// or the initialization handshake times out.
-    pub fn start(&mut self) -> Result<(), McpServerError> {
+    pub fn try_start(&mut self) -> Result<(), McpServerError> {
         if self.is_running() {
             return ok!();
         }
 
-        let ra_path = Self::locate_rust_analyzer_binary()?;
-        let mut child = self.spawn_rust_analyzer_child_process(&ra_path)?;
+        let ra_path = Self::try_locate_rust_analyzer_binary()?;
+        let mut child = self.try_spawn_rust_analyzer_child_process(&ra_path)?;
 
         let lsp_stdin = child.stdin.take().ok_or_else(|| {
             McpServerError::ProcessPipe("Failed to capture stdin".to_string())
@@ -271,11 +283,11 @@ impl RustAnalyzerClient {
             }
         });
 
-        self.send_request(lsp_methods::INITIALIZE, Some(init_params))?;
-        self.send_notification(lsp_methods::INITIALIZED, Some(json!({})))?;
+        self.try_send_request(lsp_methods::INITIALIZE, Some(init_params))?;
+        self.try_send_notification(lsp_methods::INITIALIZED, Some(json!({})))?;
 
         // Request workspace reload to trigger initial check.
-        let _ignored = self.send_request("rust-analyzer/reloadWorkspace", None);
+        let _ignored = self.try_send_request("rust-analyzer/reloadWorkspace", None);
 
         self.handshake_status = HandshakeStatus::Initialized;
         ok!()
@@ -303,8 +315,8 @@ impl RustAnalyzerClient {
     /// Returns [`McpServerError`] if sending the shutdown request fails.
     pub fn shutdown(&mut self) -> Result<(), McpServerError> {
         if self.handshake_status == HandshakeStatus::Initialized {
-            let _ignored_shutdown = self.send_request(lsp_methods::SHUTDOWN, None);
-            let _ignored_exit = self.send_notification(lsp_methods::EXIT, None);
+            let _ignored_shutdown = self.try_send_request(lsp_methods::SHUTDOWN, None);
+            let _ignored_exit = self.try_send_notification(lsp_methods::EXIT, None);
         }
 
         self.lsp_writer = None;
@@ -334,13 +346,13 @@ mod tests {
     use crate::lsp::readiness_types::IndexingStatus;
 
     #[test]
-    fn test_canonicalize_path_relative_and_absolute() {
+    fn test_resolve_to_canonical_path_relative_and_absolute() {
         let current_dir = std::env::current_dir().unwrap();
-        let canonical_current = canonicalize_path(Path::new("."));
-        assert_eq!(canonical_current, canonicalize_path(&current_dir));
+        let canonical_current = resolve_to_canonical_path(Path::new("."));
+        assert_eq!(canonical_current, resolve_to_canonical_path(&current_dir));
 
         let non_existent = std::env::temp_dir().join("non_existent_folder_abc123");
-        let fallback = canonicalize_path(&non_existent);
+        let fallback = resolve_to_canonical_path(&non_existent);
         assert_eq!(fallback, non_existent);
     }
 
@@ -350,11 +362,6 @@ mod tests {
         assert_eq!(client.handshake_status, HandshakeStatus::Uninitialized);
         assert!(!client.is_running());
         assert!(client.open_documents.is_empty());
-    }
-
-    #[test]
-    fn test_handshake_status_default() {
-        assert_eq!(HandshakeStatus::default(), HandshakeStatus::Uninitialized);
     }
 
     #[test]

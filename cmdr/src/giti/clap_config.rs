@@ -1,13 +1,14 @@
 // Copyright (c) 2024-2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use clap::{Args, Parser, Subcommand, ValueEnum};
+use crate::{AnalyticsCLIArgs, LoggingCLIArgs};
+use clap::{Parser, Subcommand, ValueEnum};
 use r3bl_tui::ItemsOwned;
 
 #[must_use]
 #[allow(clippy::needless_pass_by_value)]
 pub fn get_giti_command_subcommand_names(arg: CLICommand) -> ItemsOwned {
     match arg {
-        CLICommand::Branch { .. } => BranchSubcommand::value_variants()
+        CLICommand::Branch { .. } => BranchCLIValue::value_variants()
             .iter()
             .map(|subcommand| format!("{subcommand:?}").to_ascii_lowercase().into())
             .collect(),
@@ -28,34 +29,15 @@ pub fn get_giti_command_subcommand_names(arg: CLICommand) -> ItemsOwned {
     help_template = "{about}\nVersion: {bin} {version} 💻\n\nUSAGE 📓:\n  giti [\x1b[32mCommand\x1b[0m] [\x1b[34mOptions\x1b[0m]\n\n{all-args}\n",
     subcommand_help_heading("Command")
 )]
-/// More info:
-/// - <https://docs.rs/clap/latest/clap/_derive/#overview>
-/// - <https://developerlife.com/2023/09/17/tuify-clap/>
 pub struct CLIArg {
     #[command(subcommand)]
     pub command: CLICommand,
 
     #[command(flatten)]
-    pub global_options: GlobalOption,
-}
+    pub logging_args: LoggingCLIArgs,
 
-#[derive(Debug, Args)]
-pub struct GlobalOption {
-    #[arg(
-        global = true,
-        long,
-        short = 'l',
-        help = "Log app output to a file named `/tmp/r3bl_tui/log.txt` for debugging"
-    )]
-    pub enable_logging: bool,
-
-    #[arg(
-        global = true,
-        long,
-        short = 'n',
-        help = "Disable anonymous data collection for analytics to improve the product; this data does not include IP addresses, or any other private user data, like user, branch, or repo names"
-    )]
-    pub no_analytics: bool,
+    #[command(flatten)]
+    pub analytics_args: AnalyticsCLIArgs,
 }
 
 #[derive(Debug, Subcommand)]
@@ -74,7 +56,7 @@ pub enum CLICommand {
         )]
         /// Run this sub command with each selected item as an argument, if
         /// `maybe_branch_name` is not provided.
-        sub_cmd: Option<BranchSubcommand>,
+        sub_cmd: Option<BranchCLIValue>,
         #[arg(
             value_name = "branch_name",
             help = "Optional branch name to use with the sub command."
@@ -93,7 +75,7 @@ pub enum CLICommand {
 /// The ordering of these variants is important. The order in which they appear here is
 /// the order in which they are enumerated (and in some cases, displayed to the user).
 #[derive(Clone, Debug, ValueEnum)]
-pub enum BranchSubcommand {
+pub enum BranchCLIValue {
     #[clap(help = "Switch to the selected branch")]
     Checkout,
     #[clap(help = "Delete one or more selected branches")]
@@ -105,8 +87,13 @@ pub enum BranchSubcommand {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::assert_no_custom_short_flags;
     use clap::CommandFactory;
 
     #[test]
-    fn verify_cli_schema() { CLIArg::command().debug_assert(); }
+    fn verify_cli_schema() {
+        let cmd = CLIArg::command();
+        assert_no_custom_short_flags(&cmd);
+        cmd.debug_assert();
+    }
 }

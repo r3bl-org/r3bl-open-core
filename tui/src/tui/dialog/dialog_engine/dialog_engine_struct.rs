@@ -7,11 +7,11 @@ use crate::{Ansi256GradientIndex, CPos, CRow, CanvasCameraExt, ColorWheel,
 use smallvec::smallvec;
 use std::fmt::Debug;
 
-/// Please do not construct this struct directly, and use [new] instead.
+/// Holds data related to rendering in between render calls. Construct via [new].
 ///
-/// Holds data related to rendering in between render calls. This is not stored in the
-/// [`DialogBuffer`] struct, which lives in the app's state. The store provides the
-/// underlying document or buffer struct that holds the actual document.
+/// This is not stored in the [`DialogBuffer`] struct, which lives in the app's state.
+/// The store provides the underlying document or buffer struct that holds the actual
+/// document.
 ///
 /// In order to change the document, you can use the [`DialogEngineApi::apply_event`]
 /// method which takes [`InputEvent`] and tries to execute it against this buffer.
@@ -20,7 +20,7 @@ use std::fmt::Debug;
 /// [`DialogEngineApi::apply_event`]: crate::DialogEngineApi::apply_event
 /// [`InputEvent`]: crate::InputEvent
 /// [new]: DialogEngine::new
-#[derive(Default, Debug)]
+#[derive(Debug)]
 pub struct DialogEngine {
     pub dialog_options: DialogEngineConfig,
 
@@ -31,27 +31,27 @@ pub struct DialogEngine {
     /// - The colors it cycles through are "stable" meaning that once constructed via the
     ///   [`ColorWheel::new()`] (which sets the options that determine where the color
     ///   wheel starts when it is used). For eg, between repeated calls to
-    ///   [`DialogEngineApi::render_engine`] which uses the same [`ColorWheel`] instance,
+    ///   [`DialogEngineApi::try_render_engine`] which uses the same [`ColorWheel`] instance,
     ///   the generated colors will be the same.
     /// - If you want to change where the color wheel "begins", you have to change
     ///   [`ColorWheelConfig`] options used to create this instance.
     ///
     /// [`ColorWheel::new()`]: ColorWheel::new
-    /// [`DialogEngineApi::render_engine`]: crate::DialogEngineApi::render_engine
+    /// [`DialogEngineApi::try_render_engine`]: crate::DialogEngineApi::try_render_engine
     /// [`new()`]: DialogEngine::new
     pub color_wheel: ColorWheel,
 
     /// This is evaluated and saved when
-    /// [`DialogEngineApi::render_engine`] is
+    /// [`DialogEngineApi::try_render_engine`] is
     /// called. The dialog box is rendered outside of any layout [`crate::FlexBox`] or
     /// [`crate::Surface`], so it just paints itself to the screen on top of everything
     /// else.
     ///
-    /// [`DialogEngineApi::render_engine`]: crate::DialogEngineApi::render_engine
+    /// [`DialogEngineApi::try_render_engine`]: crate::DialogEngineApi::try_render_engine
     pub maybe_flex_box: Option<(
         /* window size: */ VPSize,
         /* mode: */ DialogEngineMode,
-        /* flex box calculated by render_engine(): */ PartialFlexBox,
+        /* flex box calculated by try_render_engine(): */ PartialFlexBox,
     )>,
 
     pub maybe_surface_bounds: Option<VPBoundingBox>,
@@ -59,7 +59,15 @@ pub struct DialogEngine {
     pub selected_row_index: CRow,
 
     pub vp_origin: CPos,
+
+    /// Zero-sized witness enforcing construction via [`Self::new`].
+    _witness: Witness,
 }
+
+/// Zero-sized private token preventing struct-literal construction of [`DialogEngine`]
+/// outside [`DialogEngine::new`].
+#[derive(Debug)]
+struct Witness;
 
 impl DialogEngine {
     #[must_use]
@@ -95,7 +103,11 @@ impl DialogEngine {
                     ColorWheelSpeed::Medium,
                 ),
             ]),
-            ..Default::default()
+            maybe_flex_box: None,
+            maybe_surface_bounds: None,
+            selected_row_index: CRow::default(),
+            vp_origin: CPos::default(),
+            _witness: Witness,
         }
     }
 

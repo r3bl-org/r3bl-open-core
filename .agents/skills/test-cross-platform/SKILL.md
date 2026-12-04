@@ -71,24 +71,28 @@ To prevent this:
 
 ### Step 1: Fleet Synchronization
 
-Ensure the target folder exists on each remote fleet machine, then synchronize the current worktree (always excluding `.git` and `target/` so git worktree files and platform binaries are not overwritten):
+Ensure the target folder exists on each remote fleet machine, then synchronize the current worktree (always excluding `.git`, `target/`, and `node_modules/` so git worktree files, platform binaries, and OS-specific npm shims are never overwritten). After syncing, lazily install local `rust-analyzer-mcp-server` npm dependencies if `mcp-inspector` is missing:
 
 1. **Linux (`nazmul-mobile.local`)**:
    ```bash
    ssh nazmul-mobile.local "mkdir -p ~/github/$FOLDER_NAME"
-   rsync -av --delete --exclude='.git' --exclude='target' "$REPO_ROOT/" nazmul-mobile.local:"github/$FOLDER_NAME/"
+   rsync -av --delete --exclude='.git' --exclude='target' --exclude='node_modules' "$REPO_ROOT/" nazmul-mobile.local:"github/$FOLDER_NAME/"
+   ssh nazmul-mobile.local "test -x ~/github/$FOLDER_NAME/rust-analyzer-mcp-server/node_modules/.bin/mcp-inspector || npm --prefix ~/github/$FOLDER_NAME/rust-analyzer-mcp-server install"
    ```
 
 2. **macOS (`nazmul-mac.local`)**:
    ```bash
    ssh nazmul-mac.local "mkdir -p ~/github/$FOLDER_NAME"
-   rsync -av --delete --exclude='.git' --exclude='target' "$REPO_ROOT/" nazmul-mac.local:"github/$FOLDER_NAME/"
+   rsync -av --delete --exclude='.git' --exclude='target' --exclude='node_modules' "$REPO_ROOT/" nazmul-mac.local:"github/$FOLDER_NAME/"
+   ssh nazmul-mac.local "test -x ~/github/$FOLDER_NAME/rust-analyzer-mcp-server/node_modules/.bin/mcp-inspector || npm --prefix ~/github/$FOLDER_NAME/rust-analyzer-mcp-server install"
    ```
 
 3. **Windows (`nazmul-win.local`)**:
+   *(Purge stale files while preserving `.git`, `target/`, and `rust-analyzer-mcp-server/node_modules/` before `tar -xz`, matching `rsync --delete` semantics so deleted/moved `.rs` files cannot cause duplicate module errors like `E0761`, and lazily run `npm.cmd` if `mcp-inspector.cmd` is missing.)*
    ```bash
-   ssh nazmul-win.local "powershell -NoProfile -Command 'New-Item -ItemType Directory -Force -Path github/$FOLDER_NAME'"
-   tar -cz -C "$REPO_ROOT" --exclude=.git --exclude=target . | ssh nazmul-win.local "tar -xz -C github/$FOLDER_NAME"
+   ssh nazmul-win.local "powershell -NoProfile -Command 'New-Item -ItemType Directory -Force -Path github/$FOLDER_NAME | Out-Null; Get-ChildItem -Force -Path github/$FOLDER_NAME | Where-Object Name -notin .git,target,rust-analyzer-mcp-server | Remove-Item -Recurse -Force; if (Test-Path github/$FOLDER_NAME/rust-analyzer-mcp-server) { Get-ChildItem -Force -Path github/$FOLDER_NAME/rust-analyzer-mcp-server | Where-Object Name -ne node_modules | Remove-Item -Recurse -Force }'"
+   tar -cz -C "$REPO_ROOT" --exclude=.git --exclude=target --exclude=node_modules . | ssh nazmul-win.local "tar -xz -C github/$FOLDER_NAME"
+   ssh nazmul-win.local "powershell -NoProfile -Command 'if (-not (Test-Path github/$FOLDER_NAME/rust-analyzer-mcp-server/node_modules/.bin/mcp-inspector.cmd)) { Remove-Item -Recurse -Force -ErrorAction SilentlyContinue github/$FOLDER_NAME/rust-analyzer-mcp-server/node_modules; npm.cmd --prefix github/$FOLDER_NAME/rust-analyzer-mcp-server install }'"
    ```
 
 All sync operations can run in parallel.
@@ -135,7 +139,7 @@ When testing specific subsystems (like `core::pty`) during active refactoring ra
 | **Windows** | `nazmul-win.local` | **PASSED** | 55 | 0 | 0.46s |
 
 4. If any test fails, extract the failure diagnostics and failing test names for triage.
-5. Emit attention beep signal:
+5. Send a desktop notification with `BypassSandbox: true` (remote SSH runs do not trigger local desktop notifications):
    ```bash
-   fish -c "beep"
+   notify-send --urgency=normal --expire-time=15000 "Cross-Platform Tests Complete" "<Pass/fail summary>"
    ```

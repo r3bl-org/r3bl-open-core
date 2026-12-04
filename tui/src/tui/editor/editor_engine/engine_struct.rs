@@ -31,13 +31,25 @@ use syntect::{highlighting::Theme, parsing::SyntaxSet};
 pub struct EditorEngine {
     /// Set by [`crate::engine_public_api::render_engine`].
     pub current_box: PartialFlexBox,
+
     pub config_options: EditorEngineConfig,
+
     /// Syntax highlighting support. This is a very heavy object to create, re-use it.
     pub syntax_set: &'static SyntaxSet,
+
     /// Syntax highlighting support. This is a very heavy object to create, re-use it.
     pub theme: &'static Theme,
+
     pub ast_cache: Option<StyleUSSpanLines>,
+
+    /// Zero-sized witness enforcing construction via [`Self::new`].
+    _witness: Witness,
 }
+
+/// Zero-sized private token preventing struct-literal construction of [`EditorEngine`]
+/// outside [`EditorEngine::new`].
+#[derive(Debug)]
+struct Witness;
 
 impl Default for EditorEngine {
     fn default() -> Self { EditorEngine::new(EditorEngineConfig::default()) }
@@ -54,6 +66,7 @@ impl EditorEngine {
             syntax_set: get_cached_syntax_set(),
             theme: get_cached_theme(),
             ast_cache: None,
+            _witness: Witness,
         }
     }
 
@@ -118,7 +131,7 @@ pub enum SyntaxHighlightMode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{assert_eq2, vp_height, vp_width};
+    use crate::{vp_height, vp_width};
 
     #[test]
     fn test_editor_engine_new() {

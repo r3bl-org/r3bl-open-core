@@ -26,7 +26,7 @@ Instead:
     - **Scope**: A bulleted list of absolute file paths to modify.
     - **Example**: A code block showing the `old_string` vs `new_string` transformation.
     - **Constraints**: Instructions to preserve specific logic (e.g., "preserve original closure logic while changing the call site").
-    - **Verification**: Instructions to run `./check.fish --check` (or `cargo check -q --message-format=short --all-targets`) or specific tests after finishing.
+    - **Verification**: Instructions to run `./check.fish --quick` (or `cargo check -q --message-format=short --all-targets`) or specific tests after finishing.
 4.  **Delegate**: Execute the sub-agent call using `invoke_subagent` with `Model: "inherit"`.
 5.  **Review and Cleanup**: Sub-agents may introduce minor issues like `unused_import` warnings. Perform a final sweep with `./check.fish --clippy` (or `cargo clippy -q --message-format=short --all-targets`) and fix manually or via a second batch call.
 
@@ -39,6 +39,6 @@ Instead:
 - **fix**: Read the modified files and use targeted `replace` calls to fix the syntax errors.
 
 ## Verification
-- Run `./check.fish --check` (or `cargo check -q --message-format=short --all-targets`) to confirm zero compilation errors.
+- Run `./check.fish --quick` (or `cargo check -q --message-format=short --all-targets`) to confirm zero compilation errors.
 - Run `./check.fish --clippy` (or `cargo clippy -q --message-format=short --all-targets`) to find and fix any `unused_import` or style warnings introduced by the refactor.
 - Run relevant integration tests for the modified files.

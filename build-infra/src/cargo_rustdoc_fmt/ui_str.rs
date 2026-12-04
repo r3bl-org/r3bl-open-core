@@ -4,13 +4,17 @@
 
 //! User-facing strings and messages.
 
+use std::fmt::Display;
+
 pub const FILE_MODIFIED: &str = "Modified";
 pub const CHECK_MODE_NEEDS_FORMATTING: &str =
     "Some files need formatting. Run without --check to format them.";
 
 /// Formats a "file modified" message.
 #[must_use]
-pub fn format_modified(file: &str) -> String { format!("{FILE_MODIFIED}: {file}") }
+pub fn format_modified(file: impl Display) -> String {
+    format!("{FILE_MODIFIED}: {file}")
+}
 
 /// Formats summary message.
 #[must_use]
