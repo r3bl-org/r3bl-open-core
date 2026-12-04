@@ -5,7 +5,7 @@ use super::{super::{DeferredCheckHandle, DeferredUpgradeOutcome,
                     per_process_start_latch::{PerProcessStartLatch, StartClaimStatus},
                     thread_runner::ThreadRunner},
             CheckFailedError, Checking, Disabled, ImmediateCheckOutcome, Skipped,
-            StateMarker, Witness};
+            StateMarker, state_machine::Witness};
 use crate::{DEBUG_SELF_UPGRADE, GateStatus, UpgradeActionOnExit, UpgradeConfig,
             UpgradeJourney, UpgradePolicy, UpgradeStrategy,
             format_already_up_to_date_msg, format_upgrade_failed_retry_msg,

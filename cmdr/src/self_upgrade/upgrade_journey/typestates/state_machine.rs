@@ -153,3 +153,10 @@ impl<State: StateMarker> UpgradeJourney<State> {
 ///
 /// [`UpgradeJourney`]: crate::self_upgrade::UpgradeJourney
 pub trait StateMarker {}
+
+/// Zero-sized module-private token preventing direct construction of standalone
+/// [`UpgradeJourney`] typestate payloads outside `typestates`.
+///
+/// [`UpgradeJourney`]: crate::self_upgrade::UpgradeJourney
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::self_upgrade::upgrade_journey::typestates) struct Witness;

@@ -200,12 +200,17 @@ Unify three Rust language mechanisms and show how `const expr` and `'static` int
       zero-getter ergonomics) or a `pub enum` expose pattern-matchable variants while
       still forcing all construction through a validating constructor (`try_new`). Walk
       through all four Rust shapes and the encapsulation boundary:
-        - **`pub struct` (`HermeticExecContext`, `AsyncPtySession`):** Uses
-          `_witness: Witness` backed by a private `struct Witness;` (or
-          `pub(super) struct Witness;` when a sibling builder constructs it). Because
-          private struct fields are invisible outside the module, no extra `pub` type
-          leaks into the API, and unlike `#[non_exhaustive]` it seals construction
-          intra-crate as well as cross-crate.
+        - **`pub struct` (`HermeticExecContext`, `AsyncPtySession`, `UpgradeJourney`
+          typestates):** Uses `_witness: Witness` backed by a private `struct Witness;`
+          (or `pub(in crate::<parent>) _witness: Witness` +
+          `pub(in crate::<parent>) struct Witness;` in a shared sibling file — e.g.,
+          `typestates/state_machine.rs` sealing all 9 `UpgradeJourney` typestate
+          payloads — when sibling submodules construct it, keeping `mod.rs` a pure
+          coordinator and spelling out the exact allowed boundary instead of
+          `pub(super)`). Because private struct fields
+          are invisible outside the module, no extra `pub` type leaks into the API, and
+          unlike `#[non_exhaustive]` it seals construction intra-crate as well as
+          cross-crate.
         - **Zero-field RAII unit guard (`RawModeGuard`, `GlobalLogFileGuard`):** Explain
           why `pub struct RawModeGuard;` is a subtle Rust trap: a `pub` unit struct also
           exports a public value constructor, letting any caller write
@@ -216,17 +221,20 @@ Unify three Rust language mechanisms and show how `const expr` and `'static` int
           with `E0446` (private type in public interface). Instead, use a `pub` opaque
           witness struct with a private inner field
           (`pub struct ExecEnvWitness { _private_inner: () }`) and a
-          `pub(super) const fn new()` constructor. Callers can name the type (satisfying
-          `E0446`) and retain exhaustive variant matching without a `_ =>` wildcard, yet
-          cannot construct a value outside the owning module.
+          `pub(in crate::<parent>) const fn new()` (or private `const fn new()`)
+          constructor. Callers can name the type (satisfying `E0446`) and retain
+          exhaustive variant matching without a `_ =>` wildcard, yet cannot construct a
+          value outside the owning module.
         - **The 3-tier boundary (when NOT to use `pub` fields + `_witness`):** Contrast
           Tier 1 (pure data bags like `CrateVersion` or `HermeticExecContextConfig` where
           every field combination is valid and needs no witness), Tier 2
           (construction-time invariants + safe post-construction field access using
           `_witness`, taking care to implement `Default` manually via `Self::new(...)`
-          instead of `#[derive(Default)]`), and Tier 3 (ongoing mutation invariants like
-          `TempDir`, where `Drop` runs `remove_dir_all` on `inner` so `inner` must stay
-          private behind `Deref` to prevent `temp_dir.inner = other_path` overwrites).
+          only when real callers need it — like `EditorEngine` — and never deriving
+          `Default` or implementing a panicking `Default` on fallible singletons), and
+          Tier 3 (ongoing mutation invariants like `TempDir`, where `Drop` runs
+          `remove_dir_all` on `inner` so `inner` must stay private behind `Deref` to
+          prevent `temp_dir.inner = other_path` overwrites).
 3. **Where `const expr` and `'static` Intersect (Bridge from Part 1):**
 
 ```text
@@ -311,7 +319,7 @@ Walk through four concrete implementation steps with verified production code fr
    Tokens**
     - Walk through the `r3bl_tui` implementations side by side:
         - **`pub struct` & split-borrowing (`HermeticExecContext` in `context.rs` and
-          `AsyncPtySession` in `session.rs`):**
+          `AsyncPtySession` in `session_struct.rs`):**
             ```rust
             #[derive(Debug)]
             pub struct HermeticExecContext {
@@ -330,8 +338,10 @@ Walk through four concrete implementation steps with verified production code fr
             `&mut session.orchestrator_task_handle` concurrently, and how `pub` fields +
             `_witness` preserve Rust split-borrowing while replacing prose
             `"Please do not construct this struct directly"` comments with a compile error
-            (plus why `Default` on custom-initialized structs like `DialogEngine` must
-            delegate manually to `Self::new(...)` rather than `#[derive(Default)]`).
+            (plus why `Default` on custom-initialized structs like `EditorEngine` must
+            delegate manually to `Self::new(...)` rather than `#[derive(Default)]` — and
+            why structs with zero `Default` callers like `DialogEngine` or fallible
+            singletons like `DirectToAnsiInputDevice` omit `Default` altogether).
         - **Zero-field RAII unit guard (`RawModeGuard` in `raw_mode_core.rs`):**
             ```rust
             // Trap: `pub struct RawModeGuard;` lets callers run `drop(RawModeGuard)`!
@@ -361,16 +371,18 @@ Walk through four concrete implementation steps with verified production code fr
             }
 
             impl ExecEnvWitness {
-                pub(super) const fn new() -> Self { Self { _private_inner: () } }
+                pub(in crate::core::script::hermetic_exec_context) const fn new() -> Self {
+                    Self { _private_inner: () }
+                }
             }
             ```
     - Explain why `pub struct` can hide `Witness` completely while `pub enum` requires a
       `pub` opaque witness (`E0446`), how `_private_inner: ()` +
-      `pub(super) const fn new()` seals construction both intra-crate and cross-crate at
-      zero runtime cost, when `#[non_exhaustive]` on individual variants is a lighter
-      cross-crate-only alternative, and why `TempDir` (`Drop` calling `remove_dir_all`)
-      must instead keep `inner` private behind `Deref` so post-construction
-      `temp_dir.inner = ...` mutation is impossible.
+      `pub(in crate::<parent>) const fn new()` seals construction both intra-crate and
+      cross-crate at zero runtime cost, when `#[non_exhaustive]` on individual variants is
+      a lighter cross-crate-only alternative, and why `TempDir` (`Drop` calling
+      `remove_dir_all`) must instead keep `inner` private behind `Deref` so
+      post-construction `temp_dir.inner = ...` mutation is impossible.
 
 ### Section 5: Decision Reference
 

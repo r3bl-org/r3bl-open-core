@@ -1020,20 +1020,23 @@ pub struct TempDir {
       (hermetic `TempDirChildPath` tests), preserving exhaustive `match`.
 - [x] **12. Seal Standalone `UpgradeJourney` Typestate Payloads
       (`cmdr/src/self_upgrade/upgrade_journey/typestates/`):** Define
-      `#[derive(Debug, Clone, Copy, PartialEq, Eq)] struct Witness;` in
-      `typestates/mod.rs` and add `pub(super) _witness: Witness` to all 9 typestate
-      structs (`NotStarted`, `Disabled`, `Skipped`, `Checking`, `UpToDate`,
-      `UpgradeAvailable`, `CheckFailed`, `Upgrading`, `Completed`) so standalone typestate
-      values cannot be forged outside `typestates/` while `journey.get_state()` fields
-      stay `pub`, and update the `NotStarted` pattern check in
-      `upgrade_journey/upgrade_journey_macro.rs`.
-- [x] **13. Seal `RustAnalyzerMCPServer` & `RustAnalyzerClient`
-      (`rust-analyzer-mcp-server/src/`):** Add `_witness: Witness` +
-      `#[derive(Debug)] struct Witness;` to `RustAnalyzerMCPServer` in `mcp/server.rs`,
-      and in `lsp/client.rs` remove `#[derive(Default)]` on `RustAnalyzerClient`,
-      initialize all fields directly inside `RustAnalyzerClient::new(workspace_root)`
-      after `canonicalize_path(&workspace_root)`, and add `_witness: Witness` + private
-      `struct Witness;` (remembering
+      `#[derive(Debug, Clone, Copy, PartialEq, Eq)] pub(in crate::self_upgrade::upgrade_journey::typestates) struct Witness;`
+      in `typestates/state_machine.rs` (keeping `typestates/mod.rs` a pure coordinator)
+      and add `pub(in crate::self_upgrade::upgrade_journey::typestates) _witness: Witness`
+      to all 9 typestate structs (`NotStarted`, `Disabled`, `Skipped`, `Checking`,
+      `UpToDate`, `UpgradeAvailable`, `CheckFailed`, `Upgrading`, `Completed`) so
+      standalone typestate values cannot be forged outside `typestates/` while
+      `journey.get_state()` fields stay `pub`, and update the `NotStarted` pattern check
+      in `upgrade_journey/upgrade_journey_macro.rs`.
+- [x] **13. Encapsulate `RustAnalyzerMCPServer` & `RustAnalyzerClient`
+      (`rust-analyzer-mcp-server/src/`):** Privatize `client` & `workspace_root` on
+      `RustAnalyzerMCPServer` in `mcp/server.rs`, and in `lsp/client.rs` remove
+      `#[derive(Default)]` on `RustAnalyzerClient`, initialize all fields directly inside
+      `RustAnalyzerClient::new(workspace_root)` after
+      `resolve_to_canonical_path(&workspace_root)`, scope fields to private /
+      `pub(in crate::lsp)` (Tier 3 encapsulation, preventing both struct-literal
+      construction and post-construction mutation), and remove redundant
+      `test_handshake_status_default` bloat (remembering
       `cargo install --path rust-analyzer-mcp-server --force` after modifying this crate).
 - [x] **14. Privatize `TempDir::inner` (`tui/src/core/script/temp_dir.rs`):** Change
       `pub inner: std::path::PathBuf` on `TempDir` to private `inner: std::path::PathBuf`
@@ -1313,7 +1316,7 @@ Verify every file modified across Phases 1 through 12 before moving this task fi
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/deferred_upgrade_unhappy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_unhappy_paths.rs`
-- [ ] **Phase 11 — Constructor witness & field encapsulation (`tui/`, `cmdr/`, etc):**
+- [x] **Phase 11 — Constructor witness & field encapsulation (`tui/`, `cmdr/`, etc):**
     - [x] `tui/src/core/ansi/terminal_raw_mode/raw_mode_core.rs`
     - [x] `tui/src/core/log/rolling_file_appender_impl.rs`
     - [x] `tui/src/core/log/tracing_config.rs`
@@ -1333,24 +1336,24 @@ Verify every file modified across Phases 1 through 12 before moving this task fi
     - [x] `tui/src/tui/editor/test_fixtures_editor.rs`
     - [x] `tui/src/tui/editor/editor_engine/validate_scroll_on_resize.rs`
     - [x] `tui/src/tui/editor/editor_component/editor_event.rs`
-    - [ ] `tui/src/tui/dialog/dialog_engine/dialog_engine_struct.rs`
-    - [ ] `tui/src/tui/dialog/test_dialog.rs`
-    - [ ] `tui/src/tui/dialog/dialog_buffer/dialog_buffer_struct.rs`
-    - [ ] `tui/src/core/script/temp_dir.rs`
-    - [ ] `cmdr/src/self_upgrade/check/remote_version_check_gate.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/typestates/mod.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/typestates/not_started.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/typestates/disabled.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/typestates/skipped.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/typestates/checking.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/typestates/up_to_date.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/typestates/upgrade_available.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/typestates/check_failed.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/typestates/upgrading.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/typestates/completed.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/upgrade_journey_macro.rs`
-    - [ ] `rust-analyzer-mcp-server/src/mcp/server.rs`
-    - [ ] `rust-analyzer-mcp-server/src/lsp/client.rs`
+    - [x] `tui/src/tui/dialog/dialog_engine/dialog_engine_struct.rs`
+    - [x] `tui/src/tui/dialog/test_dialog.rs`
+    - [x] `tui/src/tui/dialog/dialog_buffer/dialog_buffer_struct.rs`
+    - [x] `tui/src/core/script/temp_dir.rs`
+    - [x] `cmdr/src/self_upgrade/check/remote_version_check_gate.rs`
+    - [x] `cmdr/src/self_upgrade/upgrade_journey/typestates/state_machine.rs` _(moved `Witness` from `typestates/mod.rs`)_
+    - [x] `cmdr/src/self_upgrade/upgrade_journey/typestates/not_started.rs`
+    - [x] `cmdr/src/self_upgrade/upgrade_journey/typestates/disabled.rs`
+    - [x] `cmdr/src/self_upgrade/upgrade_journey/typestates/skipped.rs`
+    - [x] `cmdr/src/self_upgrade/upgrade_journey/typestates/checking.rs`
+    - [x] `cmdr/src/self_upgrade/upgrade_journey/typestates/up_to_date.rs`
+    - [x] `cmdr/src/self_upgrade/upgrade_journey/typestates/upgrade_available.rs`
+    - [x] `cmdr/src/self_upgrade/upgrade_journey/typestates/check_failed.rs`
+    - [x] `cmdr/src/self_upgrade/upgrade_journey/typestates/upgrading.rs`
+    - [x] `cmdr/src/self_upgrade/upgrade_journey/typestates/completed.rs`
+    - [x] `cmdr/src/self_upgrade/upgrade_journey/upgrade_journey_macro.rs`
+    - [x] `rust-analyzer-mcp-server/src/mcp/server.rs`
+    - [x] `rust-analyzer-mcp-server/src/lsp/client.rs`
 - [x] **Phase 12 — Eliminate unused & wasteful `Default` impls (`tui/` & skills):**
     - [x] `tui/src/tui/dialog/dialog_component/dialog_component_struct.rs` _(also removed redundant `_phantom`)_
     - [x] `tui/src/tui/editor/editor_component/editor_component_struct.rs`
