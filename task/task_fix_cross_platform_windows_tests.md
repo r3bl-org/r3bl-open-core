@@ -1048,12 +1048,15 @@ pub struct TempDir {
 
 ---
 
-### Phase 12: Eliminate Unused & Wasteful `Default` Implementations on Engines, Components, & Singletons
+### Phase 12: Eliminate Unused & Wasteful `Default` Implementations Workspace-Wide (Plus Seal `Lolcat`)
 
-Audit of `Default` derives and manual `impl Default` blocks across `dialog/`, `editor/`,
-and Phase 11 sealed-constructor modules uncovered 5 unused or actively wasteful `Default`
-implementations (including hidden throwaway `DialogEngine` and `EditorEngine` allocations
-inside `..Default::default()` struct literals used solely to populate `PhantomData`).
+Full-workspace audit of `Default` derives and manual `impl Default` blocks across `tui/`,
+`cmdr/`, `build-infra/`, and `rust-analyzer-mcp-server/` uncovered 10 unused or actively
+wasteful `Default` implementations (including hidden throwaway `DialogEngine` and
+`EditorEngine` allocations inside `..Default::default()` struct literals used solely to
+populate `PhantomData`, a panicking `Default` on a fallible singleton, a redundant
+`test_default_implementation` test, and `Lolcat` carrying an unsealed _"Please do not use
+this struct directly"_ prose warning).
 
 **Target files:**
 
@@ -1063,6 +1066,11 @@ inside `..Default::default()` struct literals used solely to populate `PhantomDa
 - `tui/src/tui/dialog/test_dialog.rs`
 - `tui/src/tui/terminal_lib_backends/direct_to_ansi/input/input_device_public_api.rs`
 - `tui/src/core/resilient_reactor_thread/rrt.rs`
+- `tui/src/tui/terminal_lib_backends/direct_to_ansi/output/pixel_char_renderer.rs`
+- `tui/src/core/ansi/osc/pty_osc_progress_scanner.rs`
+- `tui/src/core/color_wheel/lolcat.rs`
+- `tui/src/readline_async/readline_async_impl/line_state/prompt.rs`
+- `tui/src/readline_async/readline_async_impl/history.rs`
 - `.agents/skills/design-philosophy/patterns.md`
 
 #### Audit Assessment
@@ -1071,7 +1079,9 @@ inside `..Default::default()` struct literals used solely to populate `PhantomDa
     - **`DialogComponent` & `DialogComponentData`** (`dialog_component_struct.rs`) — _0
       prod callers, 0 test callers_: `DialogComponent::new()` uses `..Default::default()`
       solely to fill `_phantom: PhantomData`, allocating and immediately dropping a
-      throwaway `DialogEngine` (`ColorWheel` + `EditorEngine`) on every call.
+      throwaway `DialogEngine` (`ColorWheel` + `EditorEngine`) on every call
+      (`Component<S, AS>` only requires `S: Default` and `AS: Default`, not
+      `Self: Default`).
     - **`EditorComponentData`** (`editor_component_struct.rs`) — _0 prod callers, 0 test
       callers_: `EditorComponent::new()` uses `..Default::default()` solely to fill
       `_phantom: PhantomData`, constructing and immediately dropping a throwaway
@@ -1087,6 +1097,23 @@ inside `..Default::default()` struct literals used solely to populate `PhantomDa
     - **`RRT<W>`** (`rrt.rs`) — _0 prod callers, 0 test callers_: Unused wrapper around
       `pub const fn RRT::new()` (`Default::default()` is non-`const` and unusable in
       `static SINGLETON` declarations).
+    - **`PixelCharRenderer`** (`pixel_char_renderer.rs`) — _0 prod callers, 0 real test
+      callers_: All 4 production call sites and 12 unit tests use
+      `PixelCharRenderer::new()`; its sole caller is `test_default_implementation()`,
+      which is pure test bloat asserting `default() == new()`.
+    - **`PtyOscProgressScanner`** (`pty_osc_progress_scanner.rs`) — _0 prod callers, 0
+      test callers_: `pty_session/threads/reader.rs` and all 15 unit tests call
+      `PtyOscProgressScanner::new()`.
+    - **`Lolcat`** (`lolcat.rs`) — _0 prod callers, 0 test callers_: Every caller uses
+      `LolcatBuilder::new()...build()`. Also carries a prose _"Please use the
+      `[LolcatBuilder]` to create this struct ... Please do not use this struct directly"_
+      warning with `pub` fields and no `_witness`, constructed only in
+      `LolcatBuilder::build()`.
+    - **`Prompt`** (`prompt.rs`) — _0 prod callers, 0 test callers_: Callers always use
+      `Prompt::new(...)` / `From`, and `LineState` does not derive `Default`.
+    - **`History`** (`history.rs`) — _0 external callers_: Only `History::new()` calls
+      `Self::default()`; moving the struct literal into `History::new()` eliminates the
+      unused `Default` impl.
 - **Keep / Already Clean:**
     - **`EditorEngine`** (`engine_struct.rs`) — _0 prod callers, 25+ test callers_:
       Delegates cleanly to `EditorEngine::new(EditorEngineConfig::default())` and is
@@ -1094,10 +1121,17 @@ inside `..Default::default()` struct literals used solely to populate `PhantomDa
     - **`EditorBuffer`** (`buffer_struct.rs`) — _App `S: Default` + 15+ test callers_:
       Pure data struct (all fields private) required by `S: Default` component/app state
       bounds.
-    - **`DialogEngineConfig` / `EditorEngineConfig` / `RestartPolicy`** — _Used in prod &
-      tests_: Pure Tier-1 configuration value structs with natural defaults.
+    - **`DialogEngineConfig` / `EditorEngineConfig` / `RestartPolicy` / `LolcatBuilder` /
+      `StyleSheet` / `Header` / `ColorWheel` / `ChunkFramer` / `ChunkAccumulator` /
+      `DefaultIoDevices` / `InputDevice` / `OutputDevice` / `HudData` / `HasFocus` /
+      `Animator` / `Budget` / `Deadline` / `StdoutMock` / `PTYMuxBuilder` /
+      `ServerReadinessMonitor`** — _Actively used in prod, `#[derive(Default)]` parent
+      structs, or tests_.
     - **`DialogBuffer`** (`dialog_buffer_struct.rs`): Already clean — has no `Default`
       impl (only `DialogBuffer::new_empty()`).
+    - **`ComponentRegistry` & `EventLoopState`** (`component_registry.rs`,
+      `main_event_loop.rs`): Already clean — the other two `PhantomData` structs in the
+      workspace already omit `#[derive(Default)]`.
 
 #### Target Signatures
 
@@ -1158,6 +1192,18 @@ Self {
         _phantom: std::marker::PhantomData,
     },
 }
+
+// 3. `lolcat.rs` — drop unused `impl Default` and seal construction to `LolcatBuilder::build`:
+#[derive(Clone, Copy, PartialEq)]
+pub struct Lolcat {
+    pub color_wheel_control: ColorWheelControl,
+    pub seed_delta: SeedDelta,
+    /// Zero-sized witness enforcing construction via [`LolcatBuilder::build`].
+    _witness: Witness,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+struct Witness;
 ```
 
 #### Steps
@@ -1177,8 +1223,8 @@ Self {
 - [ ] **3. Remove unused `impl Default for DialogEngine`
       (`tui/src/tui/dialog/dialog_engine/dialog_engine_struct.rs` &
       `tui/src/tui/dialog/test_dialog.rs`):** Delete `impl Default for DialogEngine` in
-      `dialog_engine_struct.rs`, and update `make_dialog_engine()` in `test_dialog.rs` to
-      call
+      `dialog_engine_struct.rs`, import `DialogEngineConfig` and `EditorEngineConfig` in
+      `test_dialog.rs`, and update `make_dialog_engine()` in `test_dialog.rs` to call
       `DialogEngine::new(DialogEngineConfig::default(), EditorEngineConfig::default())`.
 - [ ] **4. Remove panicking `impl Default for DirectToAnsiInputDevice`
       (`tui/src/tui/terminal_lib_backends/direct_to_ansi/input/input_device_public_api.rs`):**
@@ -1187,12 +1233,30 @@ Self {
 - [ ] **5. Remove unused `impl<W: RRTWorker> Default for RRT<W>`
       (`tui/src/core/resilient_reactor_thread/rrt.rs`):** Delete `impl Default for RRT<W>`
       so `pub const fn RRT::new()` is the single constructor.
-- [ ] **6. Update `Default` example in `design-philosophy` skill
+- [ ] **6. Remove unused `impl Default for PixelCharRenderer` & redundant test
+      (`tui/src/tui/terminal_lib_backends/direct_to_ansi/output/pixel_char_renderer.rs`):**
+      Delete `impl Default for PixelCharRenderer` and `test_default_implementation()`.
+- [ ] **7. Remove unused `impl Default for PtyOscProgressScanner`
+      (`tui/src/core/ansi/osc/pty_osc_progress_scanner.rs`):** Delete
+      `impl Default for PtyOscProgressScanner` so `PtyOscProgressScanner::new()` is the
+      sole constructor.
+- [ ] **8. Remove unused `impl Default for Lolcat` & seal `Lolcat` with `_witness`
+      (`tui/src/core/color_wheel/lolcat.rs`):** Delete `impl Default for Lolcat`, add
+      `_witness: Witness` + private `#[derive(Clone, Copy, PartialEq)] struct Witness;` to
+      `Lolcat`, and initialize `_witness: Witness` in `LolcatBuilder::build()` to enforce
+      its _"Please use `LolcatBuilder` ... do not use this struct directly"_ contract at
+      compile time.
+- [ ] **9. Remove unused `impl Default` on `Prompt` & `History`
+      (`tui/src/readline_async/readline_async_impl/line_state/prompt.rs` &
+      `tui/src/readline_async/readline_async_impl/history.rs`):** Delete
+      `impl Default for Prompt`, and move the struct literal in `History::default()`
+      directly into `History::new()` while deleting `impl Default for History`.
+- [ ] **10. Update `Default` example in `design-philosophy` skill
       (`.agents/skills/design-philosophy/patterns.md`):** Update the custom `Default`
       delegation example from `DialogEngine` to `EditorEngine`, and note not to implement
       `Default` at all on fallible singletons or types with zero `Default` callers (nor
       use `..Default::default()` solely to fill `PhantomData`).
-- [ ] **7. Verification:** Run `./check.fish --quick`, targeted `r3bl_tui` tests, and
+- [ ] **11. Verification:** Run `./check.fish --quick`, targeted `r3bl_tui` tests, and
       audit `git diff` across all modified files.
 
 ---
@@ -1286,6 +1350,11 @@ Verify every file modified across Phases 1 through 12 before moving this task fi
     - [ ] `tui/src/tui/dialog/test_dialog.rs`
     - [ ] `tui/src/tui/terminal_lib_backends/direct_to_ansi/input/input_device_public_api.rs`
     - [ ] `tui/src/core/resilient_reactor_thread/rrt.rs`
+    - [ ] `tui/src/tui/terminal_lib_backends/direct_to_ansi/output/pixel_char_renderer.rs`
+    - [ ] `tui/src/core/ansi/osc/pty_osc_progress_scanner.rs`
+    - [ ] `tui/src/core/color_wheel/lolcat.rs`
+    - [ ] `tui/src/readline_async/readline_async_impl/line_state/prompt.rs`
+    - [ ] `tui/src/readline_async/readline_async_impl/history.rs`
     - [ ] `.agents/skills/design-philosophy/patterns.md`
 - [ ] **Skills & task docs:**
     - [ ] `.agents/skills/check-code-quality/SKILL.md`
