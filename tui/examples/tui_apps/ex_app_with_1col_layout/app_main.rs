@@ -31,20 +31,14 @@ mod impl_id {
     }
 }
 
-#[derive(Default)]
-pub struct AppMain {
-    _phantom: std::marker::PhantomData<(State, AppSignal)>,
-}
+pub struct AppMain;
 
 mod constructor {
     #[allow(clippy::wildcard_imports)]
     use super::*;
 
     impl AppMain {
-        pub fn new_boxed() -> BoxedSafeApp<State, AppSignal> {
-            let it = Self::default();
-            Box::new(it)
-        }
+        pub fn new_boxed() -> BoxedSafeApp<State, AppSignal> { Box::new(Self) }
     }
 }
 

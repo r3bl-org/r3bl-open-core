@@ -14,7 +14,7 @@
 use crate::{constants::{debug_flags::DEBUG_MCP_SERVER, mcp_methods, mcp_protocol,
                         param_names, tool_names},
             error::McpServerError,
-            lsp::{RustAnalyzerClient, canonicalize_path, path_to_file_uri},
+            lsp::{RustAnalyzerClient, path_to_file_uri, resolve_to_canonical_path},
             mcp::{JsonRpcErrorPayload, McpRequest, McpResponse, ToolResult, get_tools,
                   try_handle_code_actions, try_handle_completion,
                   try_handle_definition, try_handle_diagnostics, try_handle_format,
@@ -27,7 +27,7 @@ use std::{io::{BufRead, Write},
           path::PathBuf};
 
 /// Main Model Context Protocol server executing synchronously over [`stdin`] and
-/// [`stdout`].
+/// [`stdout`]. Construct via [`Self::new`] or [`Self::try_start`].
 ///
 /// See [Threading Model] for the complete 3-thread architecture.
 ///
@@ -36,20 +36,15 @@ use std::{io::{BufRead, Write},
 /// [Threading Model]: mod@crate#threading-model
 #[derive(Debug)]
 pub struct RustAnalyzerMCPServer {
-    /// Active language server client process handle.
-    pub client: Option<RustAnalyzerClient>,
+    /// Active language server client process handle (private so startup and graceful
+    /// shutdown remain managed by [`Self::try_ensure_client_started`] and
+    /// [`Self::try_enter_main_event_loop`]).
+    client: Option<RustAnalyzerClient>,
 
-    /// Canonical workspace root directory.
-    pub workspace_root: PathBuf,
-
-    /// Zero-sized witness enforcing construction via [`Self::new`].
-    _witness: Witness,
+    /// Canonical workspace root directory (private so every assignment passes through
+    /// [`resolve_to_canonical_path`], keeping `file://` URIs consistent with `rust-analyzer`).
+    workspace_root: PathBuf,
 }
-
-/// Zero-sized private token preventing struct-literal construction of
-/// [`RustAnalyzerMCPServer`] outside [`RustAnalyzerMCPServer::new`].
-#[derive(Debug)]
-struct Witness;
 
 impl RustAnalyzerMCPServer {
     /// One-shot helper to create and enter the main server event loop immediately.
@@ -64,15 +59,16 @@ impl RustAnalyzerMCPServer {
         Self::new(workspace_root).try_enter_main_event_loop()
     }
 
-    /// Creates a new MCP server rooted in the specified workspace directory path.
+    /// Creates a new MCP server rooted in the specified workspace directory path,
+    /// canonicalizing `workspace_root` via [`resolve_to_canonical_path`] so `file://` URIs match
+    /// `rust-analyzer`'s workspace root.
     #[must_use]
     pub fn new(workspace_root: PathBuf) -> Self {
-        let workspace_root = canonicalize_path(&workspace_root);
+        let workspace_root = resolve_to_canonical_path(&workspace_root);
 
         Self {
             client: None,
             workspace_root,
-            _witness: Witness,
         }
     }
 
@@ -100,7 +96,8 @@ impl RustAnalyzerMCPServer {
         &mut self,
         file_path: &str,
     ) -> Result<String, McpServerError> {
-        let absolute_path = canonicalize_path(&self.workspace_root.join(file_path));
+        let absolute_path =
+            resolve_to_canonical_path(&self.workspace_root.join(file_path));
         let uri = path_to_file_uri(&absolute_path);
         let content =
             std::fs::read_to_string(&absolute_path).map_err(McpServerError::Io)?;
@@ -199,7 +196,7 @@ impl RustAnalyzerMCPServer {
                 self.client = None;
 
                 self.workspace_root =
-                    canonicalize_path(std::path::Path::new(workspace_path));
+                    resolve_to_canonical_path(std::path::Path::new(workspace_path));
                 self.try_ensure_client_started()?;
 
                 Ok(ToolResult::text(format!(

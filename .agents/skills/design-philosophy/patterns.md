@@ -363,10 +363,16 @@ struct Witness;
 
 // ✅ Good (custom `Default` on a sealed struct): Delegate `Default` to `Self::new(...)`
 // instead of `#[derive(Default)]` so initialization invariants always run.
-impl Default for DialogEngine {
-    fn default() -> Self {
-        Self::new(DialogEngineConfig::default(), EditorEngineConfig::default())
-    }
+// - Keep `impl Default` whenever the type has an infallible zero-arg `pub fn new() -> Self`
+//   (satisfies `clippy::new_without_default` without `#[allow]` suppressions) or has real
+//   `Default` callers (e.g., `EditorEngine`).
+// - Omit `Default` on fallible singletons (e.g., `DirectToAnsiInputDevice::try_new()`) and
+//   on parameterized or builder-only types (`DialogEngine`, `Lolcat`, `Prompt`) with zero
+//   `Default` callers.
+// - Never use `..Default::default()` solely to populate a `PhantomData` field (initialize
+//   `_phantom: std::marker::PhantomData` directly to avoid hidden throwaway allocations).
+impl Default for EditorEngine {
+    fn default() -> Self { Self::new(EditorEngineConfig::default()) }
 }
 
 // ✅ Good (Zero-field RAII guard + "why" rustdoc on sealed constructor): `_witness`

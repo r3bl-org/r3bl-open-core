@@ -622,18 +622,6 @@ mod tests {
     }
 
     #[test]
-    fn test_default_implementation() {
-        let renderer1 = PixelCharRenderer::new();
-        let renderer2 = PixelCharRenderer::default();
-
-        // Both should be initialized the same way
-        assert_eq!(renderer1.buffer.len(), 0);
-        assert_eq!(renderer2.buffer.len(), 0);
-        assert_eq!(renderer1.current_style, renderer2.current_style);
-        assert_eq!(renderer1.has_active_style, renderer2.has_active_style);
-    }
-
-    #[test]
     fn test_stateless_render_prevents_style_leakage() {
         let mut renderer = PixelCharRenderer::new();
 

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use super::{StateMarker, Witness};
+use super::{StateMarker, state_machine::Witness};
 use crate::{CrateMetadata, ThreadRunnerError, UpgradeError};
 
 /// Control Plane failure reason recorded in [`UpgradeResolution::UpgradeFailed`] when an

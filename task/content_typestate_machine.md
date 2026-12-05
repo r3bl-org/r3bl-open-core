@@ -245,10 +245,12 @@ Rust, and how it handles real-world runtime branching and threads:
     - **State-specific methods:** Attach `impl UpgradeJourney<NotStarted>` vs.
       `impl UpgradeJourney<Checking>` blocks so invalid call orders (`journey.execute()`
       before `journey.start()`) do not exist in the method table and fail at compile time.
-    - **State-specific data (zero `Option` unwrapping):** Unit states (`NotStarted`,
-      `Disabled`, `Skipped`) are zero-sized types (`0` bytes at runtime). Payload states
-      (`UpgradeAvailable { action_on_exit, metadata, binaries_release_base_url }`,
-      `Completed { metadata, resolution }`) store exact verified fields with zero
+    - **State-specific data (zero `Option` unwrapping):** Zero-payload states
+      (`NotStarted`, `Disabled`, `Skipped`) carry only a zero-sized private `_witness`
+      field and stay `0` bytes at runtime (still sealed against bare unit-struct
+      construction!). Payload states
+      (`UpgradeAvailable { action_on_exit, metadata, binaries_release_base_url, .. }`,
+      `Completed { metadata, resolution, .. }`) store exact verified fields with zero
       `Option::unwrap()`.
     - **Affine move transitions:** Transition methods take `self` by value
       (`fn into_upgrading(self) -> UpgradeJourney<Upgrading>`). Rust's borrow checker
@@ -306,29 +308,46 @@ engineering tasks, with verified production snippets and GitHub links:
       [`task_binaries_self_upgrade_support.md`](task_binaries_self_upgrade_support.md)
     - _Code anchors:_ `cmdr/src/self_upgrade/upgrade_journey/typestates/state_machine.rs`
       and sibling files in `typestates/`.
-    - Show the generic shell + `StateMarker` trait:
+    - Show the generic shell, `StateMarker` trait, and module-private `Witness`:
         ```rust
         #[derive(Debug, Clone, PartialEq, Eq)]
         pub struct UpgradeJourney<State: StateMarker> {
-            pub(super) config: UpgradeConfig,
-            pub(super) state: State,
+            pub(in crate::self_upgrade::upgrade_journey::typestates) config: UpgradeConfig,
+            pub(in crate::self_upgrade::upgrade_journey::typestates) state: State,
         }
 
         pub trait StateMarker {}
+
+        // In `typestates/state_machine.rs` — seals all 9 standalone typestate structs so
+        // callers cannot forge `NotStarted`, `Completed { .. }`, etc. outside `typestates/`.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub(in crate::self_upgrade::upgrade_journey::typestates) struct Witness;
         ```
     - Walk through placing one state per file under `typestates/` (`not_started.rs`,
       `checking.rs`, `upgrading.rs`, `completed.rs`, etc.) so every state's fields,
       allowed outgoing `into_*` transitions, and domain methods live in one scannable
       file.
-    - **Critical Guardrail (`# Why Not to Use impl From`):** Explain why implementing
-      `From<UpgradeJourney<A>> for UpgradeJourney<B>` breaks typestate safety. In Rust,
-      trait implementations on `pub` types are unconditionally `pub`, which would allow
-      any external caller to forge
-      `let forged: UpgradeJourney<Disabled> = journey.into();` without calling `.start()`.
-      Keeping `config` and `state` `pub(super)` and marking transition helpers
-      `pub(in crate::self_upgrade) fn into_*` seals state creation inside the module
-      (cross-linking
-      [`content_rust_module_organization_article.md`](content_rust_module_organization_article.md)).
+    - **Critical Guardrail (`# Why Not to Use impl From` + Sealed Payload Witnesses):**
+      Explain the two-layer seal that enforces typestate integrity at compile time:
+      1. **Transitions (`pub(in crate::self_upgrade) fn into_*`, never `impl From`):**
+         In Rust, trait implementations on `pub` types are unconditionally `pub`, so
+         implementing `From<UpgradeJourney<A>> for UpgradeJourney<B>` would allow any
+         external caller to forge `let forged: UpgradeJourney<Disabled> = journey.into();`
+         without calling `.start()`. Restricting `config` and `state` to
+         `pub(in crate::self_upgrade::upgrade_journey::typestates)` and keeping transition
+         helpers `pub(in crate::self_upgrade) fn into_*` seals state creation inside the
+         module (cross-linking
+         [`content_rust_module_organization_article.md`](content_rust_module_organization_article.md)).
+      2. **Standalone typestate payloads (`_witness: Witness`):** Even with
+         `UpgradeJourney` sealed, bare `pub struct NotStarted;` or all-`pub` payload
+         structs (`Completed { metadata, resolution }`) would still let outside code
+         instantiate standalone typestate values. Adding a module-scoped
+         `pub(in crate::self_upgrade::upgrade_journey::typestates) struct Witness;` in
+         `typestates/state_machine.rs` and
+         `pub(in crate::self_upgrade::upgrade_journey::typestates) _witness: Witness` to
+         all 9 states seals every typestate payload at zero runtime cost while keeping
+         `journey.get_state().field` reads ergonomic (cross-linking
+         [`content_const_expr_witness_token_article.md`](content_const_expr_witness_token_article.md)).
 
 2. **Recipe 4.2: Sanitize Untrusted CLI & Compile-Time Inputs Before `NotStarted`**
     - _Source task:_
@@ -497,8 +516,9 @@ Does your type have multi-step ordering rules or state-specific fields?
     - Covers all 9 states (`NotStarted`, `Disabled`, `Skipped`, `Checking`, `UpToDate`,
       `UpgradeAvailable`, `CheckFailed`, `Upgrading`, `Completed`) in one compact table.
 3. **Cookbook Checklist & Anti-Patterns to Avoid:**
-    - **Seal transitions with module visibility (`pub(in crate::...) fn into_*`), never
-      `impl From`:** Prevents external callers from forging typestate witnesses.
+    - **Seal both transitions (`pub(in crate::...) fn into_*`, never `impl From`) and
+      standalone state structs (`_witness: Witness`):** Prevents external callers from
+      forging either `UpgradeJourney<State>` transitions or standalone typestate payloads.
     - **Validate at the boundary, narrow across states:** Convert `clap` / wire types into
       domain enums before `NotStarted`, then narrow payloads at each transition so handled
       modes (`Disabled`, `Immediate`) become unrepresentable downstream.

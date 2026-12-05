@@ -853,12 +853,6 @@ impl Debug for DirectToAnsiInputDevice {
     }
 }
 
-impl Default for DirectToAnsiInputDevice {
-    fn default() -> Self {
-        Self::try_new().expect("Failed to initialize DirectToAnsiInputDevice")
-    }
-}
-
 impl Drop for DirectToAnsiInputDevice {
     /// Clears gate, then Rust drops [`Self::subscriber_guard`], which triggers
     /// [`SubscriberGuard::drop()`]. See [Drop behavior] for full mechanism.

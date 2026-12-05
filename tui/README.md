@@ -1859,8 +1859,7 @@ Typically your [App] will look like this:
 ```rust
 #[derive(Default)]
 pub struct AppMain {
-  // Might have some app data here as well.
-  // Or `_phantom: std::marker::PhantomData<(State, AppSignal)>,`
+  // Might have some app data here as well (or use a unit struct `pub struct AppMain;`).
 }
 ```
 
