@@ -1,7 +1,7 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
 use super::{CheckFailed, CheckFailedError, StateMarker, UpToDate, UpgradeAvailable,
-            Upgrading, Witness};
+            Upgrading, state_machine::Witness};
 use crate::{CrateMetadata, DEBUG_SELF_UPGRADE, EndpointUrl, FetchManifestOutput,
             UpgradeActionOnExit, UpgradeJourney, UpgradeStrategy, VERSIONS_JSONC_FILE,
             try_fetch_manifest};

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use super::{Completed, StateMarker, UpgradeFailedError, UpgradeResolution, Witness,
-            super::thread_runner::ThreadRunner};
+use super::{Completed, StateMarker, UpgradeFailedError, UpgradeResolution,
+            state_machine::Witness, super::thread_runner::ThreadRunner};
 use crate::{CrateMetadata, DEBUG_SELF_UPGRADE, EndpointUrl, PromptUpgradeDecision,
             UpgradeActionOnExit, UpgradeError, UpgradeJourney,
             format_upgrade_available_notice, get_current_bin_name,

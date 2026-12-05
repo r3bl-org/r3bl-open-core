@@ -7,11 +7,11 @@ use crate::{Ansi256GradientIndex, CPos, CRow, CanvasCameraExt, ColorWheel,
 use smallvec::smallvec;
 use std::fmt::Debug;
 
-/// Please do not construct this struct directly, and use [new] instead.
+/// Holds data related to rendering in between render calls. Construct via [new].
 ///
-/// Holds data related to rendering in between render calls. This is not stored in the
-/// [`DialogBuffer`] struct, which lives in the app's state. The store provides the
-/// underlying document or buffer struct that holds the actual document.
+/// This is not stored in the [`DialogBuffer`] struct, which lives in the app's state.
+/// The store provides the underlying document or buffer struct that holds the actual
+/// document.
 ///
 /// In order to change the document, you can use the [`DialogEngineApi::apply_event`]
 /// method which takes [`InputEvent`] and tries to execute it against this buffer.
@@ -68,12 +68,6 @@ pub struct DialogEngine {
 /// outside [`DialogEngine::new`].
 #[derive(Debug)]
 struct Witness;
-
-impl Default for DialogEngine {
-    fn default() -> Self {
-        Self::new(DialogEngineConfig::default(), EditorEngineConfig::default())
-    }
-}
 
 impl DialogEngine {
     #[must_use]

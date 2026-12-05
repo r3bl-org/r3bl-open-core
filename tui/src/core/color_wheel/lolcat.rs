@@ -17,17 +17,20 @@ use crate::{GCStringOwned, TuiStyle, TuiStyledTexts};
 use std::{borrow::Cow,
           fmt::{Debug, Formatter, Result}};
 
-/// Please use the [`LolcatBuilder`] to create this struct (lots of documentation is
-/// provided here). Please do not use this struct directly.
+/// Rainbow text colorizer. Construct via [`LolcatBuilder`] (see its docs for usage
+/// details).
 #[derive(Clone, Copy, PartialEq)]
 pub struct Lolcat {
     pub color_wheel_control: ColorWheelControl,
     pub seed_delta: SeedDelta,
+    /// Zero-sized witness enforcing construction via [`LolcatBuilder::build`].
+    _witness: Witness,
 }
 
-impl Default for Lolcat {
-    fn default() -> Self { LolcatBuilder::new().build() }
-}
+/// Zero-sized private token preventing struct-literal construction of [`Lolcat`] outside
+/// [`LolcatBuilder::build`].
+#[derive(Clone, Copy, PartialEq)]
+struct Witness;
 
 impl Debug for Lolcat {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
@@ -196,6 +199,7 @@ impl LolcatBuilder {
         let mut new_lolcat = Lolcat {
             seed_delta: self.seed_delta,
             color_wheel_control: ColorWheelControl::default(),
+            _witness: Witness,
         };
 
         new_lolcat.color_wheel_control.color_change_speed = self.color_change_speed;

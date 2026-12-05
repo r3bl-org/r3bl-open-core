@@ -1,6 +1,6 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use super::{StateMarker, Upgrading, Witness};
+use super::{StateMarker, Upgrading, state_machine::Witness};
 use crate::{CrateMetadata, EndpointUrl, UpgradeActionOnExit, UpgradeJourney};
 
 /// Typestate when an [`UpgradeStrategy::Deferred`] check found

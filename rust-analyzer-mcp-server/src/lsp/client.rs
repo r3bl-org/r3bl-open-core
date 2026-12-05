@@ -17,46 +17,43 @@ use std::{fmt::{self, Debug},
           sync::Arc};
 
 /// Synchronous JSON-RPC translation client that communicates with a background
-/// `rust-analyzer` child process.
+/// `rust-analyzer` child process. Construct via [`Self::new`].
+///
+/// All fields are private or scoped to `pub(in crate::lsp)` so construction always
+/// canonicalizes `workspace_root` via [`resolve_to_canonical_path`] and child-process
+/// lifecycle remains managed by [`Self::try_start`], [`Self::shutdown`], and [`Drop`].
 pub struct RustAnalyzerClient {
     /// Canonical workspace root directory.
-    pub workspace_root: PathBuf,
+    pub(in crate::lsp) workspace_root: PathBuf,
 
     /// Handle to the spawned `rust-analyzer` child process.
-    pub rust_analyzer_child_proc: Option<Child>,
+    rust_analyzer_child_proc: Option<Child>,
 
     /// Thread-safe registry mapping in-flight JSON-RPC request IDs to single-use reply
     /// channels.
-    pub pending_requests: SafePendingRequestsTable,
+    pub(in crate::lsp) pending_requests: SafePendingRequestsTable,
 
     /// Monotonically increasing request ID counter.
-    pub request_id: JsonRpcRequestId,
+    pub(in crate::lsp) request_id: JsonRpcRequestId,
 
     /// Thread-safe writer handle to `rust-analyzer` [`stdin`].
     ///
     /// [`stdin`]: std::io::stdin
-    pub lsp_writer: Option<LspWriter>,
+    pub(in crate::lsp) lsp_writer: Option<LspWriter>,
 
     /// Current handshake state with the language server.
-    pub handshake_status: HandshakeStatus,
+    handshake_status: HandshakeStatus,
 
     /// Set of document URIs currently opened via `textDocument/didOpen`.
-    pub open_documents: Vec<DocumentUri>,
+    pub(in crate::lsp) open_documents: Vec<DocumentUri>,
 
     /// Cache of compiler diagnostics received via `textDocument/publishDiagnostics`
     /// notifications, keyed by document URI.
-    pub diagnostics: SafeDiagnosticsTable,
+    pub(in crate::lsp) diagnostics: SafeDiagnosticsTable,
 
     /// Live server readiness and indexing status monitor.
-    pub readiness_monitor: Arc<ServerReadinessMonitor>,
-
-    /// Zero-sized witness enforcing construction via [`Self::new`].
-    _witness: Witness,
+    readiness_monitor: Arc<ServerReadinessMonitor>,
 }
-
-/// Zero-sized private token preventing struct-literal construction of
-/// [`RustAnalyzerClient`] outside [`RustAnalyzerClient::new`].
-struct Witness;
 
 /// Lifecycle state of the Language Server Protocol (LSP) handshake with `rust-analyzer`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -81,7 +78,7 @@ impl Debug for RustAnalyzerClient {
 /// working directory. On Windows, verbatim UNC prefixes (`\\?\`) are stripped for
 /// compatibility with tools and language servers.
 #[must_use]
-pub fn canonicalize_path(path: &Path) -> PathBuf {
+pub fn resolve_to_canonical_path(path: &Path) -> PathBuf {
     let canonical = path.canonicalize().unwrap_or_else(|_| {
         if path.is_absolute() {
             path.to_path_buf()
@@ -107,7 +104,7 @@ pub fn canonicalize_path(path: &Path) -> PathBuf {
 /// On Windows, backslashes are converted to forward slashes and prefixed with `file:///`.
 #[must_use]
 pub fn path_to_file_uri(path: &Path) -> String {
-    let path_buf = canonicalize_path(path);
+    let path_buf = resolve_to_canonical_path(path);
     let s = path_buf.to_string_lossy();
     #[cfg(windows)]
     {
@@ -130,11 +127,12 @@ pub fn path_to_file_uri(path: &Path) -> String {
 
 impl RustAnalyzerClient {
     /// Creates a new `RustAnalyzerClient` instance targeting the specified workspace
-    /// root.
+    /// root, canonicalizing `workspace_root` via [`resolve_to_canonical_path`] so
+    /// `file://` URIs match `rust-analyzer`'s workspace root.
     #[must_use]
     pub fn new(workspace_root: PathBuf) -> Self {
         Self {
-            workspace_root: canonicalize_path(&workspace_root),
+            workspace_root: resolve_to_canonical_path(&workspace_root),
             rust_analyzer_child_proc: None,
             pending_requests: SafePendingRequestsTable::default(),
             request_id: JsonRpcRequestId::default(),
@@ -143,7 +141,6 @@ impl RustAnalyzerClient {
             open_documents: Vec::new(),
             diagnostics: SafeDiagnosticsTable::default(),
             readiness_monitor: Arc::new(ServerReadinessMonitor::default()),
-            _witness: Witness,
         }
     }
 
@@ -349,13 +346,13 @@ mod tests {
     use crate::lsp::readiness_types::IndexingStatus;
 
     #[test]
-    fn test_canonicalize_path_relative_and_absolute() {
+    fn test_resolve_to_canonical_path_relative_and_absolute() {
         let current_dir = std::env::current_dir().unwrap();
-        let canonical_current = canonicalize_path(Path::new("."));
-        assert_eq!(canonical_current, canonicalize_path(&current_dir));
+        let canonical_current = resolve_to_canonical_path(Path::new("."));
+        assert_eq!(canonical_current, resolve_to_canonical_path(&current_dir));
 
         let non_existent = std::env::temp_dir().join("non_existent_folder_abc123");
-        let fallback = canonicalize_path(&non_existent);
+        let fallback = resolve_to_canonical_path(&non_existent);
         assert_eq!(fallback, non_existent);
     }
 
@@ -365,11 +362,6 @@ mod tests {
         assert_eq!(client.handshake_status, HandshakeStatus::Uninitialized);
         assert!(!client.is_running());
         assert!(client.open_documents.is_empty());
-    }
-
-    #[test]
-    fn test_handshake_status_default() {
-        assert_eq!(HandshakeStatus::default(), HandshakeStatus::Uninitialized);
     }
 
     #[test]

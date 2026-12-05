@@ -68,19 +68,19 @@ pub struct History {
 }
 
 impl Default for History {
-    fn default() -> Self {
+    fn default() -> Self { Self::new() }
+}
+
+impl History {
+    /// Creates a new, empty [`History`] instance with the default max size.
+    #[must_use]
+    pub fn new() -> Self {
         Self {
             entries: VecDeque::default(),
             max_size: HISTORY_SIZE_MAX,
             current_position: Option::default(),
         }
     }
-}
-
-impl History {
-    /// Creates a new, empty [`History`] instance with the default max size.
-    #[must_use]
-    pub fn new() -> Self { Self::default() }
 
     /// Updates the maximum history capacity and truncates older entries if necessary.
     pub fn set_max_size(&mut self, max_size: usize) {
