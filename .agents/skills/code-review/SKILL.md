@@ -15,9 +15,9 @@ natural language triggers:
 
 ## Purpose
 
-Provides a structured, low-cognitive-load, interactive code review experience in chat.
-Instead of dumping large diffs or requiring the user to navigate full files in an external
-editor, changes are broken into small, logical, self-contained diff chunks presented one
+Provides a structured, low-cognitive-load, interactive code review experience in chat,
+paired with opening each chunk's file in `antigravity-ide`. Instead of dumping large
+diffs, changes are broken into small, logical, self-contained diff chunks presented one
 turn at a time.
 
 ## Workflow
@@ -35,20 +35,30 @@ turn at a time.
 
 For each chunk (e.g., Chunk X of N):
 
-1. **Heading & File Link**:
+1. **Open File in IDE**:
+   Before presenting the chunk, open the file in `antigravity-ide` so the user can view
+   surrounding context alongside the diff:
+   ```bash
+   antigravity-ide <file_path>
+   ```
+   - Invoke `antigravity-ide` directly as a standalone command with a literal path so
+     prefix-based auto-approval works (use `BypassSandbox: true` if host PATH / desktop
+     IPC is blocked by the sandbox).
+   - Skip opening if the file was deleted in this chunk.
+2. **Heading & File Link**:
    `### Chunk X of N: path/to/file.rs` (use clickable markdown file links).
-2. **Context & Rationale**:
+3. **Context & Rationale**:
    Provide a concise 1-2 sentence explanation of what changed in this chunk and why.
-3. **Test Coverage Verification**:
+4. **Test Coverage Verification**:
    Invoke the `check-test-coverage` skill for the modified file:
    - Verify that all custom logic branches, state transitions, and error paths in this file/chunk are covered by tests.
    - Confirm zero test bloat (no redundant tests asserting standard library behaviors, compiler derives, or third-party macros).
    - Report a concise 1-line coverage status.
-4. **Diff Snippet**:
+5. **Diff Snippet**:
    Provide a clean `diff` code block containing only the relevant hunk.
-5. **Approval Prompt**:
+6. **Approval Prompt**:
    Ask: `Please reply with **"good"** to approve and move to Chunk X+1.`
-6. **STOP and WAIT**:
+7. **STOP and WAIT**:
    Do NOT output subsequent chunks in the same turn. Yield control and wait for user input.
 
 ### 3. Handle User Feedback

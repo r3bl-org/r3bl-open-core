@@ -2,8 +2,6 @@
 
 //! Hermetic execution context for isolated child processes. See [`HermeticExecContext`]
 //! for more info.
-//!
-//! [`HermeticExecContext`]: crate::HermeticExecContext
 
 // Attach.
 mod config;
