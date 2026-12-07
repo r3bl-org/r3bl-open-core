@@ -130,6 +130,79 @@ impl Parser {
 }
 ```
 
+### Elegant Constructor DSL
+
+When a constructor accepts a small set of distinct option or policy types (typically 2-4
+fields of different types), use the **Elegant Constructor DSL** so callers can pass `()`
+for defaults, a single option type to override one field, or combine options with `+` /
+`+=` without builder-chain boilerplate.
+
+- **Use when:** Each config field has a distinct type (e.g., `EnvPolicy` + `PathPolicy`,
+  `FileExtensionToken` + `FilePathToken`) and callers commonly pass defaults or tweak 1-2
+  fields.
+- **Avoid when:** Multiple fields share the same type (making `From` / `+` ambiguous) or
+  there are many optional parameters (prefer a plain config struct or builder).
+
+#### Canonical Structure
+
+```rust
+pub struct MyConfig {
+    pub env_policy: EnvPolicy,
+    pub path_policy: PathPolicy,
+}
+
+impl MyType {
+    pub fn try_new(arg_config: impl Into<MyConfig>) -> Result<Self, MyError> {
+        let MyConfig { env_policy, path_policy } = arg_config.into();
+        // ...
+    }
+}
+
+// XMARK: Elegant Constructor DSL.
+
+/// Implements the `+`-only Elegant Constructor DSL for [`MyConfig`].
+mod impl_elegant_constructor_dsl_pattern {
+    #[allow(clippy::wildcard_imports)]
+    use super::*;
+
+    impl From<()> for MyConfig {
+        fn from((): ()) -> Self {
+            Self {
+                env_policy: EnvPolicy::Hermetic,
+                path_policy: PathPolicy::BinDirOnly,
+            }
+        }
+    }
+
+    impl From<EnvPolicy> for MyConfig {
+        fn from(env_policy: EnvPolicy) -> Self {
+            Self { env_policy, ..Self::from(()) }
+        }
+    }
+
+    impl From<PathPolicy> for MyConfig {
+        fn from(path_policy: PathPolicy) -> Self {
+            Self { path_policy, ..Self::from(()) }
+        }
+    }
+
+    impl Add<PathPolicy> for EnvPolicy { /* ... */ }
+    impl Add<EnvPolicy> for PathPolicy { /* ... */ }
+    impl Add<EnvPolicy> for MyConfig { /* ... */ }
+    impl Add<PathPolicy> for MyConfig { /* ... */ }
+    impl AddAssign<EnvPolicy> for MyConfig { /* ... */ }
+    impl AddAssign<PathPolicy> for MyConfig { /* ... */ }
+}
+```
+
+**Reference implementations in this repo:**
+- `tui/src/core/script/hermetic_exec_context/config.rs`
+- `tui/src/core/pty/pty_session/config.rs`
+- `tui/src/tui/editor/editor_buffer/buffer_config_struct.rs`
+- `tui/src/core/log/log_public_api.rs`
+- `tui/src/core/common/telemetry.rs`
+- `tui/src/core/tui_style/tui_style_attribs.rs`
+
 ### Type-Centric Co-location (Associated Functions over Floating Functions)
 
 #### Bad: Free-Floating Helper Functions for Domain Types
@@ -362,6 +435,14 @@ as well as cross-crate):
 | **`pub struct` (sibling-module builder/factory)** | `pub(in crate::<parent>) _witness: Witness` + `pub(in crate::<parent>) struct Witness;` (never `pub(super)`) | Lets a sibling factory construct the struct while spelling out the exact allowed module boundary and sealing construction everywhere outside it | `GlobalLogFileGuard`, `UpgradeJourney` typestates |
 | **Zero-field RAII guard (`Drop` side effects)**   | Private field `_witness: Witness` + private `struct Witness;` (never `pub struct Guard;`)                              | Bare `pub struct Guard;` is also a public value constructor, letting any caller write `drop(Guard)` to trigger teardown without calling `try_new()`                                                                                                                                                                             | `RawModeGuard`, `GlobalLogFileGuard`                                                                           |
 | **`pub enum`**                                    | Variant field `_witness: FooWitness` + `pub struct FooWitness { _private_inner: () }` with `pub(in crate::<parent>) const fn new()` | Every field of a `pub enum` variant is implicitly `pub`, so a private witness type triggers `E0446`; a `pub` opaque struct with a private inner field satisfies `E0446`, blocks construction everywhere outside the module (both intra-crate and cross-crate), and preserves exhaustive variant matching (no `_ =>` arm needed) | `ExecEnv` / `ExecEnvWitness` (`tui/src/core/script/hermetic_exec_context/config.rs`), `RemoteVersionCheckGate` |
+
+> **Standardized `XMARK: Witness` prefix:** Tag every witness definition directly above
+> its rustdoc block (separated by a blank line) so `rg "XMARK: Witness"` finds every
+> witness pattern across the workspace:
+> - Struct construction: `// XMARK: Witness token to prevent direct creation of struct bypassing the constructor.`
+> - Enum construction: `// XMARK: Witness token to prevent direct creation of enum bypassing the constructor.`
+> - Method-access proof (e.g., `ModalGuardToken`): `// XMARK: Witness token (compile-time proof) to restrict access to a pub method.`
+> - Const-eval validation (e.g., `upgrade_journey!`): `// XMARK: Witness via const expression for compile-time validation.`
 
 #### Bad: Prose Warnings, Bare Unit RAII Guards, Derived `Default` Bypass, & Exposed `Drop` Paths
 

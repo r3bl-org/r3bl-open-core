@@ -201,6 +201,8 @@ Invoke the `concurrency-safety` skill to verify thread-safety patterns.
   usage?
 - **Ergonomic Atomics**: Is `AtomicU8Ext` used instead of raw `load`/`store`?
 - **No Deadlocks**: Are locks released before calling macros or long-running async blocks?
+- **Witness Seals & XMARKs**: Are RAII guards and split-borrowed handles sealed with
+  `_witness: Witness` and tagged with `// XMARK: Witness ...`?
 
 ### 10. Bounds Safety Check
 

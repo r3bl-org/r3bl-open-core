@@ -1285,13 +1285,13 @@ Verify every file modified across Phases 1 through 12 before moving this task fi
     - [ ] `tui/src/core/terminal_io/capabilities/capabilities_impl.rs`
     - [x] `tui/src/tui/mod.rs`
 - [ ] **Script execution environment (`tui/` & `cmdr/`):**
-    - [ ] `tui/src/core/script/hermetic_exec_context/mod.rs`
-    - [ ] `tui/src/core/script/hermetic_exec_context/constants.rs`
-    - [ ] `tui/src/core/script/hermetic_exec_context/config.rs` _(renamed from
+    - [x] `tui/src/core/script/hermetic_exec_context/mod.rs`
+    - [x] `tui/src/core/script/hermetic_exec_context/constants.rs`
+    - [x] `tui/src/core/script/hermetic_exec_context/config.rs` _(renamed from
           `types.rs`)_
-    - [ ] `tui/src/core/script/hermetic_exec_context/context.rs`
     - [x] `tui/src/core/script/mod.rs`
     - [x] `tui/src/core/script/environment.rs` _(deleted)_
+    - [ ] `tui/src/core/script/hermetic_exec_context/context.rs`
     - [ ] `tui/src/core/script/temp_dir.rs`
     - [x] `tui/src/core/script/command_impl/command_run.rs`
     - [ ] `tui/src/core/script/command_impl/command_run_report.rs`

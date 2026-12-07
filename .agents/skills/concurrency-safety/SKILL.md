@@ -107,10 +107,11 @@ documentation links without opening struct-literal construction holes.
   handle (`AsyncPtySession`, `ReadlineAsyncContext`, `SubscriberGuard`,
   `DirectToAnsiInputDevice`, `PtyTestWatchdog`, `RRT`) genuinely needs `pub` fields for
   `tokio::select!` split-borrowing, macros, or direct receiver polling, add a private
-  `_witness: Witness` field (see `design-philosophy`) so callers must go through `new` /
-  `try_new` / `try_subscribe` and cannot bypass singleton claims, thread spawns, or
-  channel pairing. Keep fields **private** when post-construction mutation would corrupt
-  `Drop` or state invariants.
+  `_witness: Witness` field and tag `struct Witness;` with
+  `// XMARK: Witness token to prevent direct creation of struct bypassing the constructor.`
+  (see `design-philosophy`) so callers must go through `new` / `try_new` / `try_subscribe`
+  and cannot bypass singleton claims, thread spawns, or channel pairing. Keep fields
+  **private** when post-construction mutation would corrupt `Drop` or state invariants.
 
 ## Supporting Files
 

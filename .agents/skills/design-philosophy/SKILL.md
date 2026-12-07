@@ -75,6 +75,13 @@ Reveal complexity only when needed.
 - Advanced features should be discoverable but not in-your-face
 - Documentation follows inverted pyramid: high-level first, details later
 - Module structure should guide users from simple to advanced
+- **Elegant Constructor DSL (`impl Into<Config>` + `From<()>` + `+` / `+=`)**: When a
+  constructor accepts a small set of distinct policy or option types (2-4 fields), take
+  `arg_config: impl Into<MyConfig>`, define the default via `impl From<()> for MyConfig`,
+  provide single-field `From` and `+` / `+=` composition, and isolate all trait impls in a
+  private `mod impl_elegant_constructor_dsl_pattern` tagged with
+  `// XMARK: Elegant Constructor DSL.`. See
+  [Elegant Constructor DSL in `patterns.md`](patterns.md#elegant-constructor-dsl).
 - **Type-Centric Co-location (Associated Functions over Floating Functions)**: Prefer
   associated functions and methods on domain types over free-floating helper functions.
     - **Co-locate with Return Type**: When a function's primary job is constructing,
@@ -205,11 +212,13 @@ Use the type system to prevent bugs at compile time.
       construction everywhere outside the module (intra-crate and cross-crate) while
       keeping exhaustive `match` without `_ =>`. See
       [Zero-Sized Witness Tokens & Encapsulation Tiers in `patterns.md`](patterns.md#zero-sized-witness-tokens--encapsulation-tiers).
-    - **Tag every witness definition with `// XMARK: Witness ...`**: Place
-      `// XMARK: Witness token to prevent direct creation of struct bypassing the constructor.`
-      (or `enum` for `pub enum` witnesses) directly above the witness token's rustdoc
-      block, separated by a blank line, so all witness tokens stay greppable across the
-      workspace via `XMARK: Witness`.
+    - **Tag every witness with `// XMARK: Witness ...`**: Place the standardized marker
+      directly above the witness definition's rustdoc block (separated by a blank line) so
+      all witness patterns stay greppable across the workspace via `rg "XMARK: Witness"`:
+        - Struct construction: `// XMARK: Witness token to prevent direct creation of struct bypassing the constructor.`
+        - Enum construction: `// XMARK: Witness token to prevent direct creation of enum bypassing the constructor.`
+        - Method-access proof (e.g., `ModalGuardToken`): `// XMARK: Witness token (compile-time proof) to restrict access to a pub method.`
+        - Const-eval validation (e.g., `upgrade_journey!`): `// XMARK: Witness via const expression for compile-time validation.`
 - Design enums and structs so invalid combinations cannot be constructed
 - Move validation from runtime to compile time where possible
 - See `check-bounds-safety` skill for exemplary patterns
