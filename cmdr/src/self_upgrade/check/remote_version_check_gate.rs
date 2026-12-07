@@ -58,6 +58,8 @@ pub enum RemoteVersionCheckGate {
     Disabled,
 }
 
+// XMARK: Witness token to prevent direct creation of enum bypassing the constructor.
+
 /// Zero-sized opaque witness token preventing direct construction of
 /// [`RemoteVersionCheckGate::Enabled`] outside [`RemoteVersionCheckGate::try_new`] and
 /// [`RemoteVersionCheckGate::new_temp_dir`].

@@ -56,6 +56,51 @@ fn render(maybe_max_height: Option<ChUnit>, panel: &Panel) -> miette::Result<()>
 }
 ```
 
+### Naming `impl Into<T>` Parameters (`arg_` Prefix)
+
+Prefix function and method parameters that accept `impl Into<T>` (and `impl AsRef<T>` when
+converted or bound inside the function body) with `arg_`. Drop the `arg_` prefix once
+converted via `.into()` (or `.as_ref()`) so the concrete domain value gets the clean name
+without shadowing.
+
+#### Bad: Shadowing or Unclear Conversion Parameters
+
+```rust
+pub fn try_new(config: impl Into<HermeticExecContextConfig>) -> Result<Self, Error> {
+    let config = config.into(); // Shadows parameter name
+    // ...
+}
+
+pub fn set(&mut self, key: impl Into<String>, val: impl Into<String>) {
+    // Forces `.into()` calls inline across every branch or shadows `key`/`val`.
+    self.map.insert(key.into(), val.into());
+}
+```
+
+#### Good: Self-Documenting `arg_` Prefix Dropped on Conversion
+
+```rust
+pub fn try_new(
+    arg_config: impl Into<HermeticExecContextConfig>,
+) -> Result<Self, HermeticExecContextError> {
+    let HermeticExecContextConfig {
+        env_policy,
+        path_policy,
+    } = arg_config.into();
+    // ...
+}
+
+pub fn set(&mut self, arg_key: impl Into<String>, arg_val: impl Into<String>) {
+    let key = arg_key.into();
+    let val = arg_val.into();
+    // Use `key` and `val` cleanly below.
+}
+```
+
+> **Note:** Simple passthrough parameters like `rel_path: impl AsRef<Path>` or
+> `program: impl AsRef<OsStr>` that are forwarded straight to `std` APIs (`Path::join`,
+> `Command::new`) without binding a converted local do not need `arg_`.
+
 ---
 
 ## Progressive Disclosure Patterns
@@ -358,6 +403,8 @@ pub struct HermeticExecContext {
     _witness: Witness,
 }
 
+// XMARK: Witness token to prevent direct creation of struct bypassing the constructor.
+
 #[derive(Debug)]
 struct Witness;
 
@@ -427,6 +474,8 @@ pub enum ExecEnv {
         _witness: ExecEnvWitness,
     },
 }
+
+// XMARK: Witness token to prevent direct creation of enum bypassing the constructor.
 
 #[derive(Debug)]
 pub struct ExecEnvWitness {

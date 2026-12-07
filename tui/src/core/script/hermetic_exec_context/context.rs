@@ -112,6 +112,8 @@ pub struct HermeticExecContext {
     _witness: Witness,
 }
 
+// XMARK: Witness token to prevent direct creation of struct bypassing the constructor.
+
 /// Zero-sized private token preventing struct-literal construction of
 /// [`HermeticExecContext`] outside [`HermeticExecContext::try_new`].
 #[derive(Debug)]
@@ -169,7 +171,7 @@ pub enum HermeticExecContextError {
 /// Construction
 impl HermeticExecContext {
     /// Creates a disposable temporary directory layout and constructs an execution
-    /// context from `config`.
+    /// context from `arg_config`.
     ///
     /// Accepts `()` (fail-closed [`EnvPolicy::Hermetic`] + [`PathPolicy::BinDirOnly`]), a
     /// single [`EnvPolicy`] or [`PathPolicy`], or both combined with `+` (see
@@ -180,12 +182,12 @@ impl HermeticExecContext {
     /// Returns [`HermeticExecContextError`] if creating the container [`TempDir`], any
     /// subdirectory, or the `PATH` string fails.
     pub fn try_new(
-        config: impl Into<HermeticExecContextConfig>,
+        arg_config: impl Into<HermeticExecContextConfig>,
     ) -> Result<Self, HermeticExecContextError> {
         let HermeticExecContextConfig {
             env_policy,
             path_policy,
-        } = config.into();
+        } = arg_config.into();
         let temp_dir =
             try_create_temp_dir().map_err(HermeticExecContextError::CreateTempDir)?;
         let current_working_dir =

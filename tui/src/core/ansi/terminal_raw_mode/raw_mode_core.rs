@@ -227,6 +227,8 @@ pub struct RawModeGuard {
     _witness: Witness,
 }
 
+// XMARK: Witness token to prevent direct creation of struct bypassing the constructor.
+
 /// Zero-sized private token preventing construction of [`RawModeGuard`] outside
 /// [`RawModeGuard::try_new`].
 #[derive(Debug)]

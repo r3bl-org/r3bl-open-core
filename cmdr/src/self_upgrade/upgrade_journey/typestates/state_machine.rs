@@ -154,6 +154,8 @@ impl<State: StateMarker> UpgradeJourney<State> {
 /// [`UpgradeJourney`]: crate::self_upgrade::UpgradeJourney
 pub trait StateMarker {}
 
+// XMARK: Witness token to prevent direct creation of struct bypassing the constructor.
+
 /// Zero-sized module-private token preventing direct construction of standalone
 /// [`UpgradeJourney`] typestate payloads outside `typestates`.
 ///

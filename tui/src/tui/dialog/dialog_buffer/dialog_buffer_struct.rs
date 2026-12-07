@@ -19,6 +19,8 @@ pub struct DialogBuffer {
     _witness: Witness,
 }
 
+// XMARK: Witness token to prevent direct creation of struct bypassing the constructor.
+
 /// Zero-sized private token preventing struct-literal construction of [`DialogBuffer`]
 /// outside [`DialogBuffer::new_empty`].
 #[derive(Clone, PartialEq)]

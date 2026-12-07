@@ -37,6 +37,15 @@ Code should be easy to understand without loading too much into working memory.
   Readers immediately see optionality and fallibility at call sites without hunting for
   type signatures. See
   [Naming `Option` and `Result` Values in `patterns.md`](patterns.md#naming-option-and-result-values).
+- **Explicit `impl Into<T>` Parameter Naming (`arg_`)**: Prefix function and method
+  parameters that accept `impl Into<T>` (and `impl AsRef<T>` when converted into an owned
+  or domain binding inside the body) with `arg_` (e.g.,
+  `arg_config: impl Into<HermeticExecContextConfig>`, `arg_key: impl Into<String>`). Drop
+  the `arg_` prefix once converted inside the body (e.g., `let config = arg_config.into();`,
+  `let key = arg_key.into();`). This keeps the clean domain name available for the
+  converted value without variable shadowing and signals at the signature that conversion
+  happens inside. See
+  [Naming `impl Into<T>` Parameters (`arg_` Prefix) in `patterns.md`](patterns.md#naming-impl-intot-parameters-arg_-prefix).
 - **No Magic Numbers/Strings**: Extract domain-specific numbers and strings (like ANSI
   mode integers or escape sequences) into named constants (e.g., in
   `tui/src/core/ansi/constants/`). Do not use magic numbers directly in business logic or
@@ -196,6 +205,11 @@ Use the type system to prevent bugs at compile time.
       construction everywhere outside the module (intra-crate and cross-crate) while
       keeping exhaustive `match` without `_ =>`. See
       [Zero-Sized Witness Tokens & Encapsulation Tiers in `patterns.md`](patterns.md#zero-sized-witness-tokens--encapsulation-tiers).
+    - **Tag every witness definition with `// XMARK: Witness ...`**: Place
+      `// XMARK: Witness token to prevent direct creation of struct bypassing the constructor.`
+      (or `enum` for `pub enum` witnesses) directly above the witness token's rustdoc
+      block, separated by a blank line, so all witness tokens stay greppable across the
+      workspace via `XMARK: Witness`.
 - Design enums and structs so invalid combinations cannot be constructed
 - Move validation from runtime to compile time where possible
 - See `check-bounds-safety` skill for exemplary patterns

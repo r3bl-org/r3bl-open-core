@@ -553,6 +553,8 @@ pub struct DirectToAnsiInputDevice {
     _witness: Witness,
 }
 
+// XMARK: Witness token to prevent direct creation of struct bypassing the constructor.
+
 /// Zero-sized private token preventing struct-literal construction of
 /// [`DirectToAnsiInputDevice`] outside [`DirectToAnsiInputDevice::try_new`].
 struct Witness;

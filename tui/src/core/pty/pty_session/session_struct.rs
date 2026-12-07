@@ -160,6 +160,8 @@ pub struct AsyncPtySession {
     _witness: Witness,
 }
 
+// XMARK: Witness token to prevent direct creation of struct bypassing the constructor.
+
 /// Zero-sized private token preventing struct-literal construction of [`PtySession`] and
 /// [`AsyncPtySession`] outside [`PtySessionBuilder::try_start`] and
 /// [`PtySessionBuilder::try_start_async`].

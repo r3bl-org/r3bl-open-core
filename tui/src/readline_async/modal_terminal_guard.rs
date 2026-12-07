@@ -110,7 +110,7 @@ impl Drop for ModalTerminalGuard<'_> {
     }
 }
 
-// XMARK: Witness token (compile-time proof) to restrict access to a pub method
+// XMARK: Witness token (compile-time proof) to restrict access to a pub method.
 
 /// A [witness token] (compile-time proof) that proves a [`ModalTerminalGuard`] is held.
 ///

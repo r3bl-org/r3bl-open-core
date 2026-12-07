@@ -173,6 +173,8 @@ pub struct GlobalLogFileGuard {
     _witness: Witness,
 }
 
+// XMARK: Witness token to prevent direct creation of struct bypassing the constructor.
+
 /// Zero-sized private token preventing construction of [`GlobalLogFileGuard`] outside
 /// [`crate::core::log`].
 #[derive(Debug)]

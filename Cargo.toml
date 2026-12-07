@@ -143,30 +143,40 @@ single_match_else = "allow"
 # Allow assert!(x.is_empty()) and assert!(!x.is_empty()) in unit tests.
 assert_is_empty = "allow"
 
-# ┌──────────────────────────────────────────────────────────┐
-# │                    RUSTC PROFILES SECTION                │
-# │ `cargo build --profile profiling` and                    │
-# │ `cargo build --profile profiling-detailed` configuration │
-# │ for `rustc`.                                             │
-# └──────────────────────────────────────────────────────────┘
+# ┌─────────────────────────────────────────────────────────────────────────┐
+# │                         RUSTC PROFILES SECTION                          │
+# │ Controls optimization, LTO, debug info, and symbol stripping per build. │
+# └─────────────────────────────────────────────────────────────────────────┘
+
+# Flamegraph & `perf` profiling (`cargo flamegraph --profile profiling-detailed`,
+# invoked via `run.fish`). Outputs to `target/profiling-detailed/`.
+# Overrides `[profile.release]` back to fast compiles + readable stack traces.
 [profile.profiling-detailed]
 inherits = "release"
-debug = true
-strip = false
-lto = false
-codegen-units = 256
-opt-level = 2
+debug = true         # Keep DWARF debug info so `perf`/flamegraphs resolve symbols.
+strip = false        # Preserve symbol tables for stack unwinding.
+lto = false          # Disable LTO to keep profiling rebuilds fast.
+codegen-units = 256  # Maximize parallel codegen during profiling iterations.
+opt-level = 2        # Optimize hot loops without heavy inlining that obscures stacks.
 
-# ┌────────────────────────────────────────────────────────────────────┐
-# │ Disable debug info in dev and test builds to speed up compilation. │
-# └────────────────────────────────────────────────────────────────────┘
+# Production & installed binaries (`cargo build --release`, `cargo install --path`,
+# `fish run.fish examples --release`, and prebuilt release archives). Outputs to
+# `target/release/`. Not used by `./check.fish` (`dev`/`test`) or flamegraphs
+# (`profiling-detailed`), so longer link times here do not slow down daily dev.
 [profile.release]
-debug = false
+debug = false        # Omit DWARF debug info to speed up linking and shrink binaries.
+lto = "fat"          # Whole-program cross-crate LTO (e.g. `cmdr`/`build-infra` <-> `r3bl_tui`).
+codegen-units = 1    # Single codegen unit for maximum LLVM optimization and inlining.
+strip = "symbols"    # Strip symbol table from final binaries to minimize download size.
 
+# Day-to-day development (`./check.fish --quick/--build/--clippy/--doc`, `cargo build`,
+# `cargo run`). Outputs to `target/debug/` with `opt-level = 0` for fastest turnaround.
 [profile.dev]
-debug = false
-# incremental = false  # Disable to avoid rustc dep graph ICE on nightly
+debug = false        # Omit debug info in dev builds to speed up compilation.
+# incremental = false  # Disable to avoid rustc dep graph ICE on nightly.
 
+# Test suite (`./check.fish --test`, `cargo test`). Inherits `dev` (`opt-level = 0`)
+# and outputs to `target/debug/deps/`.
 [profile.test]
-debug = false
-# incremental = false  # Disable to avoid rustc dep graph ICE on nightly
+debug = false        # Omit debug info in test builds to speed up compilation.
+# incremental = false  # Disable to avoid rustc dep graph ICE on nightly.

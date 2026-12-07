@@ -85,7 +85,7 @@ macro_rules! upgrade_journey {
     ($user_feedback_channel:expr, $upgrade_cli_args:expr) => {{
         let crate_name = $crate::CrateName::from(::core::env!("CARGO_PKG_NAME"));
 
-        // XMARK: Use const expression for compile time (witness) validation
+        // XMARK: Witness via const expression for compile-time validation.
 
         // This const block ensures that from_cargo_parts is evaluated at compile
         // time; without it, this expression would evaluate at runtime.
