@@ -340,7 +340,7 @@ mod kv_tests {
 
         // Setup temp dir (this will be dropped when `dir` is out of scope).
         let root_temp_dir = try_create_temp_dir()?;
-        let path_buf = root_temp_dir.join("db_folder");
+        let path_buf = root_temp_dir.try_join("db_folder")?;
 
         // Create the key/value store.
         let path_str = path_buf.as_path().to_string_lossy().to_string();
@@ -413,7 +413,7 @@ mod kv_tests {
 
         // Setup temp dir (this will be dropped when `dir` is out of scope).
         let root_temp_dir = try_create_temp_dir()?;
-        let path_buf = root_temp_dir.join("db_folder");
+        let path_buf = root_temp_dir.try_join("db_folder")?;
 
         // Create the key/value store.
         let path_str = path_buf.as_path().to_string_lossy().to_string();

@@ -29,7 +29,7 @@ pub struct Lolcat {
 
 // XMARK: Witness token to prevent direct creation of struct bypassing the constructor.
 
-/// Zero-sized private token preventing struct-literal construction of [`Lolcat`] outside
+/// Zero-sized private token preventing direct construction of [`Lolcat`] outside
 /// [`LolcatBuilder::build`].
 #[derive(Clone, Copy, PartialEq)]
 struct Witness;

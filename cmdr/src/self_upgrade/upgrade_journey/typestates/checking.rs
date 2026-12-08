@@ -280,7 +280,7 @@ mod tests {
                 UserFeedbackChannel,
                 self_upgrade::integration_tests::test_fixtures::{blocks,
                                                                  manifest_server}};
-    use r3bl_tui::{TempDirChildPath, assert_eq2, try_create_temp_dir};
+    use r3bl_tui::{assert_eq2, try_create_temp_dir};
     use std::io::ErrorKind;
 
     const SAMPLE_MANIFEST_0_0_26: &str = r#"{
@@ -310,7 +310,7 @@ mod tests {
             UpgradePolicy::Enabled(avail_strategy),
             res_avail_server_spawn.endpoint_url.clone(),
             RemoteVersionCheckGate::new_temp_dir(
-                TempDirChildPath::try_new(&temp_dir, "avail").unwrap(),
+                temp_dir.try_join("avail").unwrap(),
                 None,
             ),
         );
@@ -348,7 +348,7 @@ mod tests {
             UpgradePolicy::Enabled(fail_strategy),
             res_fail_server_spawn.endpoint_url.clone(),
             RemoteVersionCheckGate::new_temp_dir(
-                TempDirChildPath::try_new(&temp_dir, "fail").unwrap(),
+                temp_dir.try_join("fail").unwrap(),
                 None,
             ),
         );
@@ -377,7 +377,7 @@ mod tests {
             UpgradePolicy::Enabled(ok_strategy),
             res_ok_server_spawn.endpoint_url.clone(),
             RemoteVersionCheckGate::new_temp_dir(
-                TempDirChildPath::try_new(&temp_dir, "uptodate").unwrap(),
+                temp_dir.try_join("uptodate").unwrap(),
                 None,
             ),
         );
@@ -408,7 +408,7 @@ mod tests {
             UpgradePolicy::Enabled(UpgradeStrategy::Immediate),
             res_upg_server_spawn.endpoint_url.clone(),
             RemoteVersionCheckGate::new_temp_dir(
-                TempDirChildPath::try_new(&temp_dir, "imm_upg").unwrap(),
+                temp_dir.try_join("imm_upg").unwrap(),
                 None,
             ),
         );
@@ -443,7 +443,7 @@ mod tests {
             UpgradePolicy::Enabled(UpgradeStrategy::Immediate),
             res_fail_server_spawn.endpoint_url.clone(),
             RemoteVersionCheckGate::new_temp_dir(
-                TempDirChildPath::try_new(&temp_dir, "imm_fail").unwrap(),
+                temp_dir.try_join("imm_fail").unwrap(),
                 None,
             ),
         );
@@ -473,7 +473,7 @@ mod tests {
             UpgradePolicy::Enabled(UpgradeStrategy::Immediate),
             res_ok_server_spawn.endpoint_url.clone(),
             RemoteVersionCheckGate::new_temp_dir(
-                TempDirChildPath::try_new(&temp_dir, "imm_ok").unwrap(),
+                temp_dir.try_join("imm_ok").unwrap(),
                 None,
             ),
         );

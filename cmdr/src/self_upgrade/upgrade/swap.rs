@@ -192,7 +192,7 @@ mod tests {
     #[test]
     fn test_extract_tar_gz_archive() {
         let temp_dir = try_create_temp_dir().unwrap();
-        let archive_path = temp_dir.join("test_suite.tar.gz");
+        let archive_path = temp_dir.try_join("test_suite.tar.gz").unwrap();
 
         {
             let tar_gz_file = File::create(&archive_path).unwrap();
@@ -210,11 +210,12 @@ mod tests {
             tar_builder.finish().unwrap();
         }
 
-        let extract_dir = temp_dir.join("out");
-        fs::create_dir_all(&extract_dir).unwrap();
-        let extracted =
-            archive_extraction::try_extract_archive_files(&archive_path, &extract_dir)
-                .unwrap();
+        let extract_dir = temp_dir.try_create_subdir("out").unwrap();
+        let extracted = archive_extraction::try_extract_archive_files(
+            archive_path.as_path(),
+            extract_dir.as_path(),
+        )
+        .unwrap();
         assert_eq2!(extracted.len(), 1);
         assert!(extracted[0].ends_with("giti"));
         assert_eq2!(fs::read(&extracted[0]).unwrap(), b"#!/bin/sh\necho hello\n");
@@ -256,7 +257,7 @@ mod tests {
     #[test]
     fn test_extract_and_apply_archive_empty_error() {
         let temp_dir = try_create_temp_dir().unwrap();
-        let archive_path = temp_dir.join("empty.tar.gz");
+        let archive_path = temp_dir.try_join("empty.tar.gz").unwrap();
         {
             let tar_gz_file = File::create(&archive_path).unwrap();
             let enc = GzEncoder::new(tar_gz_file, Compression::default());
@@ -264,8 +265,9 @@ mod tests {
             tar_builder.finish().unwrap();
         }
 
-        let extract_dir = temp_dir.join("out");
-        let res_extract = try_extract_and_apply_archive(&archive_path, &extract_dir);
+        let extract_dir = temp_dir.try_join("out").unwrap();
+        let res_extract =
+            try_extract_and_apply_archive(archive_path.as_path(), extract_dir.as_path());
         assert!(matches!(
             res_extract,
             Err(UpgradeError::EmptyArchive { ref archive_path })

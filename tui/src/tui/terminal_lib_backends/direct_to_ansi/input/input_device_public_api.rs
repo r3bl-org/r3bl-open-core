@@ -555,8 +555,8 @@ pub struct DirectToAnsiInputDevice {
 
 // XMARK: Witness token to prevent direct creation of struct bypassing the constructor.
 
-/// Zero-sized private token preventing struct-literal construction of
-/// [`DirectToAnsiInputDevice`] outside [`DirectToAnsiInputDevice::try_new`].
+/// Zero-sized private token preventing direct construction of [`DirectToAnsiInputDevice`]
+/// outside [`DirectToAnsiInputDevice::try_new`].
 struct Witness;
 
 impl DirectToAnsiInputDevice {
@@ -567,7 +567,7 @@ impl DirectToAnsiInputDevice {
     /// Only ONE [`DirectToAnsiInputDevice`] can exist at a time. There is only one
     /// [`stdin`], so having multiple "devices" is semantically incorrect.
     ///
-    /// Construction is sealed to [`try_new()`] so callers cannot build a struct literal
+    /// Construction is sealed to [`try_new()`] so callers cannot construct this struct
     /// directly, bypass the singleton assertion, or trigger [`Drop`] (which releases the
     /// singleton claim and drops `subscriber_guard`) without owning the singleton.
     ///

@@ -50,13 +50,13 @@ impl BaseEnv {
 
 /// Converts a [`HermeticExecContext`]'s resolved environment into a [`BaseEnv::Hermetic`]
 /// snapshot so [`try_env_source()`] preserves both the context's `PATH` and any
-/// [`ExecEnv::set`] overrides.
+/// [`HermeticExecContext::set_env_var`] overrides.
 ///
-/// [`ExecEnv::set`]: crate::ExecEnv::set
+/// [`HermeticExecContext::set_env_var`]: crate::HermeticExecContext::set_env_var
 /// [`try_env_source()`]: crate::try_env_source
 impl From<&HermeticExecContext> for BaseEnv {
     fn from(ctx: &HermeticExecContext) -> Self {
-        Self::Hermetic(ctx.env.to_env_var_table())
+        Self::Hermetic(ctx.get_env_vars().clone())
     }
 }
 
@@ -90,22 +90,26 @@ pub enum OutputFormat {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{EnvPolicy, PathPolicy, try_env_source};
+    use crate::{env_policy, try_env_source};
     use std::fs;
 
     #[test]
     fn test_base_env_from_hermetic_exec_context_integrates_with_try_env_source() {
-        // 1. `EnvPolicy::Hermetic` (fail-closed default) + `PathPolicy::BinDirAndSystem`
-        // passes the sanitized baseline to `try_env_source`.
+        // 1. `env_policy::General::Hermetic` (baseline) +
+        // `env_policy::Path::BinDirAndSystem` passes the sanitized baseline to
+        // `try_env_source`.
         let hermetic_ctx =
-            HermeticExecContext::try_new(PathPolicy::BinDirAndSystem).unwrap();
+            HermeticExecContext::try_new(env_policy::Path::BinDirAndSystem).unwrap();
         #[cfg(unix)]
         let (file_name, contents) = ("profile.sh", "export HERMETIC_EXPORTED=42\n");
         #[cfg(windows)]
         let (file_name, contents) =
             ("profile.bat", "@echo off\r\nset HERMETIC_EXPORTED=42\r\n");
 
-        let script_path = hermetic_ctx.current_working_dir.join(file_name);
+        let script_path = hermetic_ctx
+            .get_current_working_dir()
+            .try_join(file_name)
+            .unwrap();
         fs::write(&script_path, contents).unwrap();
 
         let dotenv_out = try_env_source(
@@ -119,13 +123,13 @@ mod tests {
             "Expected HERMETIC_EXPORTED in dotenv output, got:\n{dotenv_out}"
         );
 
-        // 2. `EnvPolicy::Inherit + PathPolicy::BinDirAndSystem` preserves `env.set` via
-        // `BaseEnv::from`.
+        // 2. `env_policy::General::Inherit + env_policy::Path::BinDirAndSystem` preserves
+        // `set_env_var` via `BaseEnv::from`.
         let mut inherit_ctx = HermeticExecContext::try_new(
-            EnvPolicy::Inherit + PathPolicy::BinDirAndSystem,
+            env_policy::General::Inherit + env_policy::Path::BinDirAndSystem,
         )
         .unwrap();
-        inherit_ctx.env.set("SEEDED_FROM_CTX", "hello");
+        inherit_ctx.set_env_var("SEEDED_FROM_CTX", "hello");
         #[cfg(unix)]
         let (inherit_file, inherit_contents) = (
             "inherit.sh",
@@ -136,7 +140,10 @@ mod tests {
             "inherit.bat",
             "@echo off\r\nset DERIVED_FROM_CTX=%SEEDED_FROM_CTX%-world\r\n",
         );
-        let inherit_script = inherit_ctx.current_working_dir.join(inherit_file);
+        let inherit_script = inherit_ctx
+            .get_current_working_dir()
+            .try_join(inherit_file)
+            .unwrap();
         fs::write(&inherit_script, inherit_contents).unwrap();
 
         let inherit_out = try_env_source(

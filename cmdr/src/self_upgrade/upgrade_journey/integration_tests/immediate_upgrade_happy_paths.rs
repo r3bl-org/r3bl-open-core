@@ -23,7 +23,7 @@ use super::{super::per_process_start_latch::PerProcessStartLatch, test_fixtures:
 use crate::{CrateName, CrateVersion, GateStatus, JsoncScalar, RemoteVersionCheckGate,
             UpgradeConfig, UpgradePolicy, UpgradeStrategy, UserFeedbackChannel,
             r3bl_file_paths, self_upgrade::*};
-use r3bl_tui::{TempDirChildPath, assert_eq2, try_create_temp_dir};
+use r3bl_tui::{assert_eq2, try_create_temp_dir};
 use serial_test::serial;
 use std::{fs::File,
           time::{Duration, SystemTime}};
@@ -77,7 +77,7 @@ fn scenario_remote_equals_local_returns_up_to_date_and_enters_cooldown() {
         UpgradePolicy::Enabled(UpgradeStrategy::Immediate),
         res_server_spawn.endpoint_url.clone(),
         RemoteVersionCheckGate::new_temp_dir(
-            TempDirChildPath::try_new(&temp_dir, "").unwrap(),
+            temp_dir.try_join("").unwrap(),
             None,
         ),
     );
@@ -112,7 +112,7 @@ fn scenario_local_newer_than_remote_returns_up_to_date_without_downgrade() {
         UpgradePolicy::Enabled(UpgradeStrategy::Immediate),
         res_server_spawn.endpoint_url.clone(),
         RemoteVersionCheckGate::new_temp_dir(
-            TempDirChildPath::try_new(&temp_dir, "").unwrap(),
+            temp_dir.try_join("").unwrap(),
             None,
         ),
     );
@@ -151,12 +151,13 @@ fn scenario_in_cooldown_is_bypassed_by_immediate_and_refreshes_mtime() {
         UpgradePolicy::Enabled(UpgradeStrategy::Immediate),
         res_server_spawn.endpoint_url.clone(),
         RemoteVersionCheckGate::new_temp_dir(
-            TempDirChildPath::try_new(&temp_dir, "").unwrap(),
+            temp_dir.try_join("").unwrap(),
             None,
         ),
     );
-    let timestamp_file_path =
-        temp_dir.join(r3bl_file_paths::constants::SELF_UPGRADE_LAST_CHECK_FILE);
+    let timestamp_file_path = temp_dir
+        .try_join(r3bl_file_paths::constants::SELF_UPGRADE_LAST_CHECK_FILE)
+        .unwrap();
     config
         .get_remote_version_check_gate()
         .try_touch_timestamp_file()

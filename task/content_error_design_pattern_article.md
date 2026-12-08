@@ -226,7 +226,8 @@ links into `r3bl-open-core`:
         - **Zero-allocation `Copy` enums for hot paths:** `OfsBufBoundsError` in
           `tui/src/tui/terminal_lib_backends/ofs_buf/core.rs` and `GapBufferError` in
           `tui/src/tui/editor/zero_copy_gap_buffer/mod.rs`.
-2. **Subsection 4.2: Explicit `#[source]` + `.map_err(...)` Over Implicit `#[from]`**
+2. **Subsection 4.2: Explicit `#[source]` and Transparent Delegation Over Implicit
+   `#[from]`**
     - Present the two-part mechanics:
         - `#[source]` implements `std::error::Error::source(&self)` so `miette` renders
           the full `╰─▶` cause chain and callers can walk `.source()`.
@@ -234,6 +235,27 @@ links into `r3bl-open-core`:
     - Compare omitting both attributes (cause chain disappears unless a field is named
       `source`) vs. keeping `#[source]` without `#[from]` (identical diagnostics and cause
       chains, explicit `.map_err(...)` at call sites).
+    - Clarify the two independent axes: **formatting/flattening**
+      (`#[error(transparent)]` + `#[diagnostic(transparent)]` vs. `#[error("...")]` +
+      `#[source]`) vs. **implicit `?` conversion** (`#[from]` vs. explicit `.map_err`).
+      Explain *why* transparent wrapper enums exist in Rust: Rust has no anonymous union
+      types (`Result<T, A | B>`), so a function that can fail with either
+      `TempDirChildPathError` or `TempDirError` uses a named sum-type enum
+      (`TempDirSubdirError`) strictly to unite them. Marking its variants
+      `#[error(transparent)]` + `#[diagnostic(transparent)]` makes the sum type render
+      like a flat union without adding a redundant outer message or extra `╰─▶` hop,
+      while keeping every variant matchable and still using explicit 1-line
+      `.map_err(...)` with zero `#[from]`.
+    - Contrast `#[error("...")]` + `#[source]` (adding new domain context around generic
+      upstream errors such as `std::io::Error` or `reqwest::Error`) with transparent
+      delegation (forwarding self-explanatory internal domain errors directly).
+    - Call out avoiding synthetic `std::io::Error::new(ErrorKind::InvalidInput, err)`
+      wrappers when composing typed domain errors (shoehorning a domain error into an I/O
+      variant loses typed matchability and nests errors needlessly). Show
+      `TempDirSubdirError` (`tui/src/core/script/temp_dir.rs`), `HermeticExecContextError`
+      (`tui/src/core/script/hermetic_exec_context/context.rs`), and `UpgradeError`
+      (`cmdr/src/self_upgrade/upgrade/perform_upgrade.rs`) as clean transparent-delegation
+      examples that keep 1-mode structs (`TempDirError`) free of unreachable variants.
     - Show side-by-side code from `GetWorkspaceRootError` (`r3bl-build-infra`) and
       `DownloadFileError` (`r3bl_tui`) illustrating call-site clarity, zero duplicate
       `From<std::io::Error>` / `From<reqwest::Error>` collisions, intentional mapping

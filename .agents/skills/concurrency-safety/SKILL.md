@@ -75,7 +75,7 @@ Design APIs that make it harder to mismanage concurrency.
 ### 5. Sealing RAII Guards, Singletons & Split-Borrowed Handles
 
 Balance ergonomic field access (such as `tokio::select!` split-borrowing) and
-documentation links without opening struct-literal construction holes.
+documentation links without opening direct construction holes.
 
 **Guidelines:**
 
@@ -101,8 +101,8 @@ documentation links without opening struct-literal construction holes.
     restricting creation prevents outside modules from triggering accidental teardown or
     creating an inert guard, and (3) which public entry point callers should use instead.
   - For **constructorless helper structs** with `pub` fields (like `InterruptOnDrop`):
-    document on the struct itself why external code must not instantiate a standalone
-    struct literal directly, and which enclosing constructor owns its creation.
+    document on the struct itself why external code must not directly construct the struct
+    bypassing the constructor, and which enclosing constructor owns its creation.
 - **Seal Split-Borrowed Handles with `_witness: Witness`**: When a concurrency/session
   handle (`AsyncPtySession`, `ReadlineAsyncContext`, `SubscriberGuard`,
   `DirectToAnsiInputDevice`, `PtyTestWatchdog`, `RRT`) genuinely needs `pub` fields for

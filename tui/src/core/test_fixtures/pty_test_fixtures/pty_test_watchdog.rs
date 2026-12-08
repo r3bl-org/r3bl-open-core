@@ -42,8 +42,8 @@ pub struct PtyTestWatchdog {
 
 // XMARK: Witness token to prevent direct creation of struct bypassing the constructor.
 
-/// Zero-sized private token preventing struct-literal construction of
-/// [`PtyTestWatchdog`] outside [`PtyTestWatchdog::new`].
+/// Zero-sized private token preventing direct construction of [`PtyTestWatchdog`] outside
+/// [`PtyTestWatchdog::new`].
 struct Witness;
 
 impl PtyTestWatchdog {

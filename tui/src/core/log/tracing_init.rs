@@ -188,8 +188,10 @@ mod tests {
         let _guard = GlobalLogFileGuard::new();
 
         let dir = try_create_temp_dir().expect("conversion error");
-        let file_path = dir.join("test_file_layer.log");
-        let file_path = file_path.to_str().expect("conversion error").to_string();
+        let file_path = dir
+            .try_join("test_file_layer.log")
+            .expect("valid child")
+            .to_string();
 
         println!("file_path: {file_path}");
 
@@ -210,8 +212,10 @@ mod tests {
         let _guard = GlobalLogFileGuard::new();
 
         let dir = try_create_temp_dir().expect("conversion error");
-        let file_path = dir.join("test_both_layers.log");
-        let file_path = file_path.to_str().expect("conversion error").to_string();
+        let file_path = dir
+            .try_join("test_both_layers.log")
+            .expect("valid child")
+            .to_string();
 
         let tracing_config = TracingConfig {
             writer_config: WriterConfig::DisplayAndFile(

@@ -86,8 +86,8 @@
 //! [`RustupNonZeroAfterProbe`]: MockToolchain::RustupNonZeroAfterProbe
 //! [`self_upgrade`]: mod@crate::self_upgrade
 
-use r3bl_tui::{EnvPolicy, HermeticExecContext, OSC_PROGRESS_END, OSC_PROGRESS_START,
-               OscSequence, is_isolated_process, pc, spawn_isolated_process_with,
+use r3bl_tui::{HermeticExecContext, OSC_PROGRESS_END, OSC_PROGRESS_START, OscSequence,
+               env_policy, is_isolated_process, pc, spawn_isolated_process_with,
                try_create_temp_dir};
 use std::{env, ffi::OsString, fs, process::Command, sync::OnceLock};
 
@@ -222,8 +222,8 @@ impl MockToolchain {
     /// Combines three isolation layers so a test can never leak into the host
     /// environment:
     ///
-    /// 1. **Hermetic `PATH`** ([`PathPolicy::BinDirOnly`]): Replaces `PATH` completely
-    ///    instead of prepending onto the host's `PATH`.
+    /// 1. **Hermetic `PATH`** ([`env_policy::Path::BinDirOnly`]): Replaces `PATH`
+    ///    completely instead of prepending onto the host's `PATH`.
     ///    - 🐧 **Linux** & 🍎 **macOS**: Sets `PATH` to `<temp_dir>/bin` alone (the
     ///      compiled binary needs no shell or `/usr/bin` utilities).
     ///    - 🪟 **Windows**: Sets `PATH` to `<temp_dir>/bin;<SystemRoot>\System32`
@@ -241,8 +241,8 @@ impl MockToolchain {
     ///
     /// [`ConPTY`]:
     ///     https://learn.microsoft.com/en-us/windows/console/creating-a-pseudoconsole-session
+    /// [`env_policy::Path::BinDirOnly`]: r3bl_tui::env_policy::Path::BinDirOnly
     /// [`HermeticExecContext`]: r3bl_tui::HermeticExecContext
-    /// [`PathPolicy::BinDirOnly`]: r3bl_tui::PathPolicy::BinDirOnly
     /// [`PtySessionBuilder`]: r3bl_tui::core::pty::PtySessionBuilder
     /// [module docs]: self
     fn spawn_controlled_process(self, test_filter: &str) -> Vec<String> {
@@ -250,35 +250,39 @@ impl MockToolchain {
         // `cargo` (`<temp_dir>/bin` on Unix; `<temp_dir>/bin;<SystemRoot>\System32` on
         // Windows so ConPTY can locate `conhost.exe`, while `System32` never contains
         // `rustup.exe` or `cargo.exe`).
-        let mut exec_ctx = HermeticExecContext::try_new(EnvPolicy::Inherit).unwrap();
+        let mut exec_ctx =
+            HermeticExecContext::try_new(env_policy::General::Inherit).unwrap();
 
         // Layer 2: Quarantined `RUSTUP_HOME` and `CARGO_HOME` inside the disposable
         // temporary directory.
         let rustup_home = exec_ctx
+            .get_temp_dir()
             .try_create_subdir(constants::SUBDIR_RUSTUP_HOME)
             .unwrap();
         let cargo_home = exec_ctx
+            .get_temp_dir()
             .try_create_subdir(constants::SUBDIR_CARGO_HOME)
             .unwrap();
-        exec_ctx.env.set(
+        exec_ctx.set_env_var(
             constants::ENV_VAR_KEY_RUSTUP_HOME,
             rustup_home.to_string_lossy(),
         );
-        exec_ctx.env.set(
+        exec_ctx.set_env_var(
             constants::ENV_VAR_KEY_CARGO_HOME,
             cargo_home.to_string_lossy(),
         );
 
-        let invocations_log = exec_ctx.temp_dir.join(constants::FILE_INVOCATIONS_LOG);
+        let invocations_log = exec_ctx
+            .get_temp_dir()
+            .try_join(constants::FILE_INVOCATIONS_LOG)
+            .unwrap();
 
         // Layer 3: Install cached native mock binaries and wire IPC env vars unless
         // simulating a machine with no toolchain installed (`Self::Absent`).
         if self != Self::Absent {
             compile_mock_binary::install_mock_binaries(&exec_ctx);
-            exec_ctx
-                .env
-                .set(constants::ENV_VAR_KEY_MOCK_BEHAVIOR, self.as_str());
-            exec_ctx.env.set(
+            exec_ctx.set_env_var(constants::ENV_VAR_KEY_MOCK_BEHAVIOR, self.as_str());
+            exec_ctx.set_env_var(
                 constants::ENV_VAR_KEY_MOCK_LOG_PATH,
                 invocations_log.to_string_lossy(),
             );
@@ -287,7 +291,7 @@ impl MockToolchain {
         // Re-enter only `test_filter` (`--exact`) inside the isolated child test binary.
         let output = spawn_isolated_process_with(test_filter, |cmd| {
             cmd.arg("--exact");
-            exec_ctx.env.apply_to_std_command(cmd);
+            exec_ctx.apply_env_to_std_command(cmd);
         });
 
         let stdout = String::from_utf8_lossy(&output.stdout);
@@ -404,7 +408,8 @@ mod compile_mock_binary {
     pub fn install_mock_binaries(exec_ctx: &HermeticExecContext) {
         let exe_bytes = get_or_compile_mock_binary_bytes();
         for stem in constants::MOCK_BINARY_STEMS {
-            exec_ctx.try_install_native_binary(stem, exe_bytes).unwrap();
+            let file_name = format!("{stem}{}", env::consts::EXE_SUFFIX);
+            exec_ctx.try_write_exec_file(file_name, exe_bytes).unwrap();
         }
     }
 
@@ -416,12 +421,14 @@ mod compile_mock_binary {
             let mock_source = generate_mock_binary_source();
 
             let compile_dir = try_create_temp_dir().unwrap();
-            let src_path = compile_dir.join(constants::FILE_MOCK_SOURCE);
-            let exe_path = compile_dir.join(format!(
-                "{}{}",
-                constants::BIN_STEM_MOCK_TOOLCHAIN,
-                env::consts::EXE_SUFFIX,
-            ));
+            let src_path = compile_dir.try_join(constants::FILE_MOCK_SOURCE).unwrap();
+            let exe_path = compile_dir
+                .try_join(format!(
+                    "{}{}",
+                    constants::BIN_STEM_MOCK_TOOLCHAIN,
+                    env::consts::EXE_SUFFIX,
+                ))
+                .unwrap();
             fs::write(&src_path, mock_source).unwrap();
 
             let rustc = env::var_os(constants::ENV_VAR_KEY_RUSTC)

@@ -76,7 +76,7 @@ pub fn run_fixture_sh(
     base_env: BaseEnv,
 ) -> miette::Result<String> {
     let temp_dir = try_create_temp_dir()?;
-    let script_path = temp_dir.join("test_fixture.sh");
+    let script_path = temp_dir.try_join("test_fixture.sh")?;
     let mut file = std::fs::File::create(&script_path).unwrap();
     file.write_all(fixture_content.as_bytes()).unwrap();
     file.flush().unwrap();
@@ -101,7 +101,7 @@ pub fn run_fixture_bat(
     base_env: BaseEnv,
 ) -> miette::Result<String> {
     let temp_dir = try_create_temp_dir()?;
-    let script_path = temp_dir.join("test_fixture.bat");
+    let script_path = temp_dir.try_join("test_fixture.bat")?;
     let mut file = std::fs::File::create(&script_path).unwrap();
     file.write_all(fixture_content.as_bytes()).unwrap();
     file.flush().unwrap();

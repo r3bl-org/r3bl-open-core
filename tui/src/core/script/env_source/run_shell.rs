@@ -321,7 +321,7 @@ mod tests_run_shell_unix {
     #[test]
     fn test_run_shell_file_input() -> miette::Result<()> {
         let temp_dir = try_create_temp_dir()?;
-        let script_path = temp_dir.join("test_run_shell.sh");
+        let script_path = temp_dir.try_join("test_run_shell.sh")?;
         let mut file = std::fs::File::create(&script_path).unwrap();
         file.write_all(b"export SCRIPT_FILE_VAR=sourced_successfully\n")
             .unwrap();
@@ -330,8 +330,10 @@ mod tests_run_shell_unix {
         let mut mock_env = EnvVarTable::default();
         mock_env.insert("PATH".to_string(), "/usr/bin:/bin".to_string());
 
-        let mutated =
-            try_source_and_export_env(&script_path, &BaseEnv::Hermetic(mock_env))?;
+        let mutated = try_source_and_export_env(
+            script_path.as_path(),
+            &BaseEnv::Hermetic(mock_env),
+        )?;
 
         assert_eq!(
             mutated.get("SCRIPT_FILE_VAR"),
@@ -343,7 +345,7 @@ mod tests_run_shell_unix {
     #[test]
     fn test_run_shell_stdout_isolation() -> miette::Result<()> {
         let temp_dir = try_create_temp_dir()?;
-        let script_path = temp_dir.join("test_noisy.sh");
+        let script_path = temp_dir.try_join("test_noisy.sh")?;
         let mut file = std::fs::File::create(&script_path).unwrap();
         file.write_all(
             b"echo 'loud stdout message'\necho 'loud stderr' >&2\nexport IS_QUIET=true\n",
@@ -355,8 +357,10 @@ mod tests_run_shell_unix {
         mock_env.insert("BASE_VAR".to_string(), "base_val".to_string());
         mock_env.insert("PATH".to_string(), "/usr/bin:/bin".to_string());
 
-        let mutated =
-            try_source_and_export_env(&script_path, &BaseEnv::Hermetic(mock_env))?;
+        let mutated = try_source_and_export_env(
+            script_path.as_path(),
+            &BaseEnv::Hermetic(mock_env),
+        )?;
 
         assert_eq!(mutated.get("IS_QUIET"), Some(&"true".to_string()));
         assert_eq!(mutated.get("BASE_VAR"), Some(&"base_val".to_string()));
@@ -366,12 +370,13 @@ mod tests_run_shell_unix {
     #[test]
     fn test_run_shell_inherit_env() -> miette::Result<()> {
         let temp_dir = try_create_temp_dir()?;
-        let script_path = temp_dir.join("test_inherit.sh");
+        let script_path = temp_dir.try_join("test_inherit.sh")?;
         let mut file = std::fs::File::create(&script_path).unwrap();
         file.write_all(b"export INHERIT_TEST_VAR=passed\n").unwrap();
         file.flush().unwrap();
 
-        let mutated = try_source_and_export_env(&script_path, &BaseEnv::Inherit)?;
+        let mutated =
+            try_source_and_export_env(script_path.as_path(), &BaseEnv::Inherit)?;
 
         assert_eq!(mutated.get("INHERIT_TEST_VAR"), Some(&"passed".to_string()));
         assert!(mutated.contains_key("PATH"));
@@ -381,13 +386,14 @@ mod tests_run_shell_unix {
     #[test]
     fn test_run_shell_nonzero_exit_still_captures_env() -> miette::Result<()> {
         let temp_dir = try_create_temp_dir()?;
-        let script_path = temp_dir.join("test_nonzero.sh");
+        let script_path = temp_dir.try_join("test_nonzero.sh")?;
         let mut file = std::fs::File::create(&script_path).unwrap();
         file.write_all(b"export BEFORE_FAIL=captured_value\nfalse\n")
             .unwrap();
         file.flush().unwrap();
 
-        let mutated = try_source_and_export_env(&script_path, &BaseEnv::Inherit)?;
+        let mutated =
+            try_source_and_export_env(script_path.as_path(), &BaseEnv::Inherit)?;
 
         assert_eq!(
             mutated.get("BEFORE_FAIL"),
@@ -406,7 +412,7 @@ mod tests_run_shell_windows {
     #[test]
     fn test_run_shell_windows_file_input() -> miette::Result<()> {
         let temp_dir = try_create_temp_dir()?;
-        let script_path = temp_dir.join("test_run_shell.bat");
+        let script_path = temp_dir.try_join("test_run_shell.bat")?;
         let mut file = std::fs::File::create(&script_path).unwrap();
         file.write_all(b"@echo off\r\nset SCRIPT_FILE_VAR=sourced_successfully\r\n")
             .unwrap();
@@ -415,8 +421,10 @@ mod tests_run_shell_windows {
         let mut mock_env = EnvVarTable::default();
         mock_env.insert("PATH".to_string(), "C:\\Windows\\system32".to_string());
 
-        let mutated =
-            try_source_and_export_env(&script_path, &BaseEnv::Hermetic(mock_env))?;
+        let mutated = try_source_and_export_env(
+            script_path.as_path(),
+            &BaseEnv::Hermetic(mock_env),
+        )?;
 
         assert_eq!(
             mutated.get("SCRIPT_FILE_VAR"),
@@ -428,13 +436,14 @@ mod tests_run_shell_windows {
     #[test]
     fn test_run_shell_windows_inherit_env() -> miette::Result<()> {
         let temp_dir = try_create_temp_dir()?;
-        let script_path = temp_dir.join("test_inherit.bat");
+        let script_path = temp_dir.try_join("test_inherit.bat")?;
         let mut file = std::fs::File::create(&script_path).unwrap();
         file.write_all(b"@echo off\r\nset INHERIT_TEST_VAR=passed\r\n")
             .unwrap();
         file.flush().unwrap();
 
-        let mutated = try_source_and_export_env(&script_path, &BaseEnv::Inherit)?;
+        let mutated =
+            try_source_and_export_env(script_path.as_path(), &BaseEnv::Inherit)?;
 
         assert_eq!(mutated.get("INHERIT_TEST_VAR"), Some(&"passed".to_string()));
         assert!(mutated.contains_key("PATH") || mutated.contains_key("Path"));

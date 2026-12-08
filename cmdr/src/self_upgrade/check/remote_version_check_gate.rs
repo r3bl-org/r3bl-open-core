@@ -475,10 +475,10 @@ mod tests {
     #[test]
     fn test_temp_dir_lifecycle_in_and_not_in_cooldown() {
         let temp_dir = try_create_temp_dir().unwrap();
-        let sub_dir = TempDirChildPath::try_new(&temp_dir, "sub").unwrap();
+        let sub_dir = temp_dir.try_join("sub").unwrap();
         let timestamp_file_path = sub_dir
-            .as_path_buf()
-            .join(r3bl_file_paths::constants::SELF_UPGRADE_LAST_CHECK_FILE);
+            .try_join(r3bl_file_paths::constants::SELF_UPGRADE_LAST_CHECK_FILE)
+            .unwrap();
         let gate = RemoteVersionCheckGate::new_temp_dir(sub_dir, None);
 
         // 1. Missing timestamp file -> Err(MetadataReadFailed { src_err: NotFound }).
@@ -532,7 +532,7 @@ mod tests {
     #[test]
     fn test_custom_duration_transitions_to_not_in_cooldown_naturally() {
         let temp_dir = try_create_temp_dir().unwrap();
-        let dir = TempDirChildPath::try_new(&temp_dir, "short_duration").unwrap();
+        let dir = temp_dir.try_join("short_duration").unwrap();
         let short_duration = Duration::from_millis(20);
         let gate = RemoteVersionCheckGate::new_temp_dir(dir, Some(short_duration));
 
@@ -562,13 +562,11 @@ mod tests {
 
         // 1. `File::create` fails when the target timestamp file path is an existing
         //    directory; checking gate status reports `NotARegularFile`.
-        let blocking_dir =
-            temp_dir.join(r3bl_file_paths::constants::SELF_UPGRADE_LAST_CHECK_FILE);
-        fs::create_dir(&blocking_dir).unwrap();
-        let gate_dir_target = RemoteVersionCheckGate::new_temp_dir(
-            TempDirChildPath::try_new(&temp_dir, "").unwrap(),
-            None,
-        );
+        temp_dir
+            .try_create_subdir(r3bl_file_paths::constants::SELF_UPGRADE_LAST_CHECK_FILE)
+            .unwrap();
+        let gate_dir_target =
+            RemoteVersionCheckGate::new_temp_dir(temp_dir.try_join("").unwrap(), None);
         assert!(matches!(
             gate_dir_target.try_touch_timestamp_file(),
             Err(GateTouchOutcomeError::CreateFileFailed { .. })
@@ -581,10 +579,10 @@ mod tests {
         // 2. `fs::create_dir_all` fails when directory path is blocked by an existing
         //    file; checking gate status reports `MetadataReadFailed` (e.g. `ENOTDIR` on
         //    Unix or `NotFound` on Windows).
-        let blocking_file = temp_dir.join("blocking_file");
+        let blocking_file = temp_dir.try_join("blocking_file").unwrap();
         File::create(&blocking_file).unwrap();
         let gate_parent_err = RemoteVersionCheckGate::new_temp_dir(
-            TempDirChildPath::try_new(&temp_dir, "blocking_file/sub").unwrap(),
+            temp_dir.try_join("blocking_file/sub").unwrap(),
             None,
         );
         assert!(matches!(

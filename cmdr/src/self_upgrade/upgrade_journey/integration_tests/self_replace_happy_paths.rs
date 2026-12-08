@@ -35,7 +35,7 @@ use crate::{RemoteVersionCheckGate, GateStatus, CrateVersion, JsoncScalar,
             UpgradeActionOnExit, UpgradeConfig, UpgradePolicy, UpgradeStrategy,
             UserFeedbackChannel, self_upgrade::*};
 use flate2::{Compression, write::GzEncoder};
-use r3bl_tui::{TempDirChildPath, assert_eq2, try_create_temp_dir};
+use r3bl_tui::{assert_eq2, try_create_temp_dir};
 use std::{env, fs, process::Command};
 
 const ISOLATED_SELF_REPLACE_HAPPY_ENV_VAR: &str = "R3BL_TEST_SELF_REPLACE_HAPPY_ISOLATED";
@@ -71,12 +71,11 @@ fn test_deferred_auto_self_replace_replaces_main_and_sibling_binaries() {
 /// `test_filter` inside the child copy, and asserts all binaries were replaced on disk.
 fn run_self_replace_happy_coordinator(test_filter: &str) {
     let temp_dir = try_create_temp_dir().unwrap();
-    let bin_dir = temp_dir.join("bin");
-    fs::create_dir_all(&bin_dir).unwrap();
+    let bin_dir = temp_dir.try_create_subdir("bin").unwrap();
 
     let current_exe = env::current_exe().unwrap();
     let exe_file_name = current_exe.file_name().unwrap();
-    let isolated_exe = bin_dir.join(exe_file_name);
+    let isolated_exe = bin_dir.try_join(exe_file_name).unwrap();
     fs::copy(&current_exe, &isolated_exe).unwrap();
 
     let output = Command::new(&isolated_exe)
@@ -99,11 +98,11 @@ fn run_self_replace_happy_coordinator(test_filter: &str) {
     // both sibling binaries alongside it.
     assert_eq2!(fs::read(&isolated_exe).unwrap(), UPGRADED_MAIN_BINARY_BYTES);
     assert_eq2!(
-        fs::read(bin_dir.join("edi")).unwrap(),
+        fs::read(bin_dir.try_join("edi").unwrap()).unwrap(),
         UPGRADED_EDI_BINARY_BYTES
     );
     assert_eq2!(
-        fs::read(bin_dir.join("env-source")).unwrap(),
+        fs::read(bin_dir.try_join("env-source").unwrap()).unwrap(),
         UPGRADED_ENV_SOURCE_BINARY_BYTES
     );
 }
@@ -133,7 +132,7 @@ fn run_self_replace_happy_worker(strategy: UpgradeStrategy) {
         UpgradePolicy::Enabled(strategy),
         res_server_spawn.endpoint_url.clone(),
         RemoteVersionCheckGate::new_temp_dir(
-            TempDirChildPath::try_new(&cooldown_temp_dir, "").unwrap(),
+            cooldown_temp_dir.try_join("").unwrap(),
             None,
         ),
     );

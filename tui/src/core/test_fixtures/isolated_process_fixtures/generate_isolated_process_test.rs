@@ -231,25 +231,36 @@ pub fn spawn_isolated_process(
 /// Spawns the current test executable in an isolated child process with custom
 /// [`Command`] configuration and returns its [`Output`].
 ///
-/// Use this directly when a test needs custom environment setup (such as a hermetic
-/// `PATH`, quarantined `RUSTUP_HOME`/`CARGO_HOME`, IPC env vars, or `--exact` filtering)
-/// beyond the [`Stdio`]-only arguments accepted by [`generate_isolated_process_test!`].
+/// Use this directly when a test needs custom flags (`--exact`), [`Stdio`], or
+/// environment setup beyond [`generate_isolated_process_test!`]. This function suppresses
+/// Windows crash dialogs via [`suppress_wer_dialogs()`], builds a command via
+/// [`new_isolated_test_command()`], runs `configure_cmd`, then appends runner invariants
+/// (`--test-threads 1 --nocapture`, [`ENV_VAR_KEY_ISOLATED_PROCESS`]`=1`,
+/// `RUST_BACKTRACE=1`, and `test_filter`) before returning the captured [`Output`].
 ///
-/// It:
-/// 1. Calls [`suppress_wer_dialogs()`] to prevent Windows crash dialogs.
-/// 2. Builds a command via [`new_isolated_test_command()`] with `--test-threads 1
-///    --nocapture`, `RUST_BACKTRACE=1`, and [`ENV_VAR_KEY_ISOLATED_PROCESS`]`=1`.
-/// 3. Invokes `configure_cmd` so the caller can add flags (such as `--exact`),
-///    environment variables, or [`Stdio`] overrides.
-/// 4. Appends `test_filter` as the final positional argument, runs the command, and
-///    returns the captured [`Output`].
+/// # Fork-Bomb Prevention
+///
+/// Isolated tests re-run the same test binary (`Controller -> Controlled`), so this
+/// helper enforces two failsafes:
+///
+/// - **Sentinel stamped last:** Sets [`ENV_VAR_KEY_ISOLATED_PROCESS`]`=1` and
+///   `RUST_BACKTRACE=1` **after** `configure_cmd`, so callers using
+///   [`Command::env_clear`] (e.g., [`HermeticExecContext::apply_env_to_std_command`])
+///   cannot wipe them.
+/// - **No nested spawns:** Panics immediately if [`is_isolated_process()`] is already
+///   `true`, catching callers that forget `return` inside `if is_isolated_process()`.
 ///
 /// # Panics
 ///
-/// Panics if the child process cannot be spawned.
+/// Panics if called from inside an isolated child ([`is_isolated_process()`] is `true`),
+/// or if the child process cannot be spawned.
 ///
+/// [`Command::env_clear`]: std::process::Command::env_clear
 /// [`Command`]: std::process::Command
 /// [`generate_isolated_process_test!`]: macro@crate::generate_isolated_process_test
+/// [`HermeticExecContext::apply_env_to_std_command`]:
+///     crate::HermeticExecContext::apply_env_to_std_command
+/// [`is_isolated_process()`]: crate::is_isolated_process
 /// [`new_isolated_test_command()`]: crate::new_isolated_test_command
 /// [`Output`]: std::process::Output
 /// [`Stdio`]: std::process::Stdio
@@ -259,15 +270,88 @@ pub fn spawn_isolated_process_with(
     test_filter: &str,
     configure_cmd: impl FnOnce(&mut Command),
 ) -> Output {
+    // Failsafe against fork-bombs if a caller test forgets `if is_isolated_process()`
+    // or forgets to `return` after running its controlled child logic.
+    assert!(
+        !is_isolated_process(),
+        "Cannot spawn an isolated test process from inside an isolated child \
+         ({ENV_VAR_KEY_ISOLATED_PROCESS} is already set). Did the test forget \
+         an early `return` after `if is_isolated_process()`?"
+    );
+
     suppress_wer_dialogs();
 
     let mut cmd = new_isolated_test_command();
-    cmd.args(["--test-threads", "1", "--nocapture"])
-        .env(ENV_VAR_KEY_ISOLATED_PROCESS, "1")
-        .env("RUST_BACKTRACE", "1");
 
+    // Let the caller customize CLI flags (e.g., `--exact`), stdio, cwd, or environment
+    // (including `Command::env_clear`) first.
     configure_cmd(&mut cmd);
 
-    cmd.arg(test_filter);
+    // Apply all runner invariants AFTER `configure_cmd` so callers cannot override
+    // `libtest` flags or wipe the recursion sentinel / backtrace env vars via
+    // `Command::env_clear` (e.g., `HermeticExecContext::apply_env_to_std_command`).
+    cmd.args(["--test-threads", "1", "--nocapture"])
+        .env(ENV_VAR_KEY_ISOLATED_PROCESS, "1")
+        .env("RUST_BACKTRACE", "1")
+        .arg(test_filter);
+
     cmd.output().expect("Failed to spawn child process")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ENV_CLEAR_FILTER: &str = "core::test_fixtures::isolated_process_fixtures::generate_isolated_process_test::tests::test_spawn_isolated_process_with_survives_env_clear";
+    const NESTED_SPAWN_FILTER: &str = "core::test_fixtures::isolated_process_fixtures::generate_isolated_process_test::tests::test_spawn_isolated_process_with_panics_on_nested_spawn";
+
+    #[test]
+    fn test_spawn_isolated_process_with_survives_env_clear() {
+        if is_isolated_process() {
+            assert_eq!(
+                std::env::var(ENV_VAR_KEY_ISOLATED_PROCESS).as_deref(),
+                Ok("1")
+            );
+            assert_eq!(std::env::var("RUST_BACKTRACE").as_deref(), Ok("1"));
+            return;
+        }
+
+        let output = spawn_isolated_process_with(ENV_CLEAR_FILTER, |cmd| {
+            cmd.arg("--exact").env_clear();
+        });
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            output.status.success() && stdout.contains("1 passed"),
+            "Controlled process after env_clear() failed ({}):\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}",
+            output.status,
+        );
+    }
+
+    #[test]
+    fn test_spawn_isolated_process_with_panics_on_nested_spawn() {
+        if is_isolated_process() {
+            let res = std::panic::catch_unwind(|| {
+                let _unused = spawn_isolated_process_with(NESTED_SPAWN_FILTER, |_| {});
+            });
+            assert!(
+                res.is_err(),
+                "Expected recursion guard panic when calling spawn_isolated_process_with inside an isolated child"
+            );
+            return;
+        }
+
+        let output = spawn_isolated_process_with(NESTED_SPAWN_FILTER, |cmd| {
+            cmd.arg("--exact");
+        });
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            output.status.success() && stdout.contains("1 passed"),
+            "Nested-spawn recursion guard test failed ({}):\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}",
+            output.status,
+        );
+    }
 }

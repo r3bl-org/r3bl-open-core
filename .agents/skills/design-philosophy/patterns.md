@@ -419,7 +419,7 @@ Choose between plain `pub` fields, `pub` fields + `_witness`, and private fields
 
 | Tier                                              | Invariant Scope                                                                                                                                                        | Field Visibility                                                    | Why                                                                                                                                                                 | Codebase Examples                                                                                                 |
 | :------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------- |
-| **1. Pure Data / Config**                         | Every combination of field values is valid                                                                                                                             | All fields `pub`, **no** `_witness`                                 | Zero boilerplate; struct literals are completely safe                                                                                                               | `HermeticExecContextConfig`, `CrateVersion`, `FormatOptions`, `VPPos`                                             |
+| **1. Pure Data / Config**                         | Every combination of field values is valid                                                                                                                             | All fields `pub`, **no** `_witness`                                 | Zero boilerplate; direct construction is completely safe                                                                                                            | `HermeticExecContextEnvConfig`, `CrateVersion`, `FormatOptions`, `VPPos`                                          |
 | **2. Construction-Time Invariant / Side Effects** | `new` / `try_new` / builder establishes side effects, singleton claims, channel pairing, RAII setup, or caches; post-construction field access/split-borrowing is safe | Data fields `pub` + `_witness`                                      | Preserves `tokio::select!` split-borrowing, macro field access (`$rla.shared_writer`), and zero-getter ergonomics while making unvalidated literals a compile error | `HermeticExecContext`, `ExecEnv`, `PtySession`, `ReadlineAsyncContext`, `DirectToAnsiInputDevice`, `RawModeGuard` |
 | **3. Ongoing Mutation Invariant**                 | Mutating `x.field = bad` _after_ construction would corrupt a value invariant or destructive `Drop`                                                                    | **Private** fields + `Deref` / methods (**not** `pub` + `_witness`) | `_witness` only blocks construction; `pub` fields can still be overwritten on a `mut` binding                                                                       | `EndpointUrl`, `TermRowDelta`, `TempDir` (`Drop` runs `remove_dir_all`), `TempDirChildPath`                       |
 
@@ -474,13 +474,12 @@ pub struct TempDir {
 
 ```rust
 // ✅ Good (`pub struct` + split-borrowing/ergonomics): Private witness field prevents
-// struct-literal construction outside `try_new` while keeping data fields `pub` for
+// direct construction outside `try_start_async` while keeping data fields `pub` for
 // direct access, macros, and `tokio::select!` split-borrowing.
 #[derive(Debug)]
-pub struct HermeticExecContext {
-    pub temp_dir: TempDir,
-    pub bin_dir: PathBuf,
-    pub env: ExecEnv,
+pub struct AsyncPtySession {
+    pub tx_input_event: mpsc::Sender<PtyInputEvent>,
+    pub rx_output_event: mpsc::Receiver<PtyOutputEvent>,
     _witness: Witness,
 }
 
@@ -530,8 +529,8 @@ pub struct RawModeGuard {
 }
 
 // ✅ Good (Constructorless RAII helper struct): Even though `shared_state` is `pub`,
-// `_witness` blocks direct struct-literal instantiation outside `SubscriberGuard::new`,
-// and the struct rustdoc explains WHY in plain English.
+// `_witness` blocks direct construction outside `SubscriberGuard::new`, and the struct
+// rustdoc explains WHY in plain English.
 /// Even though `shared_state` is `pub`, callers cannot construct this struct directly:
 /// - A private `_witness` field ensures only [`SubscriberGuard::new`] can create it.
 /// - Without it, external code could build and drop a standalone `InterruptOnDrop`,
@@ -900,6 +899,57 @@ pub enum ConfigError {
 fn try_load_config(path: &Path) -> Result<String, ConfigError> {
     std::fs::read_to_string(path).map_err(ConfigError::ReadFailed)
 }
+```
+
+#### Transparent Delegation (`#[error(transparent)]` + `#[diagnostic(transparent)]`) vs. `#[source]` and `#[from]`
+
+`#[error(transparent)]` and `#[from]` control **two completely separate axes**:
+
+- **`#[error(transparent)]` + `#[diagnostic(transparent)]` = formatting / flattening.**
+  Rust has no anonymous union types (`Result<T, A | B>`). When a function can fail with
+  either `TempDirChildPathError` or `TempDirError`, you introduce a small named sum-type
+  enum (`TempDirSubdirError`) solely to unite them. Marking its variants transparent
+  tells `thiserror` and `miette` to forward `Display`, `Error::source()`, and
+  `Diagnostic` directly to the inner error — rendering like a flat union `A | B` without
+  inventing a redundant outer wrapper message or extra `╰─▶` hop, while keeping the
+  variants programmatically matchable.
+- **`#[from]` = implicit `?` conversion.** It auto-generates `impl From<Inner> for Outer`
+  so bare `?` converts silently. Because these axes are independent, we combine
+  `#[error(transparent)]` + `#[diagnostic(transparent)]` **without** `#[from]`, pairing
+  it with explicit 1-line `.map_err(OuterError::Variant)?` at every call site.
+
+When to use which:
+
+- **`#[error("...")]` + `#[source]`**: Use when adding genuinely new domain context
+  around a generic upstream error (`"Failed to read config"` wrapping `std::io::Error`).
+- **`#[error(transparent)]` + `#[diagnostic(transparent)]`**: Use when uniting or
+  forwarding self-explanatory typed domain errors (`TempDirError`,
+  `TempDirChildPathError`, `HttpClientError`) without duplicating prose.
+- **Never synthesize `std::io::Error::new(...)` nesting dolls**: Do not box a typed
+  domain error inside `std::io::Error::new(ErrorKind::InvalidInput, err)` just to reuse an
+  existing I/O variant. Add a transparent variant (or a small 2-variant sum-type enum like
+  `TempDirSubdirError`) instead.
+
+```rust
+// ❌ Avoid: Russian-nesting-doll synthetic `io::Error` wrapping a typed domain error.
+let target = dir.try_join(name).map_err(|err| UpgradeError::FileIo {
+    path: err.path.clone(),
+    src_err: std::io::Error::new(std::io::ErrorKind::InvalidInput, err),
+})?;
+
+// ✅ Good: Transparent delegation with explicit `.map_err(...)` (zero `#[from]`).
+#[derive(Debug, thiserror::Error, miette::Diagnostic)]
+pub enum UpgradeError {
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    TempDirCreateFailed(TempDirError),
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    InvalidTempDirPath(TempDirChildPathError),
+}
+
+let target = dir.try_join(name).map_err(UpgradeError::InvalidTempDirPath)?;
 ```
 
 ### Fallible Function Naming (`try_` Prefix)

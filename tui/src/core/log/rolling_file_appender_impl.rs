@@ -250,7 +250,10 @@ mod tests {
         let _guard = GlobalLogFileGuard::new();
 
         let dir = try_create_temp_dir().expect("temp dir should be created");
-        let dir_path_str = dir.to_str().expect("temp dir path should be valid UTF-8");
+        let dir_path_str = dir
+            .as_path()
+            .to_str()
+            .expect("temp dir path should be valid UTF-8");
 
         let res_open = try_create(dir_path_str);
         assert!(matches!(
@@ -270,10 +273,11 @@ mod tests {
         let _guard = GlobalLogFileGuard::new();
 
         let dir = try_create_temp_dir().expect("temp dir should be created");
-        let blocker_file = dir.join("not_a_dir");
+        let blocker_file = dir.try_join("not_a_dir").expect("valid child");
         std::fs::write(&blocker_file, b"x").expect("blocker file should be created");
-        let invalid_log_path = blocker_file.join("app.log");
+        let invalid_log_path = blocker_file.try_join("app.log").expect("valid child");
         let invalid_log_path_str = invalid_log_path
+            .as_path()
             .to_str()
             .expect("path should be valid UTF-8");
 
@@ -291,8 +295,11 @@ mod tests {
         let _guard = GlobalLogFileGuard::new();
 
         let dir = try_create_temp_dir().expect("temp dir should be created");
-        let log_path = dir.join("app.log");
-        let log_path_str = log_path.to_str().expect("path should be valid UTF-8");
+        let log_path = dir.try_join("app.log").expect("valid child");
+        let log_path_str = log_path
+            .as_path()
+            .to_str()
+            .expect("path should be valid UTF-8");
 
         assert!(try_create(log_path_str).is_ok());
         assert!(matches!(

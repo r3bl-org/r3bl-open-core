@@ -13,7 +13,7 @@ use super::{super::per_process_start_latch::PerProcessStartLatch, test_fixtures:
 use crate::{CrateVersion, EndpointUrl, GateStatusError, JsoncScalar,
             RemoteVersionCheckGate, UpgradeActionOnExit, UpgradeConfig, UpgradePolicy,
             UpgradeStrategy, UserFeedbackChannel, self_upgrade::*};
-use r3bl_tui::{TempDirChildPath, assert_eq2, try_create_temp_dir};
+use r3bl_tui::{assert_eq2, try_create_temp_dir};
 use serial_test::serial;
 use std::{io::ErrorKind, time::Duration};
 
@@ -79,7 +79,7 @@ fn scenario_disabled_policy_returns_disabled_with_zero_http_calls() {
         UpgradePolicy::Disabled,
         res_server_spawn.endpoint_url.clone(),
         RemoteVersionCheckGate::new_temp_dir(
-            TempDirChildPath::try_new(&temp_dir, "").unwrap(),
+            temp_dir.try_join("").unwrap(),
             None,
         ),
     );

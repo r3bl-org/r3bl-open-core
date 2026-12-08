@@ -140,7 +140,7 @@ impl UpgradeConfig {
 mod tests {
     use super::{super::super::{JsoncScalar, R3BL_VERSIONS_JSONC_URL, manifest_timeouts},
                 *};
-    use r3bl_tui::{TempDirChildPath, assert_eq2, try_create_temp_dir};
+    use r3bl_tui::{assert_eq2, try_create_temp_dir};
 
     #[test]
     fn test_upgrade_config_field_initialization() {
@@ -195,7 +195,7 @@ mod tests {
             UpgradePolicy::Disabled,
             EndpointUrl::try_parse("https://example.com/custom_manifest.jsonc").unwrap(),
             RemoteVersionCheckGate::new_temp_dir(
-                TempDirChildPath::try_new(&temp_dir, "custom").unwrap(),
+                temp_dir.try_join("custom").unwrap(),
                 None,
             ),
         );
@@ -208,7 +208,7 @@ mod tests {
         assert_eq2!(
             custom_config.get_remote_version_check_gate(),
             &RemoteVersionCheckGate::new_temp_dir(
-                TempDirChildPath::try_new(&temp_dir, "custom").unwrap(),
+                temp_dir.try_join("custom").unwrap(),
                 None,
             )
         );

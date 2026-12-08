@@ -436,13 +436,13 @@ mod tests_write_to_file {
     fn test_try_write_file_contents_success() -> miette::Result<()> {
         // 1. Create a temporary directory.
         let temp_dir = try_create_temp_dir().expect("Failed to create temp dir");
-        let file_path = temp_dir.as_path().join("test_output.txt");
+        let file_path = temp_dir.try_join("test_output.txt")?;
 
         // 2. Define the content to write.
         let content = "Hello, world from test!";
 
         // 3. Call the function under test.
-        let result = try_write_str_to_file(&file_path, content);
+        let result = try_write_str_to_file(&file_path.as_path_buf(), content);
 
         // 4. Assert that the write was successful.
         assert!(result.is_ok());
@@ -489,7 +489,9 @@ mod tests_read_from_file {
     fn test_read_tiny_file_into_inline_string() {
         // Create a temporary dir.
         let temp_dir = try_create_temp_dir().expect("Failed to create temp dir");
-        let temp_file_path = temp_dir.join("test_file.txt");
+        let temp_file_path = temp_dir
+            .try_join("test_file.txt")
+            .expect("Failed to join temp file path");
 
         // Create a temporary file & write some content into it.
         let content = "Hello, world!";
@@ -512,7 +514,9 @@ mod tests_read_from_file {
     fn test_read_large_file_into_inline_string() {
         // Create a temporary file.
         let temp_dir = try_create_temp_dir().expect("Failed to create temp dir");
-        let temp_file_path = temp_dir.join("test_file.txt");
+        let temp_file_path = temp_dir
+            .try_join("test_file.txt")
+            .expect("Failed to join temp file path");
         let mut temp_file_handle =
             File::create(&temp_file_path).expect("Failed to create temp file");
 
@@ -545,7 +549,9 @@ mod tests_read_from_file {
     fn test_read_empty_file_into_inline_string() {
         // Create a temporary file.
         let temp_dir = try_create_temp_dir().expect("Failed to create temp dir");
-        let temp_file_path = temp_dir.join("test_file.txt");
+        let temp_file_path = temp_dir
+            .try_join("test_file.txt")
+            .expect("Failed to join temp file path");
         let _unused: File =
             File::create(&temp_file_path).expect("Failed to create temp file");
 
@@ -563,7 +569,9 @@ mod tests_read_from_file {
         // Attempt to read a nonexistent file.
         let mut acc = InlineString::new();
         let temp_dir = try_create_temp_dir().expect("Failed to create temp dir");
-        let temp_file_path = temp_dir.join("nonexistent_file.txt");
+        let temp_file_path = temp_dir
+            .try_join("nonexistent_file.txt")
+            .expect("Failed to join temp file path");
         let result = try_read_file_path_into_inline_string(&mut acc, temp_file_path);
 
         // Verify that an error is returned.

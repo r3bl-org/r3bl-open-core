@@ -94,7 +94,7 @@ mod tests_download {
     async fn test_download_file_creates_and_overwrites_existing() {
         let mut server = mockito::Server::new_async().await;
         let root = try_create_temp_dir().unwrap();
-        let destination_file = root.join("artifact.bin");
+        let destination_file = root.try_join("artifact.bin").unwrap();
 
         // Initial download (no pre-existing file).
         let v1_mock = server
@@ -155,8 +155,8 @@ mod tests_download {
             .create_async()
             .await;
 
-        let missing_dest = root.join("missing.bin");
-        let boom_dest = root.join("boom.bin");
+        let missing_dest = root.try_join("missing.bin").unwrap();
+        let boom_dest = root.try_join("boom.bin").unwrap();
 
         let url_404 = format!("{}/missing", server.url());
         let res_404 = try_download_file_overwrite_existing(&url_404, &missing_dest).await;

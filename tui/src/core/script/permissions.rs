@@ -136,10 +136,13 @@ mod tests_permissions {
         // Create the root temp dir.
         let root = try_create_temp_dir().expect("conversion error");
 
-        let new_dir = root.join("test_set_file_executable");
-        fs::create_dir_all(&new_dir).expect("conversion error");
+        let new_dir = root
+            .try_create_subdir("test_set_file_executable")
+            .expect("create subdir");
 
-        let new_file = new_dir.join("test_set_file_executable.sh");
+        let new_file = new_dir
+            .try_join("test_set_file_executable.sh")
+            .expect("valid child");
         fs::write(&new_file, "echo 'Hello, World!'").expect("conversion error");
 
         try_set_file_executable(&new_file).expect("conversion error");
@@ -160,8 +163,9 @@ mod tests_permissions {
         // Create the root temp dir.
         let root = try_create_temp_dir().expect("conversion error");
 
-        let new_dir = root.join("test_set_file_executable_on_non_file");
-        fs::create_dir_all(&new_dir).expect("conversion error");
+        let new_dir = root
+            .try_create_subdir("test_set_file_executable_on_non_file")
+            .expect("create subdir");
 
         let result = try_set_file_executable(&new_dir);
         assert!(matches!(
@@ -175,10 +179,13 @@ mod tests_permissions {
         // Create the root temp dir.
         let root = try_create_temp_dir().expect("conversion error");
 
-        let new_dir = root.join("test_set_file_executable_on_non_existent_file");
-        fs::create_dir_all(&new_dir).expect("conversion error");
+        let new_dir = root
+            .try_create_subdir("test_set_file_executable_on_non_existent_file")
+            .expect("create subdir");
 
-        let non_existent_file = new_dir.join("non_existent_file.sh");
+        let non_existent_file = new_dir
+            .try_join("non_existent_file.sh")
+            .expect("valid child");
         let result = try_set_file_executable(&non_existent_file);
         assert!(matches!(
             result,

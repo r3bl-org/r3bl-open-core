@@ -51,7 +51,7 @@ fn test_subshell_windows_edge_cases() -> miette::Result<()> {
 #[test]
 fn test_subshell_windows_from_real_file() -> miette::Result<()> {
     let temp_dir = try_create_temp_dir()?;
-    let script_path = temp_dir.join("test_script.bat");
+    let script_path = temp_dir.try_join("test_script.bat")?;
     let mut file = std::fs::File::create(&script_path).unwrap();
     file.write_all(INPUT_CARGO_ENV_BAT.as_bytes()).unwrap();
     file.flush().unwrap();
@@ -67,9 +67,8 @@ fn test_subshell_windows_from_real_file() -> miette::Result<()> {
 #[test]
 fn test_subshell_windows_path_with_spaces() -> miette::Result<()> {
     let temp_dir = try_create_temp_dir()?;
-    let folder_with_spaces = temp_dir.join("folder with spaces");
-    std::fs::create_dir_all(&folder_with_spaces).unwrap();
-    let script_path = folder_with_spaces.join("my script.bat");
+    let folder_with_spaces = temp_dir.try_create_subdir("folder with spaces")?;
+    let script_path = folder_with_spaces.try_join("my script.bat")?;
     let mut file = std::fs::File::create(&script_path).unwrap();
     file.write_all(b"@echo off\r\nset SPACE_TEST_VAR=passed\r\n")
         .unwrap();

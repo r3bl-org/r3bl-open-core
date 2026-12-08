@@ -26,7 +26,7 @@ use super::{super::per_process_start_latch::PerProcessStartLatch, test_fixtures:
 use crate::{CrateDistribution, CrateVersion, GateStatusError, JsoncScalar,
             NoViableSourceReason, RemoteVersionCheckGate, UpgradeConfig, UpgradeError,
             UpgradePolicy, UpgradeStrategy, UserFeedbackChannel, self_upgrade::*};
-use r3bl_tui::{TempDirChildPath, assert_eq2, try_create_temp_dir};
+use r3bl_tui::{assert_eq2, try_create_temp_dir};
 use std::io::ErrorKind;
 
 const NO_TOOLCHAIN_FILTER: &str = "self_upgrade::upgrade_journey::integration_tests::install_via_rustup_unhappy_paths::test_open_source_unreachable_archive_with_empty_path_returns_no_local_toolchain";
@@ -116,7 +116,7 @@ fn run_open_source_failure_controlled(assert_err: impl FnOnce(&UpgradeError)) {
         UpgradePolicy::Enabled(UpgradeStrategy::Immediate),
         res_server_spawn.endpoint_url.clone(),
         RemoteVersionCheckGate::new_temp_dir(
-            TempDirChildPath::try_new(&cooldown_temp_dir, "").unwrap(),
+            cooldown_temp_dir.try_join("").unwrap(),
             None,
         ),
     );

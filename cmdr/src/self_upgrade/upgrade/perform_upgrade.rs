@@ -7,7 +7,7 @@ use super::{super::{CrateDistribution, CrateMetadata, CrateName, CrateVersion,
             report_upgrade_source_error, run_source_build_with_spinner,
             try_download_and_verify_archive, try_extract_and_apply_archive, ui_strings};
 use r3bl_tui::{FilePermissionsError, HttpClientError, OutputDevice, Spinner,
-               SpinnerStyle, TempDirError, try_create_temp_dir};
+               SpinnerStyle, TempDirChildPathError, TempDirError, try_create_temp_dir};
 use std::{io, path::PathBuf, process::ExitStatus, time::Duration};
 
 /// Executes the resolved upgrade flow for `config`:
@@ -266,11 +266,13 @@ pub async fn try_download_and_replace_release_archive(
 ) -> Result<(), UpgradeError> {
     let temp_dir = try_create_temp_dir().map_err(UpgradeError::TempDirCreateFailed)?;
 
-    let archive_path = temp_dir.join(ReleaseAsset::format_archive_filename(
-        crate_name,
-        pinned_version,
-        ReleaseTarget::try_from_host()?,
-    ));
+    let archive_path = temp_dir
+        .try_join(ReleaseAsset::format_archive_filename(
+            crate_name,
+            pinned_version,
+            ReleaseTarget::try_from_host()?,
+        ))
+        .map_err(UpgradeError::InvalidTempDirPath)?;
 
     let res_spinner = Spinner::try_start(
         ui_strings::format_download_initial_msg(crate_name, pinned_version),
@@ -290,13 +292,15 @@ pub async fn try_download_and_replace_release_archive(
             pinned_version,
             archive_url,
             sha256_url,
-            &archive_path,
+            archive_path.as_path(),
             maybe_spinner.as_ref(),
         )
         .await?;
 
-        let extract_dir = temp_dir.join(archive::EXTRACTED_DIR_NAME);
-        try_extract_and_apply_archive(&archive_path, &extract_dir)?;
+        let extract_dir = temp_dir
+            .try_join(archive::EXTRACTED_DIR_NAME)
+            .map_err(UpgradeError::InvalidTempDirPath)?;
+        try_extract_and_apply_archive(archive_path.as_path(), extract_dir.as_path())?;
         Ok(())
     }
     .await;
@@ -350,6 +354,11 @@ pub enum UpgradeError {
     #[error(transparent)]
     #[diagnostic(transparent)]
     TempDirCreateFailed(TempDirError),
+
+    /// Rejected a staging path that escapes the temporary upgrade directory.
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    InvalidTempDirPath(TempDirChildPathError),
 
     /// Network, HTTP status, or stream error while downloading the `.tar.gz` archive or
     /// `.sha256` file.

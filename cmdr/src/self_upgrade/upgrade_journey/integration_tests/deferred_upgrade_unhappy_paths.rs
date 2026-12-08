@@ -29,7 +29,7 @@ use crate::{CheckFailedError, CrateDistribution, CrateVersion, EndpointUrl,
             RemoteVersionCheckGate, ThreadRunnerError, UpgradeActionOnExit,
             UpgradeConfig, UpgradeError, UpgradeFailedError, UpgradePolicy,
             UpgradeStrategy, UserFeedbackChannel, self_upgrade::*};
-use r3bl_tui::{TempDirChildPath, assert_eq2, try_create_temp_dir};
+use r3bl_tui::{assert_eq2, try_create_temp_dir};
 use serial_test::serial;
 use std::{io::ErrorKind, time::Duration};
 
@@ -105,7 +105,7 @@ fn scenario_inflight_delayed_http_500_returns_check_failed_without_cooldown() {
         )),
         res_server_spawn.endpoint_url.clone(),
         RemoteVersionCheckGate::new_temp_dir(
-            TempDirChildPath::try_new(&temp_dir, "").unwrap(),
+            temp_dir.try_join("").unwrap(),
             None,
         ),
     );
@@ -160,7 +160,7 @@ fn scenario_manifest_connection_refused_returns_check_failed_without_cooldown() 
         UpgradePolicy::Enabled(UpgradeStrategy::Deferred(UpgradeActionOnExit::Auto)),
         dead_manifest_url,
         RemoteVersionCheckGate::new_temp_dir(
-            TempDirChildPath::try_new(&temp_dir, "").unwrap(),
+            temp_dir.try_join("").unwrap(),
             None,
         ),
     );
@@ -223,7 +223,7 @@ fn scenario_auto_closed_source_unreachable_archive_returns_upgrade_failed_withou
         UpgradePolicy::Enabled(UpgradeStrategy::Deferred(UpgradeActionOnExit::Auto)),
         res_server_spawn.endpoint_url.clone(),
         RemoteVersionCheckGate::new_temp_dir(
-            TempDirChildPath::try_new(&temp_dir, "").unwrap(),
+            temp_dir.try_join("").unwrap(),
             None,
         ),
     );
@@ -277,7 +277,7 @@ fn scenario_dedicated_thread_panic_returns_check_failed_without_unwinding() {
         UpgradePolicy::Enabled(strategy),
         EndpointUrl::default_manifest_url(),
         RemoteVersionCheckGate::new_temp_dir(
-            TempDirChildPath::try_new(&temp_dir, "").unwrap(),
+            temp_dir.try_join("").unwrap(),
             None,
         ),
     );

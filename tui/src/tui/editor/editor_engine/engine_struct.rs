@@ -48,8 +48,8 @@ pub struct EditorEngine {
 
 // XMARK: Witness token to prevent direct creation of struct bypassing the constructor.
 
-/// Zero-sized private token preventing struct-literal construction of [`EditorEngine`]
-/// outside [`EditorEngine::new`].
+/// Zero-sized private token preventing direct construction of [`EditorEngine`] outside
+/// [`EditorEngine::new`].
 #[derive(Debug)]
 struct Witness;
 

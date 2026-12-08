@@ -216,8 +216,8 @@ pub struct InterruptOnDrop<W: RRTWorker> {
 
 // XMARK: Witness token to prevent direct creation of struct bypassing the constructor.
 
-/// Zero-sized private token preventing struct-literal construction of [`SubscriberGuard`]
-/// and [`InterruptOnDrop`] outside [`SubscriberGuard::new`].
+/// Zero-sized private token preventing direct construction of [`SubscriberGuard`] and
+/// [`InterruptOnDrop`] outside [`SubscriberGuard::new`].
 struct Witness;
 
 impl<W: RRTWorker> Drop for InterruptOnDrop<W> {

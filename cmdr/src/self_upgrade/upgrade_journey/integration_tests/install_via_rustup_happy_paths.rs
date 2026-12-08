@@ -48,7 +48,7 @@ use super::{super::per_process_start_latch::PerProcessStartLatch, test_fixtures:
 use crate::{CrateDistribution, CrateVersion, GateStatus, JsoncScalar,
             RemoteVersionCheckGate, UpgradeActionOnExit, UpgradeConfig, UpgradePolicy,
             UpgradeStrategy, UserFeedbackChannel, self_upgrade::*};
-use r3bl_tui::{TempDirChildPath, assert_eq2, try_create_temp_dir};
+use r3bl_tui::{assert_eq2, try_create_temp_dir};
 
 const IMMEDIATE_HEAD_UNREACHABLE_FILTER: &str = "self_upgrade::upgrade_journey::integration_tests::install_via_rustup_happy_paths::test_immediate_head_unreachable_runs_rustup_and_cargo_in_pty";
 const DEFERRED_HEAD_UNREACHABLE_FILTER: &str = "self_upgrade::upgrade_journey::integration_tests::install_via_rustup_happy_paths::test_deferred_auto_head_unreachable_runs_rustup_and_cargo_in_pty";
@@ -128,7 +128,7 @@ fn execute_and_assert_upgraded_controlled(
         UpgradePolicy::Enabled(strategy),
         res_server_spawn.endpoint_url.clone(),
         RemoteVersionCheckGate::new_temp_dir(
-            TempDirChildPath::try_new(&cooldown_temp_dir, "").unwrap(),
+            cooldown_temp_dir.try_join("").unwrap(),
             None,
         ),
     );

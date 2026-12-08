@@ -33,9 +33,9 @@ use super::{super::per_process_start_latch::PerProcessStartLatch, test_fixtures:
 use crate::{CrateName, CrateVersion, GateStatus, GateStatusError, JsoncScalar,
             RemoteVersionCheckGate, UpgradeActionOnExit, UpgradeConfig, UpgradePolicy,
             UpgradeStrategy, UserFeedbackChannel, self_upgrade::*};
-use r3bl_tui::{TempDirChildPath, TerminalInteractiveStatus, assert_eq2,
-               check_is_terminal_interactive, generate_async_isolated_process_test,
-               generate_isolated_process_test, try_create_temp_dir};
+use r3bl_tui::{TerminalInteractiveStatus, assert_eq2, check_is_terminal_interactive,
+               generate_async_isolated_process_test, generate_isolated_process_test,
+               try_create_temp_dir};
 use serial_test::serial;
 use std::{io::{self, ErrorKind, Write},
           process::{Output, Stdio},
@@ -111,7 +111,7 @@ fn scenario_in_cooldown_skips_with_zero_http_calls() {
         UpgradePolicy::Enabled(UpgradeStrategy::Deferred(UpgradeActionOnExit::Auto)),
         res_server_spawn.endpoint_url.clone(),
         RemoteVersionCheckGate::new_temp_dir(
-            TempDirChildPath::try_new(&temp_dir, "").unwrap(),
+            temp_dir.try_join("").unwrap(),
             None,
         ),
     );
@@ -161,7 +161,7 @@ fn scenario_not_in_cooldown_spawns_check_and_reenters_cooldown_on_up_to_date() {
     let crate_name: CrateName = "r3bl-cmdr".into();
     let temp_dir = try_create_temp_dir().unwrap();
     let remote_version_check_gate = RemoteVersionCheckGate::new_temp_dir(
-        TempDirChildPath::try_new(&temp_dir, "").unwrap(),
+        temp_dir.try_join("").unwrap(),
         None,
     );
     remote_version_check_gate.backdate_timestamp_file_for_testing();
@@ -220,7 +220,7 @@ fn scenario_inflight_check_joined_at_exit_with_notify_only_stays_not_in_cooldown
         )),
         res_server_spawn.endpoint_url.clone(),
         RemoteVersionCheckGate::new_temp_dir(
-            TempDirChildPath::try_new(&temp_dir, "").unwrap(),
+            temp_dir.try_join("").unwrap(),
             None,
         ),
     );
@@ -307,7 +307,7 @@ fn run_non_tty_prompt_controlled_sync() {
         )),
         res_server_spawn.endpoint_url.clone(),
         RemoteVersionCheckGate::new_temp_dir(
-            TempDirChildPath::try_new(&temp_dir, "").unwrap(),
+            temp_dir.try_join("").unwrap(),
             None,
         ),
     );

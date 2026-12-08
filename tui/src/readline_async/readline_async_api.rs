@@ -68,8 +68,8 @@ pub struct ReadlineAsyncContext {
 
 // XMARK: Witness token to prevent direct creation of struct bypassing the constructor.
 
-/// Zero-sized private token preventing struct-literal construction of
-/// [`ReadlineAsyncContext`] outside [`ReadlineAsyncContext::try_new`].
+/// Zero-sized private token preventing direct construction of [`ReadlineAsyncContext`]
+/// outside [`ReadlineAsyncContext::try_new`].
 struct Witness;
 
 /// Don't change the `content`. Print it as is. And it is compatible w/ the

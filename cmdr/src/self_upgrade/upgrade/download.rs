@@ -232,17 +232,20 @@ mod tests {
     #[test]
     fn test_verify_file_sha256() {
         let temp_dir = try_create_temp_dir().unwrap();
-        let file_path = temp_dir.join("empty.bin");
+        let file_path = temp_dir.try_join("empty.bin").unwrap();
         fs::write(&file_path, b"").unwrap();
 
         let empty_digest = Sha256Digest::from_bytes(b"");
-        assert!(sha256_checksum::try_verify_file_sha256(&file_path, empty_digest).is_ok());
+        assert!(
+            sha256_checksum::try_verify_file_sha256(file_path.as_path(), empty_digest)
+                .is_ok()
+        );
 
         let zero_digest = Sha256Digest::try_decode_hex_str(
             "0000000000000000000000000000000000000000000000000000000000000000",
         )
         .unwrap();
-        match sha256_checksum::try_verify_file_sha256(&file_path, zero_digest) {
+        match sha256_checksum::try_verify_file_sha256(file_path.as_path(), zero_digest) {
             Err(UpgradeError::ChecksumMismatch { expected, actual }) => {
                 assert_eq2!(expected, zero_digest);
                 assert_eq2!(actual, empty_digest);
@@ -254,9 +257,9 @@ mod tests {
     #[test]
     fn test_verify_file_sha256_nonexistent_file() {
         let temp_dir = try_create_temp_dir().unwrap();
-        let nonexistent = temp_dir.join("nonexistent.bin");
+        let nonexistent = temp_dir.try_join("nonexistent.bin").unwrap();
         let res_verify = sha256_checksum::try_verify_file_sha256(
-            &nonexistent,
+            nonexistent.as_path(),
             Sha256Digest::from_bytes(b""),
         );
         assert!(matches!(res_verify, Err(UpgradeError::FileIo { .. })));

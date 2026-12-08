@@ -25,7 +25,7 @@ use crate::{CrateDistribution, CrateVersion, GateStatusError, JsoncScalar,
             RemoteVersionCheckGate, Sha256Digest, UpgradeConfig, UpgradeError,
             UpgradePolicy, UpgradeStrategy, UserFeedbackChannel, self_upgrade::*};
 use flate2::{Compression, write::GzEncoder};
-use r3bl_tui::{TempDirChildPath, assert_eq2, try_create_temp_dir};
+use r3bl_tui::{assert_eq2, try_create_temp_dir};
 use std::{env, fs, io::ErrorKind, process::Command};
 
 const ISOLATED_SELF_REPLACE_UNHAPPY_ENV_VAR: &str =
@@ -126,12 +126,11 @@ fn test_corrupt_archive_fails_without_replacing_binary() {
 /// copied binary bytes remain unchanged on disk.
 fn run_self_replace_unhappy_coordinator(test_filter: &str) {
     let temp_dir = try_create_temp_dir().unwrap();
-    let bin_dir = temp_dir.join("bin");
-    fs::create_dir_all(&bin_dir).unwrap();
+    let bin_dir = temp_dir.try_create_subdir("bin").unwrap();
 
     let current_exe = env::current_exe().unwrap();
     let exe_file_name = current_exe.file_name().unwrap();
-    let isolated_exe = bin_dir.join(exe_file_name);
+    let isolated_exe = bin_dir.try_join(exe_file_name).unwrap();
     fs::copy(&current_exe, &isolated_exe).unwrap();
 
     let original_digest = Sha256Digest::from_bytes(&fs::read(&isolated_exe).unwrap());
@@ -158,8 +157,8 @@ fn run_self_replace_unhappy_coordinator(test_filter: &str) {
         Sha256Digest::from_bytes(&fs::read(&isolated_exe).unwrap()),
         original_digest
     );
-    assert!(!bin_dir.join("edi").exists());
-    assert!(!bin_dir.join("env-source").exists());
+    assert!(!bin_dir.try_join("edi").unwrap().exists());
+    assert!(!bin_dir.try_join("env-source").unwrap().exists());
 }
 
 fn run_self_replace_unhappy_worker(
@@ -176,7 +175,7 @@ fn run_self_replace_unhappy_worker(
         UpgradePolicy::Enabled(UpgradeStrategy::Immediate),
         res_server_spawn.endpoint_url.clone(),
         RemoteVersionCheckGate::new_temp_dir(
-            TempDirChildPath::try_new(&cooldown_temp_dir, "").unwrap(),
+            cooldown_temp_dir.try_join("").unwrap(),
             None,
         ),
     );

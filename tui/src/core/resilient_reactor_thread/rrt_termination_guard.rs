@@ -25,8 +25,8 @@ pub struct TerminationGuard<W: RRTWorker> {
 
 // XMARK: Witness token to prevent direct creation of struct bypassing the constructor.
 
-/// Zero-sized private token preventing struct-literal construction of
-/// [`TerminationGuard`] outside [`TerminationGuard::new`].
+/// Zero-sized private token preventing direct construction of [`TerminationGuard`]
+/// outside [`TerminationGuard::new`].
 struct Witness;
 
 impl<W: RRTWorker> TerminationGuard<W> {

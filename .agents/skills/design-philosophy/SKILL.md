@@ -151,27 +151,33 @@ Use the type system to prevent bugs at compile time.
 - **Choose the Right Encapsulation Tier (3-Way Field & Constructor Matrix)**: Before
   making fields `pub` or writing boilerplate getters, classify the type's invariants:
     1. **Pure Data / Config (`pub` fields, no witness)**: Every combination of field
-       values is valid (`HermeticExecContextConfig`, `CrateVersion`, `FormatOptions`,
+       values is valid (`HermeticExecContextEnvConfig`, `CrateVersion`, `FormatOptions`,
        `VPPos`). Keep all fields `pub` with zero witness ceremony.
     2. **Construction-Time Invariant + Ergonomic `pub` Fields (`pub` fields +
        `_witness`)**: Construction establishes side effects, singleton claims, channel
        pairing, RAII acquisition, or cached state, while fields must stay `pub` afterward
        for **split-borrowing** (e.g. `tokio::select!` borrowing multiple `&mut` fields at
        once), **declarative macro expansion** (`$rla.shared_writer`), or zero-getter
-       ergonomics (`HermeticExecContext`, `PtySession`, `ReadlineAsyncContext`,
-       `DirectToAnsiInputDevice`, `EditorEngine`). Never rely on prose _"Please do not
-       construct this struct directly"_ doc comments, `#[non_exhaustive]` on structs
-       (which does nothing intra-crate), or `#[derive(Default)]` on custom-initialized
-       types (implement `Default` manually by delegating to `Self::new(...)`).
-    3. **Ongoing Post-Construction Mutation Invariant (Private fields + `Deref` /
-       methods)**: When mutating `instance.field = bad` _after_ construction would violate
-       a value or safety invariant (`EndpointUrl`, `TermRowDelta`, or `TempDir` whose
-       `Drop` calls `remove_dir_all(&self.inner)`), keep the field **private** —
-       `_witness` alone does not prevent post-construction mutation of `pub` fields.
+       ergonomics (`PtySession`, `ReadlineAsyncContext`, `DirectToAnsiInputDevice`,
+       `EditorEngine`). Never rely on prose _"Please do not construct this struct
+       directly"_ doc comments, `#[non_exhaustive]` on structs (which does nothing
+       intra-crate), or `#[derive(Default)]` on custom-initialized types (implement
+       `Default` manually by delegating to `Self::new(...)`).
+    3. **Ongoing Post-Construction Mutation Invariant (Private fields + read-only
+       accessors / methods)**: When mutating `instance.field = bad` _after_ construction
+       would violate a value or safety invariant (`EndpointUrl`, `TermRowDelta`,
+       `TempDir`, `TempDirChildPath`, or `HermeticExecContext` whose `env` `PATH` is bound
+       to `bin_dir`), keep the fields **private** — `_witness` alone does not prevent
+       post-construction mutation of `pub` fields (and private fields already block direct
+       construction without needing `_witness`).
 - **Seal Construction with Zero-Sized Witness Tokens (`struct`, Unit RAII Guard,
   `enum`)**: Attach a zero-sized `_witness` whenever construction must be funneled through
-  `new` / `try_new` / a builder so unvalidated literals fail at compile time across both
-  intra-crate and cross-crate callers:
+  `new` / `try_new` / a builder so direct construction of the struct, enum, or type
+  outside the constructor fails at compile time across both intra-crate and cross-crate
+  callers. **Terminology rule:** Always write **"direct construction"** (or **"direct
+  creation of struct/enum bypassing the constructor"**) in rustdoc and comments — never
+  use `"struct-literal construction"` (plain English, works uniformly for structs, tuple
+  structs, and enums):
     - **Prefer `pub(in crate::<ancestor_module>)` — never use `pub(super)`**: Whenever a
       witness field, witness type, or restricted constructor must be visible to sibling
       submodules, always spell out the exact ancestor path with
@@ -181,7 +187,7 @@ Use the type system to prevent bugs at compile time.
       `pub(super)` — explicit `crate::...` paths let readers immediately see the allowed
       module boundary without mentally resolving `super`.
     - **`pub struct` (with `pub` fields)**: Use a **private** field `_witness: Witness`
-      with a **private** `struct Witness;` (`HermeticExecContext`, `AsyncPtySession`),
+      with a **private** `struct Witness;` (`AsyncPtySession`, `EditorEngine`),
       or `pub(in crate::<path>)` when constructed by a sibling submodule factory
       (`GlobalLogFileGuard`, `UpgradeJourney` typestates).
     - **Zero-field RAII unit guard (`pub struct Guard`)**: **Never** write an RAII guard
@@ -247,15 +253,24 @@ actionable information.
   (`#[derive(Debug, thiserror::Error, miette::Diagnostic)]`). **Never** manually implement
   `std::fmt::Display` or `std::error::Error` for custom error types; always use
   `#[error("...")]` attributes instead.
-- **Prefer Explicit `#[source]` Over Implicit `#[from]`**: Wire wrapped upstream errors
-  with **`#[source]`** and construct variants explicitly at call sites via `.map_err(...)`
-  instead of using `#[from]`. `#[source]` preserves the exact same
-  `std::error::Error::source()` chain and `miette` `╰─▶` diagnostic tree without hiding
-  implicit `From` conversions behind bare `?`, preventing `From<Upstream>` collisions when
-  multiple failure modes share an upstream type (e.g., `std::io::Error`,
-  `reqwest::Error`). Explicit `.map_err(...)` trades a few extra keystrokes for
-  crystal-clear call sites. See
-  [Explicit `#[source]` Over Implicit `#[from]` in `patterns.md`](patterns.md#explicit-source-over-implicit-from).
+- **Prefer Explicit `#[source]` / `#[error(transparent)]` Over Implicit `#[from]` (and
+  Never Synthesize `io::Error` Nesting Dolls)**: Keep the two axes separate —
+  **formatting/flattening** vs. **implicit `?` conversion**:
+    - **`#[error("...")]` + `#[source]`**: Use when adding new domain context around a
+      raw upstream error (`std::io::Error`, `reqwest::Error`).
+    - **`#[error(transparent)]` + `#[diagnostic(transparent)]`**: Because Rust has no
+      anonymous union types (`Result<T, A | B>`), a wrapper enum is often just a named
+      sum type combining already self-explanatory domain errors (`TempDirSubdirError` =
+      `TempDirChildPathError | TempDirError`). Marking those variants transparent tells
+      `thiserror` and `miette` to render them like a flat union without inventing a
+      redundant outer message or extra `╰─▶` hop.
+    - **Zero `#[from]`**: Regardless of whether a variant uses `#[source]` or
+      `#[error(transparent)]`, construct variants explicitly at call sites via
+      `.map_err(...)` instead of `#[from]` so bare `?` never hides implicit conversions
+      or collides on shared upstream types.
+    - **Never synthesize `std::io::Error::new(ErrorKind::InvalidInput, domain_err)`** to
+      shoehorn a typed domain error into an I/O variant. See
+      [Explicit `#[source]` & Transparent Delegation in `patterns.md`](patterns.md#explicit-source-over-implicit-from).
 - **Choose Error Type Shape by Failure-Mode Cardinality (Struct vs. Enum)**: Both error
   structs and error enums derive `#[derive(Debug, thiserror::Error, miette::Diagnostic)]`.
   Pick the shape based on how many distinct failure modes exist (never write a 1-variant
