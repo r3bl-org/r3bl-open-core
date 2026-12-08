@@ -422,6 +422,7 @@ pub(crate) mod validation_tests; // Cross-folder rustdoc link from term_pos and 
 pub(crate) mod vt_100_parser_integration_tests; // Referenced by lib.rs, direct_to_ansi, pty.
 
 // Re-export.
+#[allow(unused_imports)] // Consumed by Linux mio_poller and cross-platform rustdoc links.
 pub use chunk_framer::*;
 #[cfg(any(test, doc))]
 pub use input_parser_entry_point::*;

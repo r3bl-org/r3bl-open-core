@@ -51,9 +51,18 @@ use crate::{PtyCommand, PtyPair, PtyTestChild, vp_height, vp_width};
 /// [`PtyTestChild`]. Ownership of the child handle is returned so that the caller can
 /// ensure the process remains alive for the duration of the test.
 ///
+/// # Fork-Bomb Prevention
+///
+/// Controlled [`PTY`] tests re-run the same test binary (`Controller -> Controlled`).
+/// This helper panics immediately if `env_var` is already set in the current process
+/// environment, catching callers that forget `if std::env::var(env_var).is_ok()` or
+/// forget an early `return` / [`std::process::exit`] after running their controlled
+/// branch (which would otherwise fork-bomb and exhaust OS [`PTY`]s such as `/dev/ptmx`).
+///
 /// # Panics
 ///
-/// Panics if [`PTY`] creation or process spawning fails.
+/// Panics if called from inside a controlled process (`env_var` is already set), or if
+/// [`PTY`] creation or process spawning fails.
 ///
 /// # Note on Child Process
 ///
@@ -89,6 +98,16 @@ pub fn spawn_controlled_in_pty<'a>(
     /* return ownership of */ PtyPair,
     /* return ownership of */ PtyTestChild,
 ) {
+    // Failsafe against fork-bombs (which would also exhaust OS PTYs such as `/dev/ptmx`)
+    // if a caller test forgets `if std::env::var(env_var).is_ok()` or forgets an early
+    // `return` / `std::process::exit(0)` after running its controlled child logic.
+    assert!(
+        std::env::var(env_var).is_err(),
+        "Cannot spawn a controlled PTY test process from inside a controlled child \
+         ({env_var} is already set). Did the test forget an early `return` or \
+         `std::process::exit(0)` after checking `{env_var}`?"
+    );
+
     // Spawn controlled process and close the controlled side automatically, preventing
     // deadlocks from a leaked parent fd.
     let test_binary = std::env::current_exe().expect("Failed to get current executable");
@@ -101,4 +120,45 @@ pub fn spawn_controlled_in_pty<'a>(
             .expect("Failed to spawn controlled process");
 
     (backend, pty_pair, PtyTestChild::new(child))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{is_isolated_process, spawn_isolated_process_with};
+
+    const NESTED_PTY_ENV_VAR: &str = "R3BL_PTY_NESTED_SPAWN_TEST_CONTROLLED";
+    const NESTED_SPAWN_FILTER: &str = "core::test_fixtures::pty_test_fixtures::spawn_controlled_in_pty::tests::test_spawn_controlled_in_pty_panics_on_nested_spawn";
+
+    #[test]
+    fn test_spawn_controlled_in_pty_panics_on_nested_spawn() {
+        if is_isolated_process() {
+            let res = std::panic::catch_unwind(|| {
+                let _unused = spawn_controlled_in_pty(
+                    "test_backend",
+                    NESTED_PTY_ENV_VAR,
+                    NESTED_SPAWN_FILTER,
+                    24,
+                    80,
+                );
+            });
+            assert!(
+                res.is_err(),
+                "Expected recursion guard panic when calling spawn_controlled_in_pty inside a controlled child"
+            );
+            return;
+        }
+
+        let output = spawn_isolated_process_with(NESTED_SPAWN_FILTER, |cmd| {
+            cmd.arg("--exact").env(NESTED_PTY_ENV_VAR, "test_backend");
+        });
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            output.status.success() && stdout.contains("1 passed"),
+            "Nested-spawn recursion guard test failed ({}):\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}",
+            output.status,
+        );
+    }
 }

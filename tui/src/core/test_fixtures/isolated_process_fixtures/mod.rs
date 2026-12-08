@@ -4,9 +4,5 @@
 #[macro_use]
 mod generate_isolated_process_test;
 
-// Attach.
-mod process_command_helpers;
-
 // Re-export.
 pub use generate_isolated_process_test::*;
-pub use process_command_helpers::*;

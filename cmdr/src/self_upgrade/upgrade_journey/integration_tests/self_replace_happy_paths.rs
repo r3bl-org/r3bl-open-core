@@ -35,12 +35,14 @@ use crate::{RemoteVersionCheckGate, GateStatus, CrateVersion, JsoncScalar,
             UpgradeActionOnExit, UpgradeConfig, UpgradePolicy, UpgradeStrategy,
             UserFeedbackChannel, self_upgrade::*};
 use flate2::{Compression, write::GzEncoder};
-use r3bl_tui::{assert_eq2, try_create_temp_dir};
+use r3bl_tui::{assert_eq2, is_isolated_process, spawn_isolated_process_with,
+               suppress_wer_dialogs, try_create_temp_dir};
 use std::{env, fs, process::Command};
 
 const ISOLATED_SELF_REPLACE_HAPPY_ENV_VAR: &str = "R3BL_TEST_SELF_REPLACE_HAPPY_ISOLATED";
 const IMMEDIATE_TEST_FILTER: &str = "self_upgrade::upgrade_journey::integration_tests::self_replace_happy_paths::test_immediate_self_replace_replaces_main_and_sibling_binaries";
 const DEFERRED_AUTO_TEST_FILTER: &str = "self_upgrade::upgrade_journey::integration_tests::self_replace_happy_paths::test_deferred_auto_self_replace_replaces_main_and_sibling_binaries";
+const NESTED_SPAWN_FILTER: &str = "self_upgrade::upgrade_journey::integration_tests::self_replace_happy_paths::test_self_replace_happy_coordinator_panics_on_nested_spawn";
 
 const UPGRADED_MAIN_BINARY_BYTES: &[u8] = b"#!/bin/sh\necho upgraded-main-v9.9.9\n";
 const UPGRADED_EDI_BINARY_BYTES: &[u8] = b"#!/bin/sh\necho upgraded-edi-v9.9.9\n";
@@ -49,27 +51,71 @@ const UPGRADED_ENV_SOURCE_BINARY_BYTES: &[u8] =
 
 #[test]
 fn test_immediate_self_replace_replaces_main_and_sibling_binaries() {
-    if env::var(ISOLATED_SELF_REPLACE_HAPPY_ENV_VAR).is_ok() {
+    run_self_replace_happy_test(IMMEDIATE_TEST_FILTER, || {
         run_self_replace_happy_worker(UpgradeStrategy::Immediate);
-        return;
-    }
-    run_self_replace_happy_coordinator(IMMEDIATE_TEST_FILTER);
+    });
 }
 
 #[test]
 fn test_deferred_auto_self_replace_replaces_main_and_sibling_binaries() {
-    if env::var(ISOLATED_SELF_REPLACE_HAPPY_ENV_VAR).is_ok() {
+    run_self_replace_happy_test(DEFERRED_AUTO_TEST_FILTER, || {
         run_self_replace_happy_worker(UpgradeStrategy::Deferred(
             UpgradeActionOnExit::Auto,
         ));
+    });
+}
+
+#[test]
+fn test_self_replace_happy_coordinator_panics_on_nested_spawn() {
+    if is_isolated_process() {
+        let res = std::panic::catch_unwind(|| {
+            run_self_replace_happy_coordinator(NESTED_SPAWN_FILTER);
+        });
+        assert!(
+            res.is_err(),
+            "Expected recursion guard panic when calling run_self_replace_happy_coordinator inside an isolated worker"
+        );
         return;
     }
-    run_self_replace_happy_coordinator(DEFERRED_AUTO_TEST_FILTER);
+
+    let output = spawn_isolated_process_with(NESTED_SPAWN_FILTER, |cmd| {
+        cmd.arg("--exact")
+            .env(ISOLATED_SELF_REPLACE_HAPPY_ENV_VAR, "1");
+    });
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        output.status.success() && stdout.contains("1 passed"),
+        "Nested-spawn recursion guard test failed ({}):\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}",
+        output.status,
+    );
+}
+
+/// Dispatches between the isolated worker (inside the copied test binary) and the parent
+/// coordinator so a missing early `return` cannot trigger a fork-bomb.
+fn run_self_replace_happy_test(test_filter: &str, worker_fn: impl FnOnce()) {
+    if env::var(ISOLATED_SELF_REPLACE_HAPPY_ENV_VAR).is_ok() {
+        worker_fn();
+        return;
+    }
+    run_self_replace_happy_coordinator(test_filter);
 }
 
 /// Coordinator: copies the test runner binary into a disposable temp directory, runs
 /// `test_filter` inside the child copy, and asserts all binaries were replaced on disk.
 fn run_self_replace_happy_coordinator(test_filter: &str) {
+    // Failsafe against fork-bombs (which would also copy the test binary into `/tmp` at
+    // every recursion depth) if invoked directly inside an isolated worker.
+    assert!(
+        env::var(ISOLATED_SELF_REPLACE_HAPPY_ENV_VAR).is_err(),
+        "Cannot spawn a self_replace happy worker from inside an isolated worker \
+         ({ISOLATED_SELF_REPLACE_HAPPY_ENV_VAR} is already set). Route the test through \
+         `run_self_replace_happy_test` so the worker returns early."
+    );
+
+    suppress_wer_dialogs();
+
     let temp_dir = try_create_temp_dir().unwrap();
     let bin_dir = temp_dir.try_create_subdir("bin").unwrap();
 
@@ -79,10 +125,9 @@ fn run_self_replace_happy_coordinator(test_filter: &str) {
     fs::copy(&current_exe, &isolated_exe).unwrap();
 
     let output = Command::new(&isolated_exe)
+        .args(["--exact", test_filter, "--test-threads", "1", "--nocapture"])
         .env(ISOLATED_SELF_REPLACE_HAPPY_ENV_VAR, "1")
-        .arg("--exact")
-        .arg(test_filter)
-        .arg("--nocapture")
+        .env("RUST_BACKTRACE", "1")
         .output()
         .expect("Failed to spawn isolated self_replace happy worker subprocess");
 

@@ -25,7 +25,8 @@ use crate::{CrateDistribution, CrateVersion, GateStatusError, JsoncScalar,
             RemoteVersionCheckGate, Sha256Digest, UpgradeConfig, UpgradeError,
             UpgradePolicy, UpgradeStrategy, UserFeedbackChannel, self_upgrade::*};
 use flate2::{Compression, write::GzEncoder};
-use r3bl_tui::{assert_eq2, try_create_temp_dir};
+use r3bl_tui::{assert_eq2, is_isolated_process, spawn_isolated_process_with,
+               suppress_wer_dialogs, try_create_temp_dir};
 use std::{env, fs, io::ErrorKind, process::Command};
 
 const ISOLATED_SELF_REPLACE_UNHAPPY_ENV_VAR: &str =
@@ -34,10 +35,11 @@ const CHECKSUM_MISMATCH_FILTER: &str = "self_upgrade::upgrade_journey::integrati
 const ARCHIVE_GET_500_FILTER: &str = "self_upgrade::upgrade_journey::integration_tests::self_replace_unhappy_paths::test_archive_get_http_500_fails_without_replacing_binary";
 const EMPTY_ARCHIVE_FILTER: &str = "self_upgrade::upgrade_journey::integration_tests::self_replace_unhappy_paths::test_empty_archive_fails_without_replacing_binary";
 const CORRUPT_ARCHIVE_FILTER: &str = "self_upgrade::upgrade_journey::integration_tests::self_replace_unhappy_paths::test_corrupt_archive_fails_without_replacing_binary";
+const NESTED_SPAWN_FILTER: &str = "self_upgrade::upgrade_journey::integration_tests::self_replace_unhappy_paths::test_self_replace_unhappy_coordinator_panics_on_nested_spawn";
 
 #[test]
 fn test_checksum_mismatch_fails_without_replacing_binary() {
-    if env::var(ISOLATED_SELF_REPLACE_UNHAPPY_ENV_VAR).is_ok() {
+    run_self_replace_unhappy_test(CHECKSUM_MISMATCH_FILTER, || {
         let current_exe_name = current_exe_filename();
         let archive_bytes =
             build_single_file_tar_gz(&current_exe_name, b"valid-tar-gz-payload");
@@ -57,14 +59,12 @@ fn test_checksum_mismatch_fails_without_replacing_binary() {
             }
             other => panic!("Expected ChecksumMismatch, got {other:?}"),
         });
-        return;
-    }
-    run_self_replace_unhappy_coordinator(CHECKSUM_MISMATCH_FILTER);
+    });
 }
 
 #[test]
 fn test_archive_get_http_500_fails_without_replacing_binary() {
-    if env::var(ISOLATED_SELF_REPLACE_UNHAPPY_ENV_VAR).is_ok() {
+    run_self_replace_unhappy_test(ARCHIVE_GET_500_FILTER, || {
         let res_server_spawn = archive_server::spawn_archive_get_error(
             CrateDistribution::ClosedSource,
             blocks::HTTP_500_INTERNAL_SERVER_ERROR,
@@ -78,14 +78,12 @@ fn test_archive_get_http_500_fails_without_replacing_binary() {
             }
             other => panic!("Expected DownloadHttpFailed(500), got {other:?}"),
         });
-        return;
-    }
-    run_self_replace_unhappy_coordinator(ARCHIVE_GET_500_FILTER);
+    });
 }
 
 #[test]
 fn test_empty_archive_fails_without_replacing_binary() {
-    if env::var(ISOLATED_SELF_REPLACE_UNHAPPY_ENV_VAR).is_ok() {
+    run_self_replace_unhappy_test(EMPTY_ARCHIVE_FILTER, || {
         let enc = GzEncoder::new(Vec::new(), Compression::default());
         let tar_builder = tar::Builder::new(enc);
         let enc = tar_builder.into_inner().unwrap();
@@ -99,14 +97,12 @@ fn test_empty_archive_fails_without_replacing_binary() {
                 "Expected EmptyArchive error, got {err:?}"
             );
         });
-        return;
-    }
-    run_self_replace_unhappy_coordinator(EMPTY_ARCHIVE_FILTER);
+    });
 }
 
 #[test]
 fn test_corrupt_archive_fails_without_replacing_binary() {
-    if env::var(ISOLATED_SELF_REPLACE_UNHAPPY_ENV_VAR).is_ok() {
+    run_self_replace_unhappy_test(CORRUPT_ARCHIVE_FILTER, || {
         let res_server_spawn = archive_server::spawn_closed_source_success(
             b"corrupt-not-a-gzip-archive".to_vec(),
         );
@@ -116,15 +112,61 @@ fn test_corrupt_archive_fails_without_replacing_binary() {
                 "Expected ArchiveExtractFailed, got {err:?}"
             );
         });
+    });
+}
+
+#[test]
+fn test_self_replace_unhappy_coordinator_panics_on_nested_spawn() {
+    if is_isolated_process() {
+        let res = std::panic::catch_unwind(|| {
+            run_self_replace_unhappy_coordinator(NESTED_SPAWN_FILTER);
+        });
+        assert!(
+            res.is_err(),
+            "Expected recursion guard panic when calling run_self_replace_unhappy_coordinator inside an isolated worker"
+        );
         return;
     }
-    run_self_replace_unhappy_coordinator(CORRUPT_ARCHIVE_FILTER);
+
+    let output = spawn_isolated_process_with(NESTED_SPAWN_FILTER, |cmd| {
+        cmd.arg("--exact")
+            .env(ISOLATED_SELF_REPLACE_UNHAPPY_ENV_VAR, "1");
+    });
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        output.status.success() && stdout.contains("1 passed"),
+        "Nested-spawn recursion guard test failed ({}):\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}",
+        output.status,
+    );
+}
+
+/// Dispatches between the isolated worker (inside the copied test binary) and the parent
+/// coordinator so a missing early `return` cannot trigger a fork-bomb.
+fn run_self_replace_unhappy_test(test_filter: &str, worker_fn: impl FnOnce()) {
+    if env::var(ISOLATED_SELF_REPLACE_UNHAPPY_ENV_VAR).is_ok() {
+        worker_fn();
+        return;
+    }
+    run_self_replace_unhappy_coordinator(test_filter);
 }
 
 /// Coordinator: copies the test runner binary into a disposable temp directory, records
 /// its initial SHA-256 digest, runs `test_filter` inside the child copy, and asserts the
 /// copied binary bytes remain unchanged on disk.
 fn run_self_replace_unhappy_coordinator(test_filter: &str) {
+    // Failsafe against fork-bombs (which would also copy the test binary into `/tmp` at
+    // every recursion depth) if invoked directly inside an isolated worker.
+    assert!(
+        env::var(ISOLATED_SELF_REPLACE_UNHAPPY_ENV_VAR).is_err(),
+        "Cannot spawn a self_replace unhappy worker from inside an isolated worker \
+         ({ISOLATED_SELF_REPLACE_UNHAPPY_ENV_VAR} is already set). Route the test \
+         through `run_self_replace_unhappy_test` so the worker returns early."
+    );
+
+    suppress_wer_dialogs();
+
     let temp_dir = try_create_temp_dir().unwrap();
     let bin_dir = temp_dir.try_create_subdir("bin").unwrap();
 
@@ -136,10 +178,9 @@ fn run_self_replace_unhappy_coordinator(test_filter: &str) {
     let original_digest = Sha256Digest::from_bytes(&fs::read(&isolated_exe).unwrap());
 
     let output = Command::new(&isolated_exe)
+        .args(["--exact", test_filter, "--test-threads", "1", "--nocapture"])
         .env(ISOLATED_SELF_REPLACE_UNHAPPY_ENV_VAR, "1")
-        .arg("--exact")
-        .arg(test_filter)
-        .arg("--nocapture")
+        .env("RUST_BACKTRACE", "1")
         .output()
         .expect("Failed to spawn isolated self_replace unhappy worker subprocess");
 

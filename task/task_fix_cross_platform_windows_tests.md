@@ -1431,26 +1431,28 @@ inside `configure_cmd` silently wiped the sentinel — causing `r3bl-cmdr` and
       failsafe.
 2. **`self_replace` integration tests**
    (`cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_{happy,unhappy}_paths.rs`)
-   — **High blast radius**
-    - Hand-rolled self re-exec (`Command::new(&isolated_exe)`) with no entry recursion
-      failsafe in `run_self_replace_*_coordinator`.
-    - Missing `return` in a test copies the full test binary to `/tmp` (`tmpfs`) at every
-      recursion depth → fork-bomb + RAM/tmpfs exhaustion.
+   — **Fixed** (was high blast radius)
+    - Previously hand-rolled self re-exec (`Command::new(&isolated_exe)`) with no entry
+      recursion failsafe in `run_self_replace_*_coordinator`.
+    - Now routed through closure-based dispatchers
+      (`run_self_replace_{happy,unhappy}_test`) with entry recursion failsafes,
+      `suppress_wer_dialogs()`, and nested-spawn regression tests.
 3. **`spawn_controlled_in_pty`**
-   (`tui/src/core/test_fixtures/pty_test_fixtures/spawn_controlled_in_pty.rs`) —
-   **Medium**
-    - Public helper with no entry recursion failsafe.
-    - Missing `if std::env::var(env_var).is_ok() { ...; return; }` in a caller fork-bombs
-      and exhausts OS PTYs (`/dev/ptmx`).
+   (`tui/src/core/test_fixtures/pty_test_fixtures/spawn_controlled_in_pty.rs`) — **Fixed**
+   (was medium)
+    - Previously a public helper with no entry recursion failsafe.
+    - Now asserts `std::env::var(env_var).is_err()` before spawning, documents
+      `# Fork-Bomb Prevention`, and includes a nested-spawn regression test.
 4. **`generate_pty_test!`**
    (`tui/src/core/test_fixtures/pty_test_fixtures/generate_pty_test.rs`) — **Low (safe)**
     - Macro controls both branches and ends the controlled branch with
       `std::process::exit(0)`; no `configure_cmd` closure can call `env_clear()`.
 5. **`new_isolated_test_command`**
-   (`tui/src/core/test_fixtures/isolated_process_fixtures/process_command_helpers.rs`) —
-   **Low**
-    - Only called by `spawn_isolated_process_with` today, but `pub` with no guard if
-      future tests invoke it directly.
+   (`tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`)
+   — **Fixed** (was low)
+    - Moved `new_isolated_test_command` (made private) and `suppress_wer_dialogs` (`pub`)
+      into `generate_isolated_process_test.rs`, deleted `process_command_helpers.rs`, and
+      updated doc links in `session_struct.rs` and `generate_isolated_process_test.rs`.
 
 #### Steps
 
@@ -1465,22 +1467,27 @@ inside `configure_cmd` silently wiped the sentinel — causing `r3bl-cmdr` and
       `test_spawn_isolated_process_with_panics_on_nested_spawn`), and document on
       `HermeticExecContext::apply_env_to_{std,tokio}_command` that `env_clear()` discards
       previously staged env vars.
-- [ ] **2. Add recursion failsafe to `self_replace` integration tests
+- [x] **2. Add recursion failsafe to `self_replace` integration tests
       (`cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_happy_paths.rs`
-      & `self_replace_unhappy_paths.rs`):** Add
-      `if env::var(ISOLATED_SELF_REPLACE_*_ENV_VAR).is_ok() { panic!(...); }` at the entry
-      of `run_self_replace_happy_coordinator` and `run_self_replace_unhappy_coordinator`
-      (or route both through a closure-based dispatch helper like
-      `MockToolchain::run_isolated_test` so missing `return` is structurally impossible).
-- [ ] **3. Add recursion failsafe to `spawn_controlled_in_pty`
-      (`tui/src/core/test_fixtures/pty_test_fixtures/spawn_controlled_in_pty.rs`):** Add
-      `if std::env::var(env_var).is_ok() { panic!(...); }` at entry before spawning,
-      update `# Panics` / fork-bomb prevention rustdocs, and add a regression test.
-- [ ] **4. Document / tighten `new_isolated_test_command`
-      (`tui/src/core/test_fixtures/isolated_process_fixtures/process_command_helpers.rs`):**
-      Document in rustdocs to prefer `spawn_isolated_process_with` for built-in fork-bomb
-      failsafes (or restrict visibility to `pub(crate)` if no external crate calls it).
-- [ ] **5. Verification:** Run
+      & `self_replace_unhappy_paths.rs`):** Routed both files through closure-based
+      dispatchers (`run_self_replace_happy_test` / `run_self_replace_unhappy_test`) so
+      missing `return` is structurally impossible, added defense-in-depth entry recursion
+      failsafes + `suppress_wer_dialogs()` + `--test-threads 1` in both coordinators, and
+      added nested-spawn regression tests.
+- [x] **3. Add recursion failsafe to `spawn_controlled_in_pty`
+      (`tui/src/core/test_fixtures/pty_test_fixtures/spawn_controlled_in_pty.rs`):** Added
+      entry `assert!(std::env::var(env_var).is_err(), ...)` before spawning, added
+      `# Fork-Bomb Prevention` / updated `# Panics` rustdocs, and added
+      `test_spawn_controlled_in_pty_panics_on_nested_spawn`.
+- [x] **4. Privatize `new_isolated_test_command` & fold `process_command_helpers.rs` into
+      `generate_isolated_process_test.rs`:** Moved `new_isolated_test_command` (as private
+      `fn`) and `suppress_wer_dialogs` (as `pub fn`) into
+      `tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`,
+      deleted `process_command_helpers.rs`, cleaned up `isolated_process_fixtures/mod.rs`,
+      and updated `pub` doc links in `generate_isolated_process_test.rs` and
+      `tui/src/core/pty/pty_session/session_struct.rs` to reference
+      `spawn_isolated_process_with`.
+- [x] **5. Verification:** Run
       `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p r3bl_tui`, targeted `r3bl_tui` &
       `r3bl-cmdr` test suites (bounded via `systemd-run --user --scope -p TasksMax=256` on
       Linux), and audit `git diff`.
@@ -1532,6 +1539,70 @@ Verify every file modified across Phases 1 through 14 before moving this task fi
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/deferred_upgrade_unhappy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_unhappy_paths.rs`
+- [ ] **Skills & task docs:**
+    - [ ] `.agents/skills/check-code-quality/SKILL.md`
+    - [ ] `.agents/skills/concurrency-safety/SKILL.md`
+    - [ ] `.agents/skills/concurrency-safety/patterns.md`
+    - [ ] `.agents/skills/design-cli-args/SKILL.md`
+    - [ ] `.agents/skills/design-philosophy/SKILL.md`
+    - [ ] `.agents/skills/design-philosophy/patterns.md`
+    - [ ] `.agents/skills/remove-crate-prefix/SKILL.md`
+    - [ ] `.agents/skills/test-cross-platform/SKILL.md`
+    - [ ] `.agents/skills/write-documentation/SKILL.md`
+    - [ ] `task/task_prepare_v0_8_0_meta_task.md`
+    - [ ] `task/task_fix_cross_platform_windows_tests.md`
+    - [ ] `task/content_const_expr_witness_token_article.md`
+    - [ ] `task/content_error_design_pattern_article.md`
+- [ ] **Phase 13 — Harden `TempDir` & `TempDirChildPath` against path leaks (`tui/` &
+      `cmdr/`):**
+    - [ ] `tui/src/core/script/temp_dir.rs`
+    - [ ] `tui/src/core/script/hermetic_exec_context/mod.rs`
+    - [ ] `tui/src/core/script/hermetic_exec_context/config.rs`
+    - [ ] `tui/src/core/script/hermetic_exec_context/context.rs`
+    - [ ] `tui/src/core/script/hermetic_exec_context/env_helpers.rs`
+    - [ ] `tui/src/core/script/env_source/args.rs`
+    - [ ] `tui/src/core/script/permissions.rs`
+    - [ ] `tui/src/core/script/download.rs`
+    - [ ] `tui/src/core/script/fs_path.rs`
+    - [ ] `tui/src/core/script/package_manager.rs`
+    - [ ] `tui/src/core/script/env_source/run_shell.rs`
+    - [ ] `tui/src/core/script/env_source/conformance_tests/test_fixtures.rs`
+    - [ ] `tui/src/core/script/env_source/conformance_tests/tests/test_subshell_unix.rs`
+    - [ ] `tui/src/core/script/env_source/conformance_tests/tests/test_subshell_windows.rs`
+    - [ ] `tui/src/core/log/rolling_file_appender_impl.rs`
+    - [ ] `tui/src/core/log/tracing_init.rs`
+    - [ ] `tui/src/core/stack_alloc_types/into_existing.rs`
+    - [ ] `tui/src/core/storage/kv.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade/perform_upgrade.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade/download.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade/swap.rs`
+    - [ ] `cmdr/src/self_upgrade/check/remote_version_check_gate.rs`
+    - [ ] `cmdr/src/self_upgrade/config/upgrade_config.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/typestates/checking.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/deferred_upgrade_happy_paths.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/deferred_upgrade_unhappy_paths.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/immediate_upgrade_happy_paths.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/immediate_upgrade_unhappy_paths.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_unhappy_paths.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_happy_paths.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_unhappy_paths.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/start_latch_and_disabled.rs`
+- [ ] **Phase 14 — Harden self re-exec test helpers against fork-bombs (`tui/` &
+      `cmdr/`):**
+    - [ ] `tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`
+    - [ ] `tui/src/core/test_fixtures/isolated_process_fixtures/mod.rs`
+    - [ ] `tui/src/core/test_fixtures/isolated_process_fixtures/process_command_helpers.rs`
+          _(deleted — folded into `generate_isolated_process_test.rs`)_
+    - [ ] `tui/src/core/pty/pty_session/session_struct.rs` _(doc link updated to
+          `spawn_isolated_process_with`)_
+    - [ ] `tui/src/core/script/hermetic_exec_context/context.rs`
+    - [ ] `tui/src/core/test_fixtures/pty_test_fixtures/spawn_controlled_in_pty.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_happy_paths.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_unhappy_paths.rs`
+- [ ] **Phase 15**
+    - [ ] todo
 - [x] **Phase 11 — Constructor witness & field encapsulation (`tui/`, `cmdr/`, etc):**
     - [x] `tui/src/core/ansi/terminal_raw_mode/raw_mode_core.rs`
     - [x] `tui/src/core/log/rolling_file_appender_impl.rs`
@@ -1600,61 +1671,3 @@ Verify every file modified across Phases 1 through 14 before moving this task fi
           constructor doc)_
     - [x] `tui/src/tui/editor/editor_buffer/buffer_struct.rs` _(tightened constructor
           doc)_
-- [ ] **Phase 13 — Harden `TempDir` & `TempDirChildPath` against path leaks (`tui/` &
-      `cmdr/`):**
-    - [ ] `tui/src/core/script/temp_dir.rs`
-    - [ ] `tui/src/core/script/hermetic_exec_context/mod.rs`
-    - [ ] `tui/src/core/script/hermetic_exec_context/config.rs`
-    - [ ] `tui/src/core/script/hermetic_exec_context/context.rs`
-    - [ ] `tui/src/core/script/hermetic_exec_context/env_helpers.rs`
-    - [ ] `tui/src/core/script/env_source/args.rs`
-    - [ ] `tui/src/core/script/permissions.rs`
-    - [ ] `tui/src/core/script/download.rs`
-    - [ ] `tui/src/core/script/fs_path.rs`
-    - [ ] `tui/src/core/script/package_manager.rs`
-    - [ ] `tui/src/core/script/env_source/run_shell.rs`
-    - [ ] `tui/src/core/script/env_source/conformance_tests/test_fixtures.rs`
-    - [ ] `tui/src/core/script/env_source/conformance_tests/tests/test_subshell_unix.rs`
-    - [ ] `tui/src/core/script/env_source/conformance_tests/tests/test_subshell_windows.rs`
-    - [ ] `tui/src/core/log/rolling_file_appender_impl.rs`
-    - [ ] `tui/src/core/log/tracing_init.rs`
-    - [ ] `tui/src/core/stack_alloc_types/into_existing.rs`
-    - [ ] `tui/src/core/storage/kv.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade/perform_upgrade.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade/download.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade/swap.rs`
-    - [ ] `cmdr/src/self_upgrade/check/remote_version_check_gate.rs`
-    - [ ] `cmdr/src/self_upgrade/config/upgrade_config.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/typestates/checking.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mock_toolchain.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/deferred_upgrade_happy_paths.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/deferred_upgrade_unhappy_paths.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/immediate_upgrade_happy_paths.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/immediate_upgrade_unhappy_paths.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_happy_paths.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/install_via_rustup_unhappy_paths.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_happy_paths.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_unhappy_paths.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/start_latch_and_disabled.rs`
-- [ ] **Phase 14 — Harden self re-exec test helpers against fork-bombs (`tui/` &
-      `cmdr/`):**
-    - [ ] `tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`
-    - [ ] `tui/src/core/script/hermetic_exec_context/context.rs`
-    - [ ] `tui/src/core/test_fixtures/isolated_process_fixtures/process_command_helpers.rs`
-    - [ ] `tui/src/core/test_fixtures/pty_test_fixtures/spawn_controlled_in_pty.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_happy_paths.rs`
-    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_unhappy_paths.rs`
-- [ ] **Skills & task docs:**
-    - [ ] `.agents/skills/check-code-quality/SKILL.md`
-    - [ ] `.agents/skills/concurrency-safety/SKILL.md`
-    - [ ] `.agents/skills/concurrency-safety/patterns.md`
-    - [ ] `.agents/skills/design-cli-args/SKILL.md`
-    - [ ] `.agents/skills/design-philosophy/SKILL.md`
-    - [ ] `.agents/skills/design-philosophy/patterns.md`
-    - [ ] `.agents/skills/remove-crate-prefix/SKILL.md`
-    - [ ] `.agents/skills/test-cross-platform/SKILL.md`
-    - [ ] `.agents/skills/write-documentation/SKILL.md`
-    - [ ] `task/task_prepare_v0_8_0_meta_task.md`
-    - [ ] `task/task_fix_cross_platform_windows_tests.md`
-    - [ ] `task/content_const_expr_witness_token_article.md`
-    - [ ] `task/content_error_design_pattern_article.md`

@@ -367,7 +367,7 @@ impl PtySessionBuilder {
     /// This institutional knowledge of [`CWD`]-related flakiness (especially when
     /// running tests in parallel) is captured in the [`test_fixtures`]
     /// module, which uses explicit process isolation (via
-    /// [`new_isolated_test_command()`]) to manage the per-process nature of
+    /// [`spawn_isolated_process_with()`]) to manage the per-process nature of
     /// [`CWD`].
     ///
     /// # Errors
@@ -377,8 +377,8 @@ impl PtySessionBuilder {
     ///
     /// [`cargo`]: https://github.com/rust-lang/cargo
     /// [`CWD`]: std::env::current_dir
-    /// [`new_isolated_test_command()`]: crate::core::test_fixtures::new_isolated_test_command
     /// [`rustup`]: https://rust-lang.github.io/rustup/
+    /// [`spawn_isolated_process_with()`]: crate::core::test_fixtures::spawn_isolated_process_with
     /// [`test_fixtures`]: crate::core::test_fixtures
     pub fn try_build(&self) -> Result<PtyCommand, PtyError> {
         let mut builder = portable_pty::CommandBuilder::new(self.command.clone());
