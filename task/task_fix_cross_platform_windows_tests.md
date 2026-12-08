@@ -1494,9 +1494,105 @@ inside `configure_cmd` silently wiped the sentinel — causing `r3bl-cmdr` and
 
 ---
 
+### Phase 15: Linux `TasksMax` Fork-Bomb Containment in `check.fish` & `ETXTBSY` Retry in `self_replace`
+
+Two complementary reliability safeguards discovered during Phase 14 verification:
+
+1. **OS-level fork-bomb containment in `check.fish` (Linux):** Bound `cargo test` and
+   doctest runs inside a temporary user systemd cgroup (`TasksMax=1024`) so runaway
+   self-re-exec tests can never freeze a developer workstation, while gracefully passing
+   through on macOS and headless/container/sandboxed Linux environments without a user
+   systemd D-Bus session.
+2. **Eliminate Linux `ETXTBSY` (`ErrorKind::ExecutableFileBusy`) flakes in `self_replace`
+   tests:** Add a reusable `try_output_retrying_etxtbsy` helper in `r3bl_tui` and use it
+   in both `self_replace_{happy,unhappy}_paths.rs` so parallel `fs::copy()` +
+   `Command::spawn()` / `forkpty()` never flakes on Linux.
+
+#### Architecture & Exact Design
+
+##### A. `check.fish` Linux `TasksMax` Containment
+
+- **`check_constants.fish`:**
+  - Define `set -g CHECK_TEST_TASKS_MAX 1024`.
+  - Why `1024` (not `256`): `TasksMax` counts **threads + processes**; full
+    `cargo test --all-targets` compiles first (`rustc` + LLVM codegen threads) and then
+    runs parallel test/Tokio/PTY threads (~150–400 peak on 24–32 thread workstations),
+    whereas a fork-bomb spirals to tens of thousands. `1024` gives ample headroom while
+    stopping a fork-bomb instantaneously.
+- **`script_lib.fish`:**
+  - Add `can_use_systemd_user_scope` (cached probe per process): checks
+    `test (uname -s) = "Linux"`, `command -v systemd-run >/dev/null 2>&1`, and
+    `systemd-run --user --scope --quiet true >/dev/null 2>&1` so macOS, Docker, CI, and
+    sandboxes without a live user D-Bus session fall back transparently with zero errors.
+  - Extend `ionice_wrapper` to accept an optional leading `--tasks-max <N>` flag. When
+    set and `can_use_systemd_user_scope` succeeds, prepend
+    `systemd-run --user --scope --quiet -p "TasksMax=$tasks_max" --` **before**
+    `taskset` / `nice` / `ionice` / `$argv` (all external binaries; `systemd-run --scope`
+    runs foreground in the caller's TTY/process group, preserving signals, exit codes,
+    and `taskset`/`nice`/`ionice` priority settings inside the cgroup).
+- **`check_cargo.fish`:**
+  - Update `check_cargo_test` and `check_doctests` to invoke
+    `ionice_wrapper --tasks-max $CHECK_TEST_TASKS_MAX timeout --foreground $CHECK_TIMEOUT_SECS cargo test ...`.
+  - Document the Linux `TasksMax` cgroup containment in the file's top `# Design & Algorithm`
+    comment.
+- **`check_cli.fish` (`./check.fish --help`) & `README.md`:**
+  - Add a bullet in `check_cli.fish` (`FEATURES:`) documenting Linux `systemd-run`
+    `TasksMax=$CHECK_TEST_TASKS_MAX` fork-bomb containment for tests/doctests (with
+    automatic macOS / non-systemd fallback).
+  - Document the same Linux fork-bomb containment in `README.md` where `check.fish`
+    capabilities are described.
+
+##### B. `ErrorKind::ExecutableFileBusy` (`ETXTBSY`) Retry Helper
+
+- **`tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`:**
+  - Add `pub fn try_output_retrying_etxtbsy(cmd: &mut Command) -> std::io::Result<Output>`
+    (automatically barrel-exported from `r3bl_tui`):
+    - Retries `cmd.output()` up to `10` attempts with a `10ms` sleep when
+      `err.kind() == std::io::ErrorKind::ExecutableFileBusy`.
+    - Returns immediately on success or any other `io::ErrorKind`.
+    - Rustdoc explains the Linux multi-threaded `fs::copy()` + concurrent `fork()` /
+      `forkpty()` `O_CLOEXEC` fd-inheritance race and explicitly cites
+      [`rust-lang/rust#114554`](https://github.com/rust-lang/rust/issues/114554) and
+      Cargo's own test suite as the standard workaround.
+- **`cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_{happy,unhappy}_paths.rs`:**
+  - Replace `.output()` on `Command::new(&isolated_exe)` with
+    `try_output_retrying_etxtbsy(&mut cmd)` in both `run_self_replace_happy_coordinator`
+    and `run_self_replace_unhappy_coordinator`.
+
+#### Steps
+
+- [ ] **1. Add `CHECK_TEST_TASKS_MAX` and Linux `systemd-run` scope support
+      (`check_constants.fish`, `script_lib.fish`, `check_cargo.fish`):**
+      Add `CHECK_TEST_TASKS_MAX=1024`, add `can_use_systemd_user_scope` and optional
+      `--tasks-max <N>` support to `ionice_wrapper`, and wire `check_cargo_test` and
+      `check_doctests` to pass `--tasks-max $CHECK_TEST_TASKS_MAX`.
+- [ ] **2. Document Linux `TasksMax` containment in CLI help and README
+      (`check_cli.fish`, `README.md`):**
+      Update `./check.fish --help` (`FEATURES:` section) and the `check.fish` section of
+      `README.md` to explain the Linux `systemd-run --user --scope -p TasksMax=1024`
+      fork-bomb containment and automatic macOS / non-systemd fallback.
+- [ ] **3. Add `try_output_retrying_etxtbsy` to `r3bl_tui`
+      (`tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`):**
+      Implement `pub fn try_output_retrying_etxtbsy(cmd: &mut Command) -> std::io::Result<Output>`
+      with full rustdocs citing `rust-lang/rust#114554` and Cargo's test suite.
+- [ ] **4. Use `try_output_retrying_etxtbsy` in `self_replace` integration tests
+      (`cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_happy_paths.rs`
+      & `self_replace_unhappy_paths.rs`):**
+      Switch both coordinators to call `try_output_retrying_etxtbsy(&mut cmd)`.
+- [ ] **5. Verification:**
+      - Run `./check.fish --help` and verify fish syntax (`fish -n check.fish check_constants.fish script_lib.fish check_cargo.fish check_cli.fish`).
+      - Verify fallback inside sandbox (no D-Bus) and active `TasksMax=1024` scoping on
+        Linux with D-Bus (`./check.fish --quick`, bounded test run).
+      - Run `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p r3bl_tui`.
+      - Run `r3bl-cmdr` `self_replace` + `install_via_rustup` tests multiple times in
+        parallel to confirm zero `ETXTBSY` flakes.
+      - Audit `git diff`.
+
+---
+
 ### Mandatory Manual Review
 
-Verify every file modified across Phases 1 through 14 before moving this task file to
+Verify every file modified across Phases 1 through 15 before moving this task file to
 `task/done/`:
 
 - [ ] **Script execution environment (`tui/` & `cmdr/`):**
@@ -1601,8 +1697,16 @@ Verify every file modified across Phases 1 through 14 before moving this task fi
     - [ ] `tui/src/core/test_fixtures/pty_test_fixtures/spawn_controlled_in_pty.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_happy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_unhappy_paths.rs`
-- [ ] **Phase 15**
-    - [ ] todo
+- [ ] **Phase 15 — Linux `TasksMax` containment in `check.fish` & `ETXTBSY` retry in
+      `self_replace` (`check*.fish`, `README.md`, `tui/`, `cmdr/`):**
+    - [ ] `check_constants.fish`
+    - [ ] `script_lib.fish`
+    - [ ] `check_cargo.fish`
+    - [ ] `check_cli.fish`
+    - [ ] `README.md`
+    - [ ] `tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_happy_paths.rs`
+    - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_unhappy_paths.rs`
 - [x] **Phase 11 — Constructor witness & field encapsulation (`tui/`, `cmdr/`, etc):**
     - [x] `tui/src/core/ansi/terminal_raw_mode/raw_mode_core.rs`
     - [x] `tui/src/core/log/rolling_file_appender_impl.rs`

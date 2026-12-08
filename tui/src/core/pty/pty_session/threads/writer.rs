@@ -1,7 +1,11 @@
 // Copyright (c) 2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use crate::{Continuation, Controller, ControllerWriter, LINE_FEED_BYTE, PtyError,
-            PtyInputEvent, PtyOutputEvent};
+#[cfg(target_os = "windows")]
+use crate::CRLF_BYTES;
+#[cfg(not(target_os = "windows"))]
+use crate::LINE_FEED_BYTE;
+use crate::{Continuation, Controller, ControllerWriter, PtyError, PtyInputEvent,
+            PtyOutputEvent};
 use std::{io::Write,
           sync::{Arc, Mutex,
                  mpsc::{Receiver, SyncSender}},
@@ -90,6 +94,11 @@ mod impl_writer {
             }
             PtyInputEvent::WriteLine(text) => {
                 let mut data = text.into_bytes();
+                // Windows ConPTY requires CR (`VK_RETURN`) to submit lines in cooked
+                // mode; bare LF is not treated as Enter by `cmd.exe`.
+                #[cfg(target_os = "windows")]
+                data.extend_from_slice(CRLF_BYTES);
+                #[cfg(not(target_os = "windows"))]
                 data.push(LINE_FEED_BYTE);
                 try_write_to_pty_with_flush(writer, &data, output_event_ch_tx_half)?;
             }

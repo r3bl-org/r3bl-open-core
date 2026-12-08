@@ -22,13 +22,17 @@ fn test_pty_resize() {
         .send(PtyInputEvent::Resize(new_size))
         .expect("Failed to send resize");
 
-    // 2. Wait for the shell to be ready by sending a probe command and polling output
-    //    until we see its response. This replaces a fixed sleep and is both faster
-    //    (proceeds as soon as the shell is ready) and more reliable (adapts to slow CI
-    //    environments).
+    // 2. Wait for the shell to be ready by sending a probe command whose literal text
+    //    does not contain "READY" (so PTY input echo cannot false-trigger the check) and
+    //    polling until the shell prints "READY".
+    #[cfg(unix)]
+    let probe_cmd = "echo REA''DY";
+    #[cfg(windows)]
+    let probe_cmd = "echo REA^DY";
+
     session
         .tx_input_event
-        .send(PtyInputEvent::WriteLine("echo READY".to_string()))
+        .send(PtyInputEvent::WriteLine(probe_cmd.to_string()))
         .expect("Failed to send readiness probe");
 
     let mut captured_output = Vec::new();
@@ -56,25 +60,21 @@ fn test_pty_resize() {
         }
     }
 
-    // 3. Check size and exit.
+    // 3. Query the resized dimensions and exit the shell. The orchestrator tears down the
+    //    writer thread automatically once the child exits, so we do not send a premature
+    //    `PtyInputEvent::Close` (which would inject `^Z\r\n` on Windows).
     #[cfg(unix)]
     let cmd = "stty size && exit";
     #[cfg(windows)]
-    let cmd = "powershell.exe -NoProfile -Command \"$host.UI.RawUI.WindowSize\" & exit";
+    // Format a distinct marker so the assertion cannot false-match ConPTY VT escapes
+    // (e.g. `ESC[?1004h` containing "100" or `ESC[50;1H` containing "50") or echo.
+    let cmd = "powershell.exe -NoProfile -Command \"$s = $host.UI.RawUI.WindowSize; \
+               Write-Output ('SIZE=' + $s.Width + 'x' + $s.Height)\" & exit";
 
     session
         .tx_input_event
         .send(PtyInputEvent::WriteLine(cmd.to_string()))
         .expect("Failed to send input");
-
-    // 3b. Close the input channel so the writer thread can exit.
-    // Without this, the writer thread blocks on `recv()` waiting for more input,
-    // while the session completion handler waits for the writer thread (causing a
-    // deadlock).
-    session
-        .tx_input_event
-        .send(PtyInputEvent::Close)
-        .expect("Failed to send close");
 
     // 4. Wait for completion.
     let _status = session
@@ -99,10 +99,8 @@ fn test_pty_resize() {
     );
 
     #[cfg(windows)]
-    // PowerShell output for WindowSize might look different, but should contain the new
-    // dims.
     assert!(
-        output_str.contains("100") && output_str.contains("50"),
-        "Output did not contain '100' and '50'. Actual output: {output_str}",
+        output_str.contains("SIZE=100x50"),
+        "Output did not contain 'SIZE=100x50'. Actual output: {output_str}",
     );
 }
