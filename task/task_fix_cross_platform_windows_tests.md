@@ -1276,8 +1276,8 @@ struct Witness;
 
 Remove unvalidated path-joining backdoors from [`TempDir`] and [`TempDirChildPath`] so
 callers cannot accidentally escape a disposable temporary directory via
-`temp_dir.join("../escape")`, `child.join("../../escape")`, or Windows rooted/drive-relative
-paths (`\foo`, `C:foo`).
+`temp_dir.join("../escape")`, `child.join("../../escape")`, or Windows
+rooted/drive-relative paths (`\foo`, `C:foo`).
 
 #### Problem
 
@@ -1292,7 +1292,8 @@ Even with `TempDir::inner` private and `TempDirChildPath::try_new` hardened by a
    `child.join("../../escape")` calls.
 3. `TempDir::try_create_subdir` returns `PathBuf` rather than `TempDirChildPath`, losing
    the containment type witness once created.
-4. `try_create_temp_dir_and_cd!($sub_dir)` uses unvalidated `temp_dir_root.join($sub_dir)`.
+4. `try_create_temp_dir_and_cd!($sub_dir)` uses unvalidated
+   `temp_dir_root.join($sub_dir)`.
 
 #### Target Signatures
 
@@ -1380,7 +1381,8 @@ impl TempDirChildPath {
       `tui/src/core/script/env_source/args.rs`):** Switch
       `HermeticExecContext::{current_working_dir, bin_dir}`,
       `ExecEnv::Hermetic { home_dir }`, and `try_write_exec_file`'s return type to
-      `TempDirChildPath`, and update `args.rs` and `context.rs` tests to use `.try_join(...)`.
+      `TempDirChildPath`, and update `args.rs` and `context.rs` tests to use
+      `.try_join(...)`.
 - [x] **3. Update `tui/src/core/script/` test call sites (5 files):** Migrate
       `permissions.rs`, `download.rs`, `fs_path.rs`, `package_manager.rs`, and
       `env_source/run_shell.rs` from `.join(...)` to `.try_join(...)` (and chained
@@ -1413,29 +1415,49 @@ Prevent unbounded recursive self-spawning across every test helper that re-execu
 #### Problem
 
 During Phase 13, flattening `ExecEnv` into a single materialized `EnvVarTable` made
-`HermeticExecContext::apply_env_to_std_command` unconditionally call `Command::env_clear()`
-even for `env_policy::General::Inherit`. Because `spawn_isolated_process_with` previously
-set `ENV_VAR_KEY_ISOLATED_PROCESS="1"` **before** invoking `configure_cmd(&mut cmd)`,
-calling `exec_ctx.apply_env_to_std_command(cmd)` inside `configure_cmd` silently wiped the
-sentinel — causing `r3bl-cmdr` and `package_manager` tests to fork-bomb (~46,000 processes
-on `nazmul-desktop`).
+`HermeticExecContext::apply_env_to_std_command` unconditionally call
+`Command::env_clear()` even for `env_policy::General::Inherit`. Because
+`spawn_isolated_process_with` previously set `ENV_VAR_KEY_ISOLATED_PROCESS="1"` **before**
+invoking `configure_cmd(&mut cmd)`, calling `exec_ctx.apply_env_to_std_command(cmd)`
+inside `configure_cmd` silently wiped the sentinel — causing `r3bl-cmdr` and
+`package_manager` tests to fork-bomb (~46,000 processes on `nazmul-desktop`).
 
 #### Workspace-Wide Self Re-Exec Audit (5 Sites)
 
-| # | Site | Risk | Vulnerability / Notes |
-| :--- | :--- | :--- | :--- |
-| 1 | `tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs` (`spawn_isolated_process_with`) | **Fixed** | Stamped sentinel before `configure_cmd`; lacked entry recursion failsafe. |
-| 2 | `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_{happy,unhappy}_paths.rs` | **High blast radius** | Hand-rolled self re-exec (`Command::new(&isolated_exe)`) with no entry recursion failsafe in `run_self_replace_*_coordinator`. Missing `return` in a test copies the full test binary to `/tmp` (`tmpfs`) at every recursion depth → fork-bomb + RAM/tmpfs exhaustion. |
-| 3 | `tui/src/core/test_fixtures/pty_test_fixtures/spawn_controlled_in_pty.rs` (`spawn_controlled_in_pty`) | **Medium** | Public helper with no entry recursion failsafe. Missing `if std::env::var(env_var).is_ok() { ...; return; }` in a caller fork-bombs and exhausts OS PTYs (`/dev/ptmx`). |
-| 4 | `tui/src/core/test_fixtures/pty_test_fixtures/generate_pty_test.rs` (`generate_pty_test!`) | **Low (safe)** | Macro controls both branches and ends controlled branch with `std::process::exit(0)`; no `configure_cmd` closure can call `env_clear()`. |
-| 5 | `tui/src/core/test_fixtures/isolated_process_fixtures/process_command_helpers.rs` (`new_isolated_test_command`) | **Low** | Only called by `spawn_isolated_process_with` today, but `pub` with no guard if future tests invoke it directly. |
+1. **`spawn_isolated_process_with`**
+   (`tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`)
+   — **Fixed**
+    - Previously stamped sentinel before `configure_cmd` and lacked an entry recursion
+      failsafe.
+2. **`self_replace` integration tests**
+   (`cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_{happy,unhappy}_paths.rs`)
+   — **High blast radius**
+    - Hand-rolled self re-exec (`Command::new(&isolated_exe)`) with no entry recursion
+      failsafe in `run_self_replace_*_coordinator`.
+    - Missing `return` in a test copies the full test binary to `/tmp` (`tmpfs`) at every
+      recursion depth → fork-bomb + RAM/tmpfs exhaustion.
+3. **`spawn_controlled_in_pty`**
+   (`tui/src/core/test_fixtures/pty_test_fixtures/spawn_controlled_in_pty.rs`) —
+   **Medium**
+    - Public helper with no entry recursion failsafe.
+    - Missing `if std::env::var(env_var).is_ok() { ...; return; }` in a caller fork-bombs
+      and exhausts OS PTYs (`/dev/ptmx`).
+4. **`generate_pty_test!`**
+   (`tui/src/core/test_fixtures/pty_test_fixtures/generate_pty_test.rs`) — **Low (safe)**
+    - Macro controls both branches and ends the controlled branch with
+      `std::process::exit(0)`; no `configure_cmd` closure can call `env_clear()`.
+5. **`new_isolated_test_command`**
+   (`tui/src/core/test_fixtures/isolated_process_fixtures/process_command_helpers.rs`) —
+   **Low**
+    - Only called by `spawn_isolated_process_with` today, but `pub` with no guard if
+      future tests invoke it directly.
 
 #### Steps
 
 - [x] **1. Harden `spawn_isolated_process_with` & document `env_clear()` ordering
       (`tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`
-      & `tui/src/core/script/hermetic_exec_context/context.rs`):**
-      Add `if is_isolated_process() { panic!(...); }` entry failsafe, run `configure_cmd`
+      & `tui/src/core/script/hermetic_exec_context/context.rs`):** Add
+      `if is_isolated_process() { panic!(...); }` entry failsafe, run `configure_cmd`
       first and stamp all runner invariants (`--test-threads 1 --nocapture`,
       `ENV_VAR_KEY_ISOLATED_PROCESS=1`, `RUST_BACKTRACE=1`, `test_filter`) last, add
       `# Fork-Bomb Prevention` rustdocs, add 2 regression tests
@@ -1445,23 +1467,23 @@ on `nazmul-desktop`).
       previously staged env vars.
 - [ ] **2. Add recursion failsafe to `self_replace` integration tests
       (`cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_happy_paths.rs`
-      & `self_replace_unhappy_paths.rs`):**
-      Add `if env::var(ISOLATED_SELF_REPLACE_*_ENV_VAR).is_ok() { panic!(...); }` at the
-      entry of `run_self_replace_happy_coordinator` and
-      `run_self_replace_unhappy_coordinator` (or route both through a closure-based
-      dispatch helper like `MockToolchain::run_isolated_test` so missing `return` is
-      structurally impossible).
+      & `self_replace_unhappy_paths.rs`):** Add
+      `if env::var(ISOLATED_SELF_REPLACE_*_ENV_VAR).is_ok() { panic!(...); }` at the entry
+      of `run_self_replace_happy_coordinator` and `run_self_replace_unhappy_coordinator`
+      (or route both through a closure-based dispatch helper like
+      `MockToolchain::run_isolated_test` so missing `return` is structurally impossible).
 - [ ] **3. Add recursion failsafe to `spawn_controlled_in_pty`
-      (`tui/src/core/test_fixtures/pty_test_fixtures/spawn_controlled_in_pty.rs`):**
-      Add `if std::env::var(env_var).is_ok() { panic!(...); }` at entry before spawning,
+      (`tui/src/core/test_fixtures/pty_test_fixtures/spawn_controlled_in_pty.rs`):** Add
+      `if std::env::var(env_var).is_ok() { panic!(...); }` at entry before spawning,
       update `# Panics` / fork-bomb prevention rustdocs, and add a regression test.
 - [ ] **4. Document / tighten `new_isolated_test_command`
       (`tui/src/core/test_fixtures/isolated_process_fixtures/process_command_helpers.rs`):**
       Document in rustdocs to prefer `spawn_isolated_process_with` for built-in fork-bomb
       failsafes (or restrict visibility to `pub(crate)` if no external crate calls it).
-- [ ] **5. Verification:** Run `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p r3bl_tui`,
-      targeted `r3bl_tui` & `r3bl-cmdr` test suites (bounded via
-      `systemd-run --user --scope -p TasksMax=256` on Linux), and audit `git diff`.
+- [ ] **5. Verification:** Run
+      `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p r3bl_tui`, targeted `r3bl_tui` &
+      `r3bl-cmdr` test suites (bounded via `systemd-run --user --scope -p TasksMax=256` on
+      Linux), and audit `git diff`.
 
 ---
 
@@ -1470,13 +1492,6 @@ on `nazmul-desktop`).
 Verify every file modified across Phases 1 through 14 before moving this task file to
 `task/done/`:
 
-- [ ] **Production code (`tui/`):**
-    - [x] `tui/src/core/common/type_aliases.rs`
-    - [x] `tui/src/core/common/os_string_ext.rs`
-    - [ ] `tui/src/core/pty/pty_session/session_struct.rs` _(merged `session.rs` &
-          `builder.rs`)_
-    - [ ] `tui/src/core/terminal_io/capabilities/capabilities_impl.rs`
-    - [x] `tui/src/tui/mod.rs`
 - [ ] **Script execution environment (`tui/` & `cmdr/`):**
     - [x] `tui/src/core/script/hermetic_exec_context/mod.rs`
     - [x] `tui/src/core/script/hermetic_exec_context/constants.rs`
@@ -1484,8 +1499,8 @@ Verify every file modified across Phases 1 through 14 before moving this task fi
           `types.rs`)_
     - [x] `tui/src/core/script/mod.rs`
     - [x] `tui/src/core/script/environment.rs` _(deleted)_
-    - [ ] `tui/src/core/script/hermetic_exec_context/context.rs`
     - [ ] `tui/src/core/script/hermetic_exec_context/env_helpers.rs`
+    - [ ] `tui/src/core/script/hermetic_exec_context/context.rs`
     - [ ] `tui/src/core/script/temp_dir.rs`
     - [x] `tui/src/core/script/command_impl/command_run.rs`
     - [ ] `tui/src/core/script/command_impl/command_run_report.rs`
@@ -1500,6 +1515,13 @@ Verify every file modified across Phases 1 through 14 before moving this task fi
     - [ ] `tui/src/core/script/env_source/conformance_tests/test_fixtures.rs`
     - [ ] `tui/src/core/script/git/status_ops.rs`
     - [ ] `cmdr/src/giti/branch/branch_checkout_command.rs`
+- [ ] **Production code (`tui/`):**
+    - [x] `tui/src/core/common/type_aliases.rs`
+    - [x] `tui/src/core/common/os_string_ext.rs`
+    - [ ] `tui/src/core/pty/pty_session/session_struct.rs` _(merged `session.rs` &
+          `builder.rs`)_
+    - [ ] `tui/src/core/terminal_io/capabilities/capabilities_impl.rs`
+    - [x] `tui/src/tui/mod.rs`
 - [ ] **Shared test fixtures (`tui/` & `cmdr/`):**
     - [ ] `tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/mod.rs`
@@ -1535,7 +1557,8 @@ Verify every file modified across Phases 1 through 14 before moving this task fi
     - [x] `tui/src/tui/dialog/dialog_buffer/dialog_buffer_struct.rs`
     - [x] `tui/src/core/script/temp_dir.rs`
     - [x] `cmdr/src/self_upgrade/check/remote_version_check_gate.rs`
-    - [x] `cmdr/src/self_upgrade/upgrade_journey/typestates/state_machine.rs` _(moved `Witness` from `typestates/mod.rs`)_
+    - [x] `cmdr/src/self_upgrade/upgrade_journey/typestates/state_machine.rs` _(moved
+          `Witness` from `typestates/mod.rs`)_
     - [x] `cmdr/src/self_upgrade/upgrade_journey/typestates/not_started.rs`
     - [x] `cmdr/src/self_upgrade/upgrade_journey/typestates/disabled.rs`
     - [x] `cmdr/src/self_upgrade/upgrade_journey/typestates/skipped.rs`
@@ -1549,25 +1572,36 @@ Verify every file modified across Phases 1 through 14 before moving this task fi
     - [x] `rust-analyzer-mcp-server/src/mcp/server.rs`
     - [x] `rust-analyzer-mcp-server/src/lsp/client.rs`
 - [x] **Phase 12 — Eliminate unused & wasteful `Default` impls (`tui/` & skills):**
-    - [x] `tui/src/tui/dialog/dialog_component/dialog_component_struct.rs` _(also removed redundant `_phantom`)_
+    - [x] `tui/src/tui/dialog/dialog_component/dialog_component_struct.rs` _(also removed
+          redundant `_phantom`)_
     - [x] `tui/src/tui/editor/editor_component/editor_component_struct.rs`
-    - [x] `tui/src/tui/dialog/dialog_engine/dialog_engine_struct.rs` _(also tightened constructor doc)_
+    - [x] `tui/src/tui/dialog/dialog_engine/dialog_engine_struct.rs` _(also tightened
+          constructor doc)_
     - [x] `tui/src/tui/dialog/test_dialog.rs`
     - [x] `tui/src/tui/terminal_lib_backends/direct_to_ansi/input/input_device_public_api.rs`
-    - [x] `tui/src/core/resilient_reactor_thread/rrt.rs` _(kept `Default` for `clippy::new_without_default` & downstream ergonomics)_
-    - [x] `tui/src/tui/terminal_lib_backends/direct_to_ansi/output/pixel_char_renderer.rs` _(kept `Default`; removed `test_default_implementation` bloat)_
-    - [x] `tui/src/core/ansi/osc/pty_osc_progress_scanner.rs` _(kept `Default` for `clippy::new_without_default`)_
+    - [x] `tui/src/core/resilient_reactor_thread/rrt.rs` _(kept `Default` for
+          `clippy::new_without_default` & downstream ergonomics)_
+    - [x] `tui/src/tui/terminal_lib_backends/direct_to_ansi/output/pixel_char_renderer.rs`
+          _(kept `Default`; removed `test_default_implementation` bloat)_
+    - [x] `tui/src/core/ansi/osc/pty_osc_progress_scanner.rs` _(kept `Default` for
+          `clippy::new_without_default`)_
     - [x] `tui/src/core/color_wheel/lolcat.rs` _(also tightened constructor doc)_
     - [x] `tui/src/readline_async/readline_async_impl/line_state/prompt.rs`
-    - [x] `tui/src/readline_async/readline_async_impl/history.rs` _(kept `Default` delegating to `Self::new()`)_
+    - [x] `tui/src/readline_async/readline_async_impl/history.rs` _(kept `Default`
+          delegating to `Self::new()`)_
     - [x] `.agents/skills/design-philosophy/patterns.md`
-    - [x] `tui/examples/tui_apps/ex_app_with_1col_layout/app_main.rs` _(removed redundant `PhantomData` & `Default`)_
-    - [x] `tui/examples/tui_apps/ex_app_with_2col_layout/app_main.rs` _(removed redundant `PhantomData` & `Default`)_
+    - [x] `tui/examples/tui_apps/ex_app_with_1col_layout/app_main.rs` _(removed redundant
+          `PhantomData` & `Default`)_
+    - [x] `tui/examples/tui_apps/ex_app_with_2col_layout/app_main.rs` _(removed redundant
+          `PhantomData` & `Default`)_
     - [x] `tui/src/lib.rs` _(removed redundant `PhantomData` example comment)_
     - [x] `tui/README.md` _(removed redundant `PhantomData` example comment)_
-    - [x] `tui/src/tui/dialog/dialog_buffer/dialog_buffer_struct.rs` _(tightened constructor doc)_
-    - [x] `tui/src/tui/editor/editor_buffer/buffer_struct.rs` _(tightened constructor doc)_
-- [ ] **Phase 13 — Harden `TempDir` & `TempDirChildPath` against path leaks (`tui/` & `cmdr/`):**
+    - [x] `tui/src/tui/dialog/dialog_buffer/dialog_buffer_struct.rs` _(tightened
+          constructor doc)_
+    - [x] `tui/src/tui/editor/editor_buffer/buffer_struct.rs` _(tightened constructor
+          doc)_
+- [ ] **Phase 13 — Harden `TempDir` & `TempDirChildPath` against path leaks (`tui/` &
+      `cmdr/`):**
     - [ ] `tui/src/core/script/temp_dir.rs`
     - [ ] `tui/src/core/script/hermetic_exec_context/mod.rs`
     - [ ] `tui/src/core/script/hermetic_exec_context/config.rs`
@@ -1602,7 +1636,8 @@ Verify every file modified across Phases 1 through 14 before moving this task fi
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_happy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_unhappy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/start_latch_and_disabled.rs`
-- [ ] **Phase 14 — Harden self re-exec test helpers against fork-bombs (`tui/` & `cmdr/`):**
+- [ ] **Phase 14 — Harden self re-exec test helpers against fork-bombs (`tui/` &
+      `cmdr/`):**
     - [ ] `tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`
     - [ ] `tui/src/core/script/hermetic_exec_context/context.rs`
     - [ ] `tui/src/core/test_fixtures/isolated_process_fixtures/process_command_helpers.rs`
