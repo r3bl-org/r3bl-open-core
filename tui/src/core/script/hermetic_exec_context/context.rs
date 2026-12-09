@@ -3,8 +3,9 @@
 use super::{HermeticExecContextEnvConfig, constants, env_helpers, env_policy};
 use crate::{EnvVarTable, FilePermissionsError, TempDir, TempDirChildPath,
             TempDirChildPathError, TempDirError, TempDirSubdirError, TokioCommand,
-            VarsOsExt, try_create_temp_dir, try_set_file_executable};
-use std::{env, ffi::OsStr, fs, path::PathBuf, process::Command};
+            VarsOsExt, try_create_temp_dir, try_set_file_executable,
+            try_write_exec_file_using_flock2};
+use std::{env, ffi::OsStr, path::PathBuf, process::Command};
 
 /// An [RAII] execution context for [`std::process::Command`] and [`TokioCommand`] that
 /// owns a temporary directory layout and resolved [`EnvVarTable`].
@@ -321,12 +322,12 @@ impl HermeticExecContext {
             .try_join(file_name.as_ref())
             .map_err(HermeticExecContextError::InvalidChildPath)?;
 
-        fs::write(&canonical_file_path, bytes).map_err(|src_err| {
-            HermeticExecContextError::WriteStagedFile {
+        try_write_exec_file_using_flock2(&canonical_file_path, bytes.as_ref()).map_err(
+            |src_err| HermeticExecContextError::WriteStagedFile {
                 path: canonical_file_path.as_path_buf(),
                 src_err,
-            }
-        })?;
+            },
+        )?;
 
         try_set_file_executable(&canonical_file_path).map_err(|src_err| {
             HermeticExecContextError::SetExecutable {
@@ -448,7 +449,7 @@ mod tests {
     use super::*;
     #[cfg(unix)]
     use crate::Run;
-    use std::path::Path;
+    use std::{fs, path::Path};
 
     fn collect_cmd_envs(cmd: &Command) -> Vec<(String, Option<String>)> {
         cmd.get_envs()

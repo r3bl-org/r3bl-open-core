@@ -26,7 +26,8 @@ use crate::{CrateDistribution, CrateVersion, GateStatusError, JsoncScalar,
             UpgradePolicy, UpgradeStrategy, UserFeedbackChannel, self_upgrade::*};
 use flate2::{Compression, write::GzEncoder};
 use r3bl_tui::{assert_eq2, is_isolated_process, spawn_isolated_process_with,
-               suppress_wer_dialogs, try_create_temp_dir};
+               suppress_wer_dialogs, try_copy_exec_file_using_flock2,
+               try_create_temp_dir};
 use std::{env, fs, io::ErrorKind, process::Command};
 
 const ISOLATED_SELF_REPLACE_UNHAPPY_ENV_VAR: &str =
@@ -173,7 +174,7 @@ fn run_self_replace_unhappy_coordinator(test_filter: &str) {
     let current_exe = env::current_exe().unwrap();
     let exe_file_name = current_exe.file_name().unwrap();
     let isolated_exe = bin_dir.try_join(exe_file_name).unwrap();
-    fs::copy(&current_exe, &isolated_exe).unwrap();
+    try_copy_exec_file_using_flock2(&current_exe, &isolated_exe).unwrap();
 
     let original_digest = Sha256Digest::from_bytes(&fs::read(&isolated_exe).unwrap());
 

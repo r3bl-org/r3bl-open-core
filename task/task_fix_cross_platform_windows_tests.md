@@ -1685,18 +1685,18 @@ drain on Unix; plain `fs::copy` / `fs::write` on Windows), and wiring them into 
 
 #### Steps
 
-- [ ] **1. Implement `try_copy_exec_file_using_flock2` &
+- [x] **1. Implement `try_copy_exec_file_using_flock2` &
       `try_write_exec_file_using_flock2` (`tui/src/core/script/permissions.rs`):** Add
       both helpers backed by the shared Unix `File::lock()` (`flock(2)`) drain
       implementation, include the full rustdocs above (citing `rust-lang/rust#114554` and
       `golang/go#22315`), and add unit tests in `tests_permissions`.
-- [ ] **2. Wire `try_write_exec_file` & `self_replace` tests to the `flock(2)` helpers
+- [x] **2. Wire `try_write_exec_file` & `self_replace` tests to the `flock(2)` helpers
       (`tui/src/core/script/hermetic_exec_context/context.rs`,
       `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_happy_paths.rs`,
       `self_replace_unhappy_paths.rs`):** Use `try_write_exec_file_using_flock2` inside
       `HermeticExecContext::try_write_exec_file` and `try_copy_exec_file_using_flock2`
       inside both `self_replace` coordinators.
-- [ ] **3. Verification:**
+- [x] **3. Verification:**
     - Run `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p r3bl_tui` and
       `cargo rustdoc-fmt` on modified files.
     - Run `r3bl_tui` (`permissions`, `package_manager`) and `r3bl-cmdr` (`self_replace` +
