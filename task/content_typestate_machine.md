@@ -64,10 +64,11 @@ distilling engineering lessons from five `r3bl-open-core` tasks:
     4. [`task/content_rust_module_organization_article.md`](content_rust_module_organization_article.md):
        Establishes the 3-tier visibility rules (`mod`, `pub(in crate::...)`, `pub`) that
        keep typestate `into_*` transitions sealed against external forgery.
-    5. [`task/content_flock2_and_replace_self_in_self_upgrade.md`](content_flock2_and_replace_self_in_self_upgrade.md):
-       Covers testing destructive `self_replace` binary swaps in subprocess isolation and
-       eliminating Linux `ETXTBSY` `fork()`/`execve()` races deterministically with
-       `std::fs::File::lock()` (`flock(2)`).
+    5. [`task/content_etxtbsy_subprocess_and_replace_self_in_self_upgrade.md`](content_etxtbsy_subprocess_and_replace_self_in_self_upgrade.md):
+       Covers testing destructive `self_replace` binary swaps in subprocess isolation,
+       eliminating Linux `ETXTBSY` `fork()`/`execve()` races via single-threaded
+       subprocess file creation, and the empirical Linux `__fput()` post-mortem explaining
+       why `flock(2)` was rejected.
 - **Source Engineering Tasks:**
     1. [`task/task_binaries_self_upgrade_support.md`](task_binaries_self_upgrade_support.md):
        Core 9-state `UpgradeJourney<State>` design, Control Plane vs. Execution Plane

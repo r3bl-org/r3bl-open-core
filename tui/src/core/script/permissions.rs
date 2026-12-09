@@ -104,7 +104,7 @@ pub enum FilePermissionsError {
 }
 
 #[cfg(test)]
-mod tests_permissions {
+mod tests {
     use super::*;
     use crate::try_create_temp_dir;
 

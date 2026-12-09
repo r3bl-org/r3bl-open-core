@@ -1557,83 +1557,97 @@ systemd D-Bus session.
 
 ---
 
-### Phase 16: `flock(2)` `ETXTBSY` Hardening for Copying & Writing Executables
+### Phase 16: Subprocess-Isolated `ETXTBSY` Hardening for Copying & Writing Executables
 
 Eliminate Linux `ETXTBSY` (`ErrorKind::ExecutableFileBusy`) flakes when copying or writing
 test executables inside multi-threaded `cargo test` runs by adding
-`try_copy_exec_file_using_flock2` (and its companion `try_write_exec_file_using_flock2`)
-in a dedicated `tui/src/core/script/exec_file_flock2.rs` module using safe
-`std::fs::File::lock()` (`flock(2)` drain on Unix; plain `fs::copy` / `fs::write` on
-Windows), keeping `tui/src/core/script/permissions.rs` focused solely on
-`try_set_file_executable`, and wiring the helpers into both
-`self_replace_{happy,unhappy}_paths.rs` and `HermeticExecContext::try_write_exec_file`.
+`try_copy_exec_file_via_subprocess` and `try_write_exec_file_via_subprocess` in a
+dedicated `tui/src/core/script/exec_file_subprocess.rs` module. On Unix, both helpers
+delegate writable file creation to a single-threaded child subprocess (`cp -pf --` for
+copying; `/bin/sh -c 'exec cat > "$1"'` over `stdin` for writing) so the multi-threaded
+parent process never holds a writable fd to the destination file and Linux `do_exit()`
+completes `exit_files()` -> `__fput()` -> `put_write_access(inode)` before `waitpid()`
+returns. On Windows (`#[cfg(not(unix))]`), both delegate directly to plain `fs::copy` /
+`fs::write`.
+
+> **Why `flock(2)` Was Empirically Refuted & Replaced:** An initial `flock(2)` read-only
+> lock barrier reduced `ETXTBSY` by ~6,600x in our fork-storm stress test (from 66/400 on
+> plain `fs::copy`/`fs::write` down to 1/40,000 isolated), but still flaked under 16-core
+> full-suite CPU saturation (2 hits on Run 1 of full `r3bl_tui`). In Linux
+> `fs/file_table.c`, `__fput()` executes `locks_remove_file(file)` **before**
+> `ima_file_free()`, `f_op->release()`, and `put_write_access(inode)`, leaving a residual
+> multi-core preemption window where `ro_file.lock()` wakes while `inode->i_writecount` is
+> still `1`. Moving file creation into a single-threaded subprocess eliminates that window
+> completely with zero `unsafe` and zero retries.
 
 #### Architecture & Exact Design
 
-- **`tui/src/core/script/exec_file_flock2.rs`** (attached and barrel-exported from
+- **`tui/src/core/script/exec_file_subprocess.rs`** (attached and barrel-exported from
   `r3bl_tui` via `tui/src/core/script/mod.rs`):
     - Module-level `//!` documentation covering the full `ETXTBSY` root-cause analysis,
-      before/after microsecond ASCII timelines (`OFD #1` vs. `OFD #2`), `flock(2)` drain
-      proof, design choices & rejected alternatives, and upstream issue links
+      before/after microsecond ASCII timelines, Linux `do_exit()` (`exit_files()` ->
+      `__fput()` -> `put_write_access()` before `exit_notify()`/`waitpid()`) proof, why
+      `flock(2)` and other alternatives were rejected, and upstream issue links
       (`rust-lang/rust#114554`, `golang/go#22315`).
     - Add
-      `pub fn try_copy_exec_file_using_flock2(source_file_path: impl AsRef<Path>, destination_file_path: impl AsRef<Path>) -> io::Result<()>`
-      (links to `[module-level documentation]: mod@self`).
+      `pub fn try_copy_exec_file_via_subprocess(source_file_path: impl AsRef<Path>, destination_file_path: impl AsRef<Path>) -> io::Result<()>`
+      (`cp -pf --` on Unix; `std::fs::copy` on Windows; links to
+      `[module-level documentation]: mod@self`).
     - Add
-      `pub fn try_write_exec_file_using_flock2(destination_file_path: impl AsRef<Path>, content_bytes: impl AsRef<[u8]>) -> io::Result<()>`
-      (links to `[module-level documentation]: mod@self`).
-    - Share a private Unix helper
-      `fn try_create_file_and_then(destination_file: impl AsRef<Path>, post_create_fn: impl FnOnce(&mut fs::File) -> io::Result<()>) -> io::Result<()>`
-      backing both functions.
-    - Add unit tests in `tests_exec_file_flock2` covering both helpers (content + Unix
-      permission preservation + executable spawn) and a deterministic `dup`-based barrier
-      test (`test_flock2_drain_blocks_until_inherited_fd_closes`).
+      `pub fn try_write_exec_file_via_subprocess(destination_file_path: impl AsRef<Path>, content_bytes: impl AsRef<[u8]>) -> io::Result<()>`
+      (`/bin/sh -c 'exec cat > "$1"'` with `stdin` pipe on Unix; `std::fs::write` on
+      Windows; links to `[module-level documentation]: mod@self`).
+    - Add unit and stress tests in `tests_exec_file_subprocess` covering both helpers
+      (content, Unix `0o755` permission preservation, executable spawn, error paths) plus
+      a high-contention Unix fork-storm stress test
+      (`test_subprocess_prevents_etxtbsy_under_concurrent_fork_storm`: 8 concurrent
+      `/bin/sh` fork-storm threads × 4 writer threads × 50 copy+write cycles = 400
+      spawns per run).
 - **`tui/src/core/script/mod.rs`:**
-    - Attach `mod exec_file_flock2;` and barrel-export `pub use exec_file_flock2::*;`.
+    - Attach `mod exec_file_subprocess;` and barrel-export
+      `pub use exec_file_subprocess::*;`.
 - **`tui/src/core/script/permissions.rs`:**
     - Simplify to `try_set_file_executable` (inlining `set_permission`),
       `FilePermissionsError`, and `tests_permissions`.
 - **`tui/src/core/script/hermetic_exec_context/context.rs`:**
     - Replace `fs::write(&canonical_file_path, bytes)` in
       `HermeticExecContext::try_write_exec_file` with
-      `try_write_exec_file_using_flock2(&canonical_file_path, bytes.as_ref())` (keeping
+      `try_write_exec_file_via_subprocess(&canonical_file_path, bytes.as_ref())` (keeping
       `try_set_file_executable` afterward so `HermeticExecContextError::WriteStagedFile`
       vs. `SetExecutable` error separation is preserved; `chmod(2)` never opens a writable
       fd).
 - **`cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_{happy,unhappy}_paths.rs`:**
     - Replace `fs::copy(&current_exe, &isolated_exe).unwrap()` in both
       `run_self_replace_happy_coordinator` and `run_self_replace_unhappy_coordinator` with
-      `try_copy_exec_file_using_flock2(&current_exe, &isolated_exe).unwrap()`.
-
-> **Note on Rustdocs:** The initial draft rustdoc reviewed during planning was expanded
-> with concrete codebase trigger sites and before/after ASCII timelines, then promoted to
-> module-level `//!` documentation in `tui/src/core/script/exec_file_flock2.rs` so both
-> `try_copy_exec_file_using_flock2` and `try_write_exec_file_using_flock2` link cleanly to
-> `mod@self`.
+      `try_copy_exec_file_via_subprocess(&current_exe, &isolated_exe).unwrap()`.
 
 #### Steps
 
-- [x] **1. Implement `try_copy_exec_file_using_flock2` &
-      `try_write_exec_file_using_flock2` (`tui/src/core/script/exec_file_flock2.rs`,
-      `tui/src/core/script/mod.rs`, `tui/src/core/script/permissions.rs`):** Extract the
-      `flock(2)` drain helpers (`try_copy_exec_file_using_flock2`,
-      `try_write_exec_file_using_flock2`, and private Unix `try_create_file_and_then`)
-      with module-level `//!` docs (citing `rust-lang/rust#114554` and `golang/go#22315`)
-      and `tests_exec_file_flock2` into `exec_file_flock2.rs`, barrel-export via `mod.rs`,
-      and keep `permissions.rs` focused solely on `try_set_file_executable` +
-      `FilePermissionsError`.
-- [x] **2. Wire `try_write_exec_file` & `self_replace` tests to the `flock(2)` helpers
+- [x] **1. Implement `try_copy_exec_file_via_subprocess` &
+      `try_write_exec_file_via_subprocess`
+      (`tui/src/core/script/exec_file_subprocess.rs`, `tui/src/core/script/mod.rs`,
+      `tui/src/core/script/permissions.rs`):** Implement subprocess-isolated copy/write
+      helpers with module-level `//!` docs (citing `rust-lang/rust#114554`,
+      `golang/go#22315`, and why `flock(2)` was refuted via `__fput()` ordering) and
+      `tests_exec_file_subprocess` (including the concurrent `fork()`-storm stress test),
+      barrel-export via `mod.rs`, and keep `permissions.rs` focused solely on
+      `try_set_file_executable` + `FilePermissionsError`.
+- [x] **2. Wire `try_write_exec_file` & `self_replace` tests to the subprocess helpers
       (`tui/src/core/script/hermetic_exec_context/context.rs`,
       `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_happy_paths.rs`,
-      `self_replace_unhappy_paths.rs`):** Use `try_write_exec_file_using_flock2` inside
-      `HermeticExecContext::try_write_exec_file` and `try_copy_exec_file_using_flock2`
+      `self_replace_unhappy_paths.rs`):** Use `try_write_exec_file_via_subprocess` inside
+      `HermeticExecContext::try_write_exec_file` and `try_copy_exec_file_via_subprocess`
       inside both `self_replace` coordinators.
 - [x] **3. Verification:**
-    - Run `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p r3bl_tui` and
-      `cargo rustdoc-fmt` on modified files.
-    - Run `r3bl_tui` (`exec_file_flock2`, `permissions`, `package_manager`) and
-      `r3bl-cmdr` (`self_replace` + `install_via_rustup`) tests repeatedly in parallel to
-      confirm zero `ETXTBSY` flakes.
+    - Run `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p r3bl_tui -p r3bl-cmdr`,
+      `cargo clippy`, `rustfmt --check`, and `cargo rustdoc-fmt --check` on modified
+      files.
+    - Verified empirically under high load with **0 `ETXTBSY` failures**: 100× adversarial
+      fork-storm soak (40,000 spawns), 50× full `r3bl-cmdr` lib soak (25× @16 threads,
+      25× @32 threads; 8,350 tests, 300+ `self_replace` copy+execs), 25× full `r3bl_tui`
+      lib soak (10,000 more fork-storm spawns under 16/32-thread saturation), and full
+      cross-platform fleet runs (`nazmul-mobile.local` Linux, `nazmul-mac.local` macOS,
+      `nazmul-win.local` Windows).
     - Audit `git diff`.
 
 ---
@@ -1840,11 +1854,17 @@ Verify every file modified across Phases 1 through 17 before moving this task fi
     - [ ] `check_cargo.fish`
     - [ ] `check_cli.fish`
     - [ ] `README.md`
-- [ ] **Phase 16 — `flock(2)` `ETXTBSY` hardening for copying & writing executables
-      (`tui/`, `cmdr/`):**
-    - [ ] `tui/src/core/script/exec_file_flock2.rs` _(new — `flock(2)` drain helpers,
-          module-level `//!` docs, & `tests_exec_file_flock2`)_
-    - [ ] `tui/src/core/script/mod.rs` _(attach & barrel-export `exec_file_flock2`)_
+- [ ] **Phase 16 — Subprocess-isolated `ETXTBSY` hardening for copying & writing
+      executables (`tui/`, `cmdr/`):**
+    - [ ] `tui/src/core/script/exec_file_subprocess.rs` _(new — subprocess-isolated copy &
+          write helpers, module-level `//!` docs, & `tests_exec_file_subprocess` including
+          concurrent `fork()`-storm stress test; replaces deleted `exec_file_flock2.rs`)_
+    - [ ] `tui/src/core/script/mod.rs` _(attach & barrel-export `exec_file_subprocess`,
+          remove `#![allow(clippy::literal_string_with_formatting_args)]`)_
+    - [ ] `tui/src/core/script/crates_api.rs` _(switch `{crate_name}` placeholder to
+          `[[crate_name]]` after removing the module-wide clippy allow)_
+    - [ ] `tui/src/core/script/github_api.rs` _(switch `{org}`/`{repo}` placeholders to
+          `[[org]]`/`[[repo]]` after removing the module-wide clippy allow)_
     - [ ] `tui/src/core/script/permissions.rs` _(trimmed to `try_set_file_executable` &
           `FilePermissionsError`)_
     - [ ] `tui/src/core/script/hermetic_exec_context/context.rs`
