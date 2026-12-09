@@ -27,10 +27,11 @@
 This task file contains the blueprint and authoring instructions for generating a
 [developerlife.com](https://developerlife.com) tutorial on two tightly connected systems
 engineering problems in Rust: safely testing destructive in-place binary replacement
-(`self_replace`) via subprocess isolation, and deterministically eliminating the notorious
-Linux `ETXTBSY` (`"Text file busy"`) `fork()`/`execve()` race using standard library
-`std::fs::File::lock()` (`flock(2)`) with zero `unsafe`, zero sleeps, and zero retry
-loops.
+([`self_replace`](https://docs.rs/self-replace)) via subprocess isolation, and
+deterministically eliminating the notorious Linux `ETXTBSY` (`"Text file busy"`)
+`fork()`/`execve()` race using standard library `std::fs::File::lock()`
+([`flock(2)`](https://man7.org/linux/man-pages/man2/flock.2.html)) with zero `unsafe`,
+zero sleeps, and zero retry loops.
 
 **Real-World Origin:** Anchor the tutorial in our firsthand experience building and
 testing the shared self-upgrade engine and hermetic execution harness in
@@ -44,7 +45,7 @@ immediately exposed intermittent Linux `ETXTBSY` launch failures under parallel
 `HermeticExecContext::try_write_exec_file` staged mock CLI binaries (`cargo`, `rustup`,
 `sudo`) into a temporary `PATH` directory and ran them right away. Digging into the Linux
 kernel's file descriptor vs. Open File Description (`OFD`) semantics led to a clean,
-deterministic `flock(2)` drain barrier in `tui/src/core/script/permissions.rs` that
+deterministic `flock(2)` drain barrier in `tui/src/core/script/exec_file_flock2.rs` that
 eliminates the race completely.
 
 **Target Audience:** Intermediate-to-advanced Rust and systems programmers who write
@@ -84,9 +85,9 @@ testing and Linux kernel lessons from `r3bl_tui` and `r3bl-cmdr`:
     2. [`task/task_fix_cross_platform_windows_tests.md`](task_fix_cross_platform_windows_tests.md):
        Cross-platform test hardening across Linux, macOS, and Windows
        (`HermeticExecContext` and isolated `self_replace` subprocess tests).
-    3. `tui/src/core/script/permissions.rs`: Canonical `flock(2)` drain implementation
+    3. `tui/src/core/script/exec_file_flock2.rs`: Canonical `flock(2)` drain implementation
        (`try_copy_exec_file_using_flock2`, `try_write_exec_file_using_flock2`,
-       `try_create_exec_file_with_flock2_drain`, and
+       `try_create_file_and_then`, and
        `test_flock2_drain_blocks_until_inherited_fd_closes`).
     4. `cmdr/src/self_upgrade/upgrade/swap.rs`: Production `try_apply_extracted_binaries`
        invoking `self_replace::self_replace` and atomic sibling-binary replacement.
@@ -147,7 +148,7 @@ discover all five workspace crates:
 - **`r3bl_tui`** (Library):
     - **Role:** Async TUI/CLI engine, process & `PTY` orchestration, hermetic execution
       contexts (`HermeticExecContext`), `flock(2)` executable staging primitives
-      (`tui/src/core/script/permissions.rs`), HTTP/git scripting, and zero-copy gap
+      (`tui/src/core/script/exec_file_flock2.rs`), HTTP/git scripting, and zero-copy gap
       buffer.
     - **Links:** [GitHub](https://github.com/r3bl-org/r3bl-open-core/tree/main/tui) ·
       [crates.io](https://crates.io/crates/r3bl_tui) · [docs.rs](https://docs.rs/r3bl_tui)
@@ -205,7 +206,7 @@ discover all five workspace crates:
   `ErrorKind::ExecutableFileBusy` (`ETXTBSY`, `"Text file busy"`) before `isolated_exe`
   ever executed a single instruction (long before `self_replace` was even reached).
 - **Introduce the `r3bl-open-core` Crate Map:** Present the five-crate showcase with
-  direct links to `tui/src/core/script/permissions.rs` and `cmdr/src/self_upgrade/`.
+  direct links to `tui/src/core/script/exec_file_flock2.rs` and `cmdr/src/self_upgrade/`.
 
 ### Section 2: Problem Domain
 
@@ -234,18 +235,22 @@ architecture and the exact Linux kernel race:
       destination for writing with `O_CLOEXEC`, writes bytes, closes the parent's fd, and
       returns immediately.
     - **Why `O_CLOEXEC` is not enough:** Linux has no `O_CLOFK` ("close-on-`fork`") flag;
-      `O_CLOEXEC` fires only when a child reaches `execve()`. Inside the microsecond
+      [`O_CLOEXEC`](https://linuxvox.com/blog/when-should-i-use-o-cloexec-when-i-open-file-in-linux/)
+      fires only when a child reaches `execve()`. Inside the microsecond
       window between another thread's `fork()` and that child's `execve()`, an unrelated
       **Child B** holds an inherited writable fd to `isolated_exe`.
     - **Microsecond Race Timeline (ASCII Diagram):** Reproduce and explain the exact
-      `t = 0 µs` through `t = 30 µs` timeline from `tui/src/core/script/permissions.rs`
+      `t = 0 µs` through `t = 30 µs` timeline from `tui/src/core/script/exec_file_flock2.rs`
       showing Thread A (`fs::copy`), Thread B (`Command::new("/bin/sh").spawn()`), Child B
       holding writable `fd #7`, Child A hitting `ETXTBSY` at `t = 16 µs`, and Child B's
       `execve()` closing `fd #7` 14 µs too late.
-    - **Upstream Ecosystem Context:** Cite
+    - **Upstream Ecosystem Context & Reference Links:** Cite
       [`rust-lang/rust#114554`](https://github.com/rust-lang/rust/issues/114554) and
       [`golang/go#22315`](https://github.com/golang/go/issues/22315) to show this is a
-      well-known Linux kernel + multi-threaded runtime interaction across languages.
+      well-known Linux kernel + multi-threaded runtime interaction across languages, along
+      with [`flock(2)`](https://man7.org/linux/man-pages/man2/flock.2.html),
+      [`O_CLOEXEC`](https://linuxvox.com/blog/when-should-i-use-o-cloexec-when-i-open-file-in-linux/),
+      and [`self_replace`](https://docs.rs/self-replace).
     - **Contrived Minimal Reproducer (Trigger `ETXTBSY` Immediately on Linux):** Include a
       self-contained, zero-dependency `std`-only Rust snippet (`src/main.rs`) readers can
       copy, run with `cargo run`, and watch hit `ErrorKind::ExecutableFileBusy`
@@ -303,7 +308,7 @@ without a single line of `unsafe` or any timing heuristics:
       anywhere. Even if a third thread (`Thread C`) forked during Step 2, `OFD #2` is
       read-only and never triggers `ETXTBSY`.
     - **Replay Timeline (ASCII Diagram):** Include the step-by-step `t = 0 µs` to
-      `t = 31 µs` replay diagram from `tui/src/core/script/permissions.rs` proving
+      `t = 31 µs` replay diagram from `tui/src/core/script/exec_file_flock2.rs` proving
       `OFD #1` vs. `OFD #2` handoff.
 
 ### Section 4: Solution Patterns
@@ -311,10 +316,10 @@ without a single line of `unsafe` or any timing heuristics:
 Walk through four production code patterns directly from `r3bl-open-core`:
 
 1. **Subsection 4.1: The Shared `flock(2)` Drain Primitive (`r3bl_tui`):**
-    - Show `try_create_exec_file_with_flock2_drain`, `try_copy_exec_file_using_flock2`,
-      and `try_write_exec_file_using_flock2` in `tui/src/core/script/permissions.rs`.
+    - Show `try_create_file_and_then`, `try_copy_exec_file_using_flock2`,
+      and `try_write_exec_file_using_flock2` in `tui/src/core/script/exec_file_flock2.rs`.
     - Highlight the closure-based design
-      (`write_and_configure: impl FnOnce(&mut fs::File) -> io::Result<()>`) that keeps the
+      (`post_create_fn: impl FnOnce(&mut fs::File) -> io::Result<()>`) that keeps the
       open/lock/drop/barrier lifecycle in one single Unix helper shared by both copy
       (bytes + `fchmod`) and raw-byte write paths.
     - Explain why callers of `try_write_exec_file_using_flock2` can safely call
@@ -351,12 +356,12 @@ Walk through four production code patterns directly from `r3bl-open-core`:
 4. **Subsection 4.4: Deterministically Testing the `flock(2)` Barrier Without Timing
    Flakes:**
     - Walk through `test_flock2_drain_blocks_until_inherited_fd_closes` in
-      `tui/src/core/script/permissions.rs`: instead of trying to provoke a probabilistic
+      `tui/src/core/script/exec_file_flock2.rs`: instead of trying to provoke a probabilistic
       `fork()` race, the test calls `dst_file.try_clone()?` (`dup(2)`), which creates a
       second fd referencing the **exact same `OFD #1`** just like `fork()`.
     - A helper thread holds `inherited_fd` for 30 ms, sends a signal on an `mpsc::channel`
       right before `drop(inherited_fd)`, and the main thread asserts
-      `rx.try_recv().is_ok()` immediately after `try_create_exec_file_with_flock2_drain`
+      `rx.try_recv().is_ok()` immediately after `try_create_file_and_then`
       returns, proving the read-only barrier truly blocked until the inherited OFD closed.
 
 ### Section 5: Decision Reference
@@ -389,7 +394,7 @@ Walk through four production code patterns directly from `r3bl-open-core`:
 ### Phase 1: Blueprint & Narrative Alignment
 
 - [x] Author the five-section tutorial blueprint anchored in
-      `tui/src/core/script/permissions.rs`, `cmdr/src/self_upgrade/`, and
+      `tui/src/core/script/exec_file_flock2.rs`, `cmdr/src/self_upgrade/`, and
       `tui/src/core/script/hermetic_exec_context/context.rs`.
 - [x] Register this task in `task/task_prepare_v0_8_0_meta_task.md` alongside the
       `task/content_*` articles and cross-link it in `task/content_typestate_machine.md`.
@@ -404,8 +409,9 @@ Walk through four production code patterns directly from `r3bl-open-core`:
 - [ ] Confirm target output file path (or `developerlife.com` repo path) for the tutorial
       markdown draft.
 - [ ] Verify all extracted code snippets, Rust stdlib `File::lock()` stabilization
-      details, upstream issue links (`rust-lang/rust#114554`, `golang/go#22315`), and
-      GitHub / `crates.io` / `docs.rs` URLs against `r3bl-open-core` `main`.
+      details, upstream & reference links (`rust-lang/rust#114554`, `golang/go#22315`,
+      `flock(2)` man page, `O_CLOEXEC` explainer, `self_replace` docs.rs), and GitHub /
+      `crates.io` / `docs.rs` URLs against `r3bl-open-core` `main`.
 - [ ] Empirically compile and run the Section 2 contrived minimal reproducer on Linux to
       confirm it triggers `ErrorKind::ExecutableFileBusy` (`ETXTBSY`) rapidly with plain
       `fs::write` and passes 100% cleanly when toggled to the `flock(2)` drain.

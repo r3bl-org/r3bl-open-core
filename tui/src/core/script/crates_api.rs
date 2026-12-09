@@ -32,7 +32,7 @@ pub enum CratesApiError {
 mod constants {
     pub const CRATE: &str = "crate";
     pub const MAX_VERSION: &str = "max_version";
-    pub const CRATE_INFO: &str = "https://crates.io/api/v1/crates/{crate_name}";
+    pub const CRATE_INFO: &str = "https://crates.io/api/v1/crates/[[crate_name]]";
 }
 
 /// # Errors
@@ -46,7 +46,7 @@ mod constants {
 pub async fn try_get_latest_release_version_from_crates_io(
     crate_name: &str,
 ) -> Result<String, CratesApiError> {
-    let url = constants::CRATE_INFO.replace("{crate_name}", crate_name);
+    let url = constants::CRATE_INFO.replace("[[crate_name]]", crate_name);
     try_get_latest_release_version_from_url(&url).await
 }
 

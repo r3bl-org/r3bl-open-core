@@ -36,7 +36,7 @@ mod constants {
 
 mod urls {
     pub const REPO_LATEST_RELEASE: &str =
-        "https://api.github.com/repos/{org}/{repo}/releases/latest";
+        "https://api.github.com/repos/[[org]]/[[repo]]/releases/latest";
 }
 
 /// # Errors
@@ -52,8 +52,8 @@ pub async fn try_get_latest_release_tag_from_github(
     repo: &str,
 ) -> Result<String, GitHubApiError> {
     let url = urls::REPO_LATEST_RELEASE
-        .replace("{org}", org)
-        .replace("{repo}", repo);
+        .replace("[[org]]", org)
+        .replace("[[repo]]", repo);
 
     try_get_latest_release_tag_from_url(&url).await
 }

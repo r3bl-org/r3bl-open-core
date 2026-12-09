@@ -1,7 +1,5 @@
 // Copyright (c) 2024-2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-#![allow(clippy::literal_string_with_formatting_args)]
-
 // Attach. Upward #[macro_use] propagation (must precede modules below that invoke their macros).
 #[macro_use]
 mod command_impl;
@@ -16,6 +14,7 @@ mod crates_api;
 mod directory_create;
 mod download;
 mod env_source;
+mod exec_file_flock2;
 mod git;
 mod github_api;
 mod hermetic_exec_context;
@@ -30,6 +29,7 @@ pub use directory_change::*;
 pub use directory_create::*;
 pub use download::*;
 pub use env_source::*;
+pub use exec_file_flock2::*;
 pub use fs_path::*;
 pub use git::*;
 pub use github_api::*;

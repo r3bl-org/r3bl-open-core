@@ -1562,22 +1562,37 @@ systemd D-Bus session.
 Eliminate Linux `ETXTBSY` (`ErrorKind::ExecutableFileBusy`) flakes when copying or writing
 test executables inside multi-threaded `cargo test` runs by adding
 `try_copy_exec_file_using_flock2` (and its companion `try_write_exec_file_using_flock2`)
-in `tui/src/core/script/permissions.rs` using safe `std::fs::File::lock()` (`flock(2)`
-drain on Unix; plain `fs::copy` / `fs::write` on Windows), and wiring them into both
+in a dedicated `tui/src/core/script/exec_file_flock2.rs` module using safe
+`std::fs::File::lock()` (`flock(2)` drain on Unix; plain `fs::copy` / `fs::write` on
+Windows), keeping `tui/src/core/script/permissions.rs` focused solely on
+`try_set_file_executable`, and wiring the helpers into both
 `self_replace_{happy,unhappy}_paths.rs` and `HermeticExecContext::try_write_exec_file`.
 
 #### Architecture & Exact Design
 
+- **`tui/src/core/script/exec_file_flock2.rs`** (attached and barrel-exported from
+  `r3bl_tui` via `tui/src/core/script/mod.rs`):
+    - Module-level `//!` documentation covering the full `ETXTBSY` root-cause analysis,
+      before/after microsecond ASCII timelines (`OFD #1` vs. `OFD #2`), `flock(2)` drain
+      proof, design choices & rejected alternatives, and upstream issue links
+      (`rust-lang/rust#114554`, `golang/go#22315`).
+    - Add
+      `pub fn try_copy_exec_file_using_flock2(source_file_path: impl AsRef<Path>, destination_file_path: impl AsRef<Path>) -> io::Result<()>`
+      (links to `[module-level documentation]: mod@self`).
+    - Add
+      `pub fn try_write_exec_file_using_flock2(destination_file_path: impl AsRef<Path>, content_bytes: impl AsRef<[u8]>) -> io::Result<()>`
+      (links to `[module-level documentation]: mod@self`).
+    - Share a private Unix helper
+      `fn try_create_file_and_then(destination_file: impl AsRef<Path>, post_create_fn: impl FnOnce(&mut fs::File) -> io::Result<()>) -> io::Result<()>`
+      backing both functions.
+    - Add unit tests in `tests_exec_file_flock2` covering both helpers (content + Unix
+      permission preservation + executable spawn) and a deterministic `dup`-based barrier
+      test (`test_flock2_drain_blocks_until_inherited_fd_closes`).
+- **`tui/src/core/script/mod.rs`:**
+    - Attach `mod exec_file_flock2;` and barrel-export `pub use exec_file_flock2::*;`.
 - **`tui/src/core/script/permissions.rs`:**
-    - Add
-      `pub fn try_copy_exec_file_using_flock2(source_file: impl AsRef<Path>, destination_file: impl AsRef<Path>) -> std::io::Result<()>`
-      (barrel-exported from `r3bl_tui` via `core::script::permissions`).
-    - Add
-      `pub fn try_write_exec_file_using_flock2(destination_file: impl AsRef<Path>, bytes: impl AsRef<[u8]>) -> std::io::Result<()>`
-      (shares the same private Unix `flock(2)` lock-and-drain helper, and links to
-      `try_copy_exec_file_using_flock2` for the full root-cause documentation).
-    - Add unit tests in `tests_permissions` covering both helpers (content + Unix
-      permission preservation + executable spawn).
+    - Simplify to `try_set_file_executable` (inlining `set_permission`),
+      `FilePermissionsError`, and `tests_permissions`.
 - **`tui/src/core/script/hermetic_exec_context/context.rs`:**
     - Replace `fs::write(&canonical_file_path, bytes)` in
       `HermeticExecContext::try_write_exec_file` with
@@ -1590,106 +1605,23 @@ drain on Unix; plain `fs::copy` / `fs::write` on Windows), and wiring them into 
       `run_self_replace_happy_coordinator` and `run_self_replace_unhappy_coordinator` with
       `try_copy_exec_file_using_flock2(&current_exe, &isolated_exe).unwrap()`.
 
-##### Full Rustdoc Copy for `try_copy_exec_file_using_flock2` (For Review)
-
-```rust
-/// Copies an executable file from `source_file` to `destination_file` while draining any
-/// concurrent Unix `fork()` file descriptor inheritance before returning so the caller
-/// can immediately spawn `destination_file` without hitting `ETXTBSY`
-/// ([`ErrorKind::ExecutableFileBusy`]).
-///
-/// This function is the canonical reference for our `ETXTBSY` hardening. Its companion
-/// [`try_write_exec_file_using_flock2`] applies the exact same mechanism when writing raw
-/// executable bytes (used by [`HermeticExecContext::try_write_exec_file`]).
-///
-/// # Underlying Root Cause (`cargo test` + Linux Kernel Interaction)
-///
-/// This bug lives entirely outside our codebase in how the multi-threaded Rust test
-/// runner (`cargo test`) interacts with the Linux kernel. It has nothing to do with how
-/// our code spawns threads or with [`self_replace`] replacing a binary from underneath
-/// itself. We use [`self_replace`] in the `r3bl-cmdr` crate. The failure happens one
-/// step earlier, before the child process even launches, in `cargo test` itself.
-///
-/// 1. **Thread A** (for example, a test copying an executable) calls
-///    `fs::copy(&current_exe, &destination_file)`, opening `destination_file` for
-///    writing.
-/// 2. **Thread B** (any other parallel test in the same `cargo test` process) calls
-///    `fork()` to launch its own subprocess, so Child B temporarily inherits Thread A's
-///    writable file descriptor until Child B reaches `execve()`.
-/// 3. **Thread A** finishes copying, closes its own file descriptor, and immediately
-///    calls `Command::new(&destination_file).output()`. Linux sees Child B still holding
-///    that inherited writable file descriptor and rejects `execve()` with `ETXTBSY`
-///    (`"Text file busy"`).
-///
-/// Upstream tracking:
-/// - [`rust-lang/rust#114554`]: `Command::spawn` on a newly written file racing with
-///   itself (`ETXTBSY`) on Unix.
-/// - [`golang/go#22315`]: Go counterpart for the same Linux multi-threaded `fork()` +
-///   `ETXTBSY` kernel behavior.
-///
-/// # How the `flock(2)` Drain Solves It
-///
-/// [`File::lock`] maps to [`flock(2)`] on Unix, where the lock attaches to the kernel's
-/// **open file description** (shared across `fork()`) and stays held until every
-/// inherited file descriptor closes:
-///
-/// 1. **Write under lock:** Create `destination_file`, call `dst_file.lock()`, copy bytes
-///    and permissions (`fchmod`), then drop `dst_file` **without calling `.unlock()`**.
-///    Dropping closes only our descriptor; any racing child keeps the lock alive until
-///    its `execve()` closes the inherited `O_CLOEXEC` descriptor.
-/// 2. **Drain with a read-only lock barrier:** Reopen `destination_file` read-only
-///    (`File::open`, a distinct open file description) and call `ro_file.lock()`. The
-///    kernel blocks for the exact microseconds until every racing child finishes
-///    `execve()`.
-/// 3. **Return ready to spawn:** Drop `ro_file`. No writable descriptor remains anywhere
-///    (even if another thread forked during step 2, `ro_file` is read-only and never
-///    triggers `ETXTBSY`).
-///
-/// # Design Choices & Rejected Alternatives
-///
-/// - **Chosen: [`File::lock`] (`flock(2)`) drain**
-///   - Deterministic, zero `unsafe`, zero sleeps or retries, and immune to unrelated
-///     tests or third-party `forkpty()` calls.
-/// - **Rejected alternatives:**
-///   - **Bounded [`ErrorKind::ExecutableFileBusy`] retry loop**: Polls and sleeps around
-///     the symptom rather than draining the kernel race cleanly.
-///   - **Global spawn `Mutex` around `Command`**: Fragile because any single unwrapped
-///     `Command::spawn` or `portable-pty` `forkpty()` reintroduces the race.
-///   - **`#[serial]` on tests that copy executables**: Does not stop unrelated non-serial
-///     tests in the same binary from calling `fork()`.
-///   - **Copy in a separate helper subprocess**: Requires extra cross-platform plumbing
-///     (no `cp` binary on Windows).
-///
-/// # Cross-Platform Behavior
-///
-/// - 🐧 **Linux** & 🍎 **macOS**: Copies bytes and permissions under [`File::lock`] and
-///   drains inherited writable descriptors via a read-only [`File::lock`] barrier.
-/// - 🪟 **Windows**: Delegates directly to [`fs::copy`], as Windows does not use `fork()`
-///   and does not exhibit the Unix `ETXTBSY` fd-inheritance race.
-///
-/// # Errors
-///
-/// Returns any [`std::io::Error`] produced while opening `source_file`, creating or
-/// locking `destination_file`, copying bytes, or applying permissions.
-///
-/// [`ErrorKind::ExecutableFileBusy`]: std::io::ErrorKind::ExecutableFileBusy
-/// [`File::lock`]: std::fs::File::lock
-/// [`flock(2)`]: https://man7.org/linux/man-pages/man2/flock.2.html
-/// [`fs::copy`]: std::fs::copy
-/// [`golang/go#22315`]: https://github.com/golang/go/issues/22315
-/// [`HermeticExecContext::try_write_exec_file`]: crate::HermeticExecContext::try_write_exec_file
-/// [`rust-lang/rust#114554`]: https://github.com/rust-lang/rust/issues/114554
-/// [`self_replace`]: https://docs.rs/self-replace
-/// [`try_write_exec_file_using_flock2`]: crate::try_write_exec_file_using_flock2
-```
+> **Note on Rustdocs:** The initial draft rustdoc reviewed during planning was expanded
+> with concrete codebase trigger sites and before/after ASCII timelines, then promoted to
+> module-level `//!` documentation in `tui/src/core/script/exec_file_flock2.rs` so both
+> `try_copy_exec_file_using_flock2` and `try_write_exec_file_using_flock2` link cleanly to
+> `mod@self`.
 
 #### Steps
 
 - [x] **1. Implement `try_copy_exec_file_using_flock2` &
-      `try_write_exec_file_using_flock2` (`tui/src/core/script/permissions.rs`):** Add
-      both helpers backed by the shared Unix `File::lock()` (`flock(2)`) drain
-      implementation, include the full rustdocs above (citing `rust-lang/rust#114554` and
-      `golang/go#22315`), and add unit tests in `tests_permissions`.
+      `try_write_exec_file_using_flock2` (`tui/src/core/script/exec_file_flock2.rs`,
+      `tui/src/core/script/mod.rs`, `tui/src/core/script/permissions.rs`):** Extract the
+      `flock(2)` drain helpers (`try_copy_exec_file_using_flock2`,
+      `try_write_exec_file_using_flock2`, and private Unix `try_create_file_and_then`)
+      with module-level `//!` docs (citing `rust-lang/rust#114554` and `golang/go#22315`)
+      and `tests_exec_file_flock2` into `exec_file_flock2.rs`, barrel-export via `mod.rs`,
+      and keep `permissions.rs` focused solely on `try_set_file_executable` +
+      `FilePermissionsError`.
 - [x] **2. Wire `try_write_exec_file` & `self_replace` tests to the `flock(2)` helpers
       (`tui/src/core/script/hermetic_exec_context/context.rs`,
       `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_happy_paths.rs`,
@@ -1699,8 +1631,9 @@ drain on Unix; plain `fs::copy` / `fs::write` on Windows), and wiring them into 
 - [x] **3. Verification:**
     - Run `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p r3bl_tui` and
       `cargo rustdoc-fmt` on modified files.
-    - Run `r3bl_tui` (`permissions`, `package_manager`) and `r3bl-cmdr` (`self_replace` +
-      `install_via_rustup`) tests repeatedly in parallel to confirm zero `ETXTBSY` flakes.
+    - Run `r3bl_tui` (`exec_file_flock2`, `permissions`, `package_manager`) and
+      `r3bl-cmdr` (`self_replace` + `install_via_rustup`) tests repeatedly in parallel to
+      confirm zero `ETXTBSY` flakes.
     - Audit `git diff`.
 
 ---
@@ -1909,7 +1842,11 @@ Verify every file modified across Phases 1 through 17 before moving this task fi
     - [ ] `README.md`
 - [ ] **Phase 16 — `flock(2)` `ETXTBSY` hardening for copying & writing executables
       (`tui/`, `cmdr/`):**
-    - [ ] `tui/src/core/script/permissions.rs`
+    - [ ] `tui/src/core/script/exec_file_flock2.rs` _(new — `flock(2)` drain helpers,
+          module-level `//!` docs, & `tests_exec_file_flock2`)_
+    - [ ] `tui/src/core/script/mod.rs` _(attach & barrel-export `exec_file_flock2`)_
+    - [ ] `tui/src/core/script/permissions.rs` _(trimmed to `try_set_file_executable` &
+          `FilePermissionsError`)_
     - [ ] `tui/src/core/script/hermetic_exec_context/context.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_happy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_unhappy_paths.rs`
