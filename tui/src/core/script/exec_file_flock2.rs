@@ -293,6 +293,8 @@ fn try_create_file_and_then(
     // Acquire exclusive `flock(2)` on this open file description so any concurrent
     // `fork()` inherits a locked open file description.
     dst_file.lock()?;
+
+    // Allow the caller to modify the file (e.g., write bytes, set permissions).
     post_create_fn(&mut dst_file)?;
 
     // Drop `dst_file` WITHOUT calling `.unlock()` so the kernel keeps the lock alive
