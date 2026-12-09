@@ -1494,105 +1494,308 @@ inside `configure_cmd` silently wiped the sentinel — causing `r3bl-cmdr` and
 
 ---
 
-### Phase 15: Linux `TasksMax` Fork-Bomb Containment in `check.fish` & `ETXTBSY` Retry in `self_replace`
+### Phase 15: Linux `TasksMax` Fork-Bomb Containment in `check.fish`
 
-Two complementary reliability safeguards discovered during Phase 14 verification:
-
-1. **OS-level fork-bomb containment in `check.fish` (Linux):** Bound `cargo test` and
-   doctest runs inside a temporary user systemd cgroup (`TasksMax=1024`) so runaway
-   self-re-exec tests can never freeze a developer workstation, while gracefully passing
-   through on macOS and headless/container/sandboxed Linux environments without a user
-   systemd D-Bus session.
-2. **Eliminate Linux `ETXTBSY` (`ErrorKind::ExecutableFileBusy`) flakes in `self_replace`
-   tests:** Add a reusable `try_output_retrying_etxtbsy` helper in `r3bl_tui` and use it
-   in both `self_replace_{happy,unhappy}_paths.rs` so parallel `fs::copy()` +
-   `Command::spawn()` / `forkpty()` never flakes on Linux.
+Add OS-level fork-bomb containment to `check.fish` on Linux by bounding `cargo test` and
+doctest runs inside a temporary user systemd cgroup (`TasksMax=1024`), so runaway
+self-re-exec tests can never freeze a developer workstation, while gracefully passing
+through on macOS and headless/container/sandboxed Linux environments without a user
+systemd D-Bus session.
 
 #### Architecture & Exact Design
 
-##### A. `check.fish` Linux `TasksMax` Containment
-
 - **`check_constants.fish`:**
-  - Define `set -g CHECK_TEST_TASKS_MAX 1024`.
-  - Why `1024` (not `256`): `TasksMax` counts **threads + processes**; full
-    `cargo test --all-targets` compiles first (`rustc` + LLVM codegen threads) and then
-    runs parallel test/Tokio/PTY threads (~150–400 peak on 24–32 thread workstations),
-    whereas a fork-bomb spirals to tens of thousands. `1024` gives ample headroom while
-    stopping a fork-bomb instantaneously.
+    - Define `set -g CHECK_TEST_TASKS_MAX 1024`.
+    - Why `1024` (not `256`): `TasksMax` counts **threads + processes**; full
+      `cargo test --all-targets` compiles first (`rustc` + LLVM codegen threads) and then
+      runs parallel test/Tokio/PTY threads (~150–400 peak on 24–32 thread workstations),
+      whereas a fork-bomb spirals to tens of thousands. `1024` gives ample headroom while
+      stopping a fork-bomb instantaneously.
 - **`script_lib.fish`:**
-  - Add `can_use_systemd_user_scope` (cached probe per process): checks
-    `test (uname -s) = "Linux"`, `command -v systemd-run >/dev/null 2>&1`, and
-    `systemd-run --user --scope --quiet true >/dev/null 2>&1` so macOS, Docker, CI, and
-    sandboxes without a live user D-Bus session fall back transparently with zero errors.
-  - Extend `ionice_wrapper` to accept an optional leading `--tasks-max <N>` flag. When
-    set and `can_use_systemd_user_scope` succeeds, prepend
-    `systemd-run --user --scope --quiet -p "TasksMax=$tasks_max" --` **before**
-    `taskset` / `nice` / `ionice` / `$argv` (all external binaries; `systemd-run --scope`
-    runs foreground in the caller's TTY/process group, preserving signals, exit codes,
-    and `taskset`/`nice`/`ionice` priority settings inside the cgroup).
+    - Add `can_use_systemd_user_scope` (cached probe per process): checks
+      `test (uname -s) = "Linux"`, `command -v systemd-run >/dev/null 2>&1`, and
+      `systemd-run --user --scope --quiet true >/dev/null 2>&1` so macOS, Docker, CI, and
+      sandboxes without a live user D-Bus session fall back transparently with zero
+      errors.
+    - Extend `ionice_wrapper` to accept an optional leading `--tasks-max <N>` flag. When
+      set and `can_use_systemd_user_scope` succeeds, prepend
+      `systemd-run --user --scope --quiet -p "TasksMax=$tasks_max" --` **before**
+      `taskset` / `nice` / `ionice` / `$argv` (all external binaries;
+      `systemd-run --scope` runs foreground in the caller's TTY/process group, preserving
+      signals, exit codes, and `taskset`/`nice`/`ionice` priority settings inside the
+      cgroup).
 - **`check_cargo.fish`:**
-  - Update `check_cargo_test` and `check_doctests` to invoke
-    `ionice_wrapper --tasks-max $CHECK_TEST_TASKS_MAX timeout --foreground $CHECK_TIMEOUT_SECS cargo test ...`.
-  - Document the Linux `TasksMax` cgroup containment in the file's top `# Design & Algorithm`
-    comment.
+    - Update `check_cargo_test` and `check_doctests` to invoke
+      `ionice_wrapper --tasks-max $CHECK_TEST_TASKS_MAX timeout --foreground $CHECK_TIMEOUT_SECS cargo test ...`.
+    - Document the Linux `TasksMax` cgroup containment in the file's top
+      `# Design & Algorithm` comment.
 - **`check_cli.fish` (`./check.fish --help`) & `README.md`:**
-  - Add a bullet in `check_cli.fish` (`FEATURES:`) documenting Linux `systemd-run`
-    `TasksMax=$CHECK_TEST_TASKS_MAX` fork-bomb containment for tests/doctests (with
-    automatic macOS / non-systemd fallback).
-  - Document the same Linux fork-bomb containment in `README.md` where `check.fish`
-    capabilities are described.
-
-##### B. `ErrorKind::ExecutableFileBusy` (`ETXTBSY`) Retry Helper
-
-- **`tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`:**
-  - Add `pub fn try_output_retrying_etxtbsy(cmd: &mut Command) -> std::io::Result<Output>`
-    (automatically barrel-exported from `r3bl_tui`):
-    - Retries `cmd.output()` up to `10` attempts with a `10ms` sleep when
-      `err.kind() == std::io::ErrorKind::ExecutableFileBusy`.
-    - Returns immediately on success or any other `io::ErrorKind`.
-    - Rustdoc explains the Linux multi-threaded `fs::copy()` + concurrent `fork()` /
-      `forkpty()` `O_CLOEXEC` fd-inheritance race and explicitly cites
-      [`rust-lang/rust#114554`](https://github.com/rust-lang/rust/issues/114554) and
-      Cargo's own test suite as the standard workaround.
-- **`cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_{happy,unhappy}_paths.rs`:**
-  - Replace `.output()` on `Command::new(&isolated_exe)` with
-    `try_output_retrying_etxtbsy(&mut cmd)` in both `run_self_replace_happy_coordinator`
-    and `run_self_replace_unhappy_coordinator`.
+    - Add a bullet in `check_cli.fish` (`FEATURES:`) documenting Linux `systemd-run`
+      `TasksMax=$CHECK_TEST_TASKS_MAX` fork-bomb containment for tests/doctests (with
+      automatic macOS / non-systemd fallback).
+    - Document the same Linux fork-bomb containment in `README.md` where `check.fish`
+      capabilities are described.
 
 #### Steps
 
 - [ ] **1. Add `CHECK_TEST_TASKS_MAX` and Linux `systemd-run` scope support
-      (`check_constants.fish`, `script_lib.fish`, `check_cargo.fish`):**
-      Add `CHECK_TEST_TASKS_MAX=1024`, add `can_use_systemd_user_scope` and optional
+      (`check_constants.fish`, `script_lib.fish`, `check_cargo.fish`):** Add
+      `CHECK_TEST_TASKS_MAX=1024`, add `can_use_systemd_user_scope` and optional
       `--tasks-max <N>` support to `ionice_wrapper`, and wire `check_cargo_test` and
       `check_doctests` to pass `--tasks-max $CHECK_TEST_TASKS_MAX`.
-- [ ] **2. Document Linux `TasksMax` containment in CLI help and README
-      (`check_cli.fish`, `README.md`):**
-      Update `./check.fish --help` (`FEATURES:` section) and the `check.fish` section of
-      `README.md` to explain the Linux `systemd-run --user --scope -p TasksMax=1024`
-      fork-bomb containment and automatic macOS / non-systemd fallback.
-- [ ] **3. Add `try_output_retrying_etxtbsy` to `r3bl_tui`
-      (`tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`):**
-      Implement `pub fn try_output_retrying_etxtbsy(cmd: &mut Command) -> std::io::Result<Output>`
-      with full rustdocs citing `rust-lang/rust#114554` and Cargo's test suite.
-- [ ] **4. Use `try_output_retrying_etxtbsy` in `self_replace` integration tests
-      (`cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_happy_paths.rs`
-      & `self_replace_unhappy_paths.rs`):**
-      Switch both coordinators to call `try_output_retrying_etxtbsy(&mut cmd)`.
-- [ ] **5. Verification:**
-      - Run `./check.fish --help` and verify fish syntax (`fish -n check.fish check_constants.fish script_lib.fish check_cargo.fish check_cli.fish`).
-      - Verify fallback inside sandbox (no D-Bus) and active `TasksMax=1024` scoping on
-        Linux with D-Bus (`./check.fish --quick`, bounded test run).
-      - Run `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p r3bl_tui`.
-      - Run `r3bl-cmdr` `self_replace` + `install_via_rustup` tests multiple times in
-        parallel to confirm zero `ETXTBSY` flakes.
-      - Audit `git diff`.
+- [ ] **2. Document Linux `TasksMax` containment in CLI help and README (`check_cli.fish`,
+      `README.md`):** Update `./check.fish --help` (`FEATURES:` section) and the
+      `check.fish` section of `README.md` to explain the Linux
+      `systemd-run --user --scope -p TasksMax=1024` fork-bomb containment and automatic
+      macOS / non-systemd fallback.
+- [ ] **3. Verification:**
+    - Run `./check.fish --help` and verify fish syntax
+      (`fish -n check.fish check_constants.fish script_lib.fish check_cargo.fish check_cli.fish`).
+    - Verify graceful fallback inside sandbox (no D-Bus) and active `TasksMax=1024`
+      scoping on Linux with D-Bus (`./check.fish --quick`, bounded test run).
+    - Audit `git diff`.
+
+---
+
+### Phase 16: `flock(2)` `ETXTBSY` Hardening for Copying & Writing Executables
+
+Eliminate Linux `ETXTBSY` (`ErrorKind::ExecutableFileBusy`) flakes when copying or writing
+test executables inside multi-threaded `cargo test` runs by adding
+`try_copy_exec_file_using_flock2` (and its companion `try_write_exec_file_using_flock2`)
+in `tui/src/core/script/permissions.rs` using safe `std::fs::File::lock()` (`flock(2)`
+drain on Unix; plain `fs::copy` / `fs::write` on Windows), and wiring them into both
+`self_replace_{happy,unhappy}_paths.rs` and `HermeticExecContext::try_write_exec_file`.
+
+#### Architecture & Exact Design
+
+- **`tui/src/core/script/permissions.rs`:**
+    - Add
+      `pub fn try_copy_exec_file_using_flock2(source_file: impl AsRef<Path>, destination_file: impl AsRef<Path>) -> std::io::Result<()>`
+      (barrel-exported from `r3bl_tui` via `core::script::permissions`).
+    - Add
+      `pub fn try_write_exec_file_using_flock2(destination_file: impl AsRef<Path>, bytes: impl AsRef<[u8]>) -> std::io::Result<()>`
+      (shares the same private Unix `flock(2)` lock-and-drain helper, and links to
+      `try_copy_exec_file_using_flock2` for the full root-cause documentation).
+    - Add unit tests in `tests_permissions` covering both helpers (content + Unix
+      permission preservation + executable spawn).
+- **`tui/src/core/script/hermetic_exec_context/context.rs`:**
+    - Replace `fs::write(&canonical_file_path, bytes)` in
+      `HermeticExecContext::try_write_exec_file` with
+      `try_write_exec_file_using_flock2(&canonical_file_path, bytes.as_ref())` (keeping
+      `try_set_file_executable` afterward so `HermeticExecContextError::WriteStagedFile`
+      vs. `SetExecutable` error separation is preserved; `chmod(2)` never opens a writable
+      fd).
+- **`cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_{happy,unhappy}_paths.rs`:**
+    - Replace `fs::copy(&current_exe, &isolated_exe).unwrap()` in both
+      `run_self_replace_happy_coordinator` and `run_self_replace_unhappy_coordinator` with
+      `try_copy_exec_file_using_flock2(&current_exe, &isolated_exe).unwrap()`.
+
+##### Full Rustdoc Copy for `try_copy_exec_file_using_flock2` (For Review)
+
+```rust
+/// Copies an executable file from `source_file` to `destination_file` while draining any
+/// concurrent Unix `fork()` file descriptor inheritance before returning so the caller
+/// can immediately spawn `destination_file` without hitting `ETXTBSY`
+/// ([`ErrorKind::ExecutableFileBusy`]).
+///
+/// This function is the canonical reference for our `ETXTBSY` hardening. Its companion
+/// [`try_write_exec_file_using_flock2`] applies the exact same mechanism when writing raw
+/// executable bytes (used by [`HermeticExecContext::try_write_exec_file`]).
+///
+/// # Underlying Root Cause (`cargo test` + Linux Kernel Interaction)
+///
+/// This bug lives entirely outside our codebase in how the multi-threaded Rust test
+/// runner (`cargo test`) interacts with the Linux kernel. It has nothing to do with how
+/// our code spawns threads or with [`self_replace`] replacing a binary from underneath
+/// itself. We use [`self_replace`] in the `r3bl-cmdr` crate. The failure happens one
+/// step earlier, before the child process even launches, in `cargo test` itself.
+///
+/// 1. **Thread A** (for example, a test copying an executable) calls
+///    `fs::copy(&current_exe, &destination_file)`, opening `destination_file` for
+///    writing.
+/// 2. **Thread B** (any other parallel test in the same `cargo test` process) calls
+///    `fork()` to launch its own subprocess, so Child B temporarily inherits Thread A's
+///    writable file descriptor until Child B reaches `execve()`.
+/// 3. **Thread A** finishes copying, closes its own file descriptor, and immediately
+///    calls `Command::new(&destination_file).output()`. Linux sees Child B still holding
+///    that inherited writable file descriptor and rejects `execve()` with `ETXTBSY`
+///    (`"Text file busy"`).
+///
+/// Upstream tracking:
+/// - [`rust-lang/rust#114554`]: `Command::spawn` on a newly written file racing with
+///   itself (`ETXTBSY`) on Unix.
+/// - [`golang/go#22315`]: Go counterpart for the same Linux multi-threaded `fork()` +
+///   `ETXTBSY` kernel behavior.
+///
+/// # How the `flock(2)` Drain Solves It
+///
+/// [`File::lock`] maps to [`flock(2)`] on Unix, where the lock attaches to the kernel's
+/// **open file description** (shared across `fork()`) and stays held until every
+/// inherited file descriptor closes:
+///
+/// 1. **Write under lock:** Create `destination_file`, call `dst_file.lock()`, copy bytes
+///    and permissions (`fchmod`), then drop `dst_file` **without calling `.unlock()`**.
+///    Dropping closes only our descriptor; any racing child keeps the lock alive until
+///    its `execve()` closes the inherited `O_CLOEXEC` descriptor.
+/// 2. **Drain with a read-only lock barrier:** Reopen `destination_file` read-only
+///    (`File::open`, a distinct open file description) and call `ro_file.lock()`. The
+///    kernel blocks for the exact microseconds until every racing child finishes
+///    `execve()`.
+/// 3. **Return ready to spawn:** Drop `ro_file`. No writable descriptor remains anywhere
+///    (even if another thread forked during step 2, `ro_file` is read-only and never
+///    triggers `ETXTBSY`).
+///
+/// # Design Choices & Rejected Alternatives
+///
+/// - **Chosen: [`File::lock`] (`flock(2)`) drain**
+///   - Deterministic, zero `unsafe`, zero sleeps or retries, and immune to unrelated
+///     tests or third-party `forkpty()` calls.
+/// - **Rejected alternatives:**
+///   - **Bounded [`ErrorKind::ExecutableFileBusy`] retry loop**: Polls and sleeps around
+///     the symptom rather than draining the kernel race cleanly.
+///   - **Global spawn `Mutex` around `Command`**: Fragile because any single unwrapped
+///     `Command::spawn` or `portable-pty` `forkpty()` reintroduces the race.
+///   - **`#[serial]` on tests that copy executables**: Does not stop unrelated non-serial
+///     tests in the same binary from calling `fork()`.
+///   - **Copy in a separate helper subprocess**: Requires extra cross-platform plumbing
+///     (no `cp` binary on Windows).
+///
+/// # Cross-Platform Behavior
+///
+/// - 🐧 **Linux** & 🍎 **macOS**: Copies bytes and permissions under [`File::lock`] and
+///   drains inherited writable descriptors via a read-only [`File::lock`] barrier.
+/// - 🪟 **Windows**: Delegates directly to [`fs::copy`], as Windows does not use `fork()`
+///   and does not exhibit the Unix `ETXTBSY` fd-inheritance race.
+///
+/// # Errors
+///
+/// Returns any [`std::io::Error`] produced while opening `source_file`, creating or
+/// locking `destination_file`, copying bytes, or applying permissions.
+///
+/// [`ErrorKind::ExecutableFileBusy`]: std::io::ErrorKind::ExecutableFileBusy
+/// [`File::lock`]: std::fs::File::lock
+/// [`flock(2)`]: https://man7.org/linux/man-pages/man2/flock.2.html
+/// [`fs::copy`]: std::fs::copy
+/// [`golang/go#22315`]: https://github.com/golang/go/issues/22315
+/// [`HermeticExecContext::try_write_exec_file`]: crate::HermeticExecContext::try_write_exec_file
+/// [`rust-lang/rust#114554`]: https://github.com/rust-lang/rust/issues/114554
+/// [`self_replace`]: https://docs.rs/self-replace
+/// [`try_write_exec_file_using_flock2`]: crate::try_write_exec_file_using_flock2
+```
+
+#### Steps
+
+- [ ] **1. Implement `try_copy_exec_file_using_flock2` &
+      `try_write_exec_file_using_flock2` (`tui/src/core/script/permissions.rs`):** Add
+      both helpers backed by the shared Unix `File::lock()` (`flock(2)`) drain
+      implementation, include the full rustdocs above (citing `rust-lang/rust#114554` and
+      `golang/go#22315`), and add unit tests in `tests_permissions`.
+- [ ] **2. Wire `try_write_exec_file` & `self_replace` tests to the `flock(2)` helpers
+      (`tui/src/core/script/hermetic_exec_context/context.rs`,
+      `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_happy_paths.rs`,
+      `self_replace_unhappy_paths.rs`):** Use `try_write_exec_file_using_flock2` inside
+      `HermeticExecContext::try_write_exec_file` and `try_copy_exec_file_using_flock2`
+      inside both `self_replace` coordinators.
+- [ ] **3. Verification:**
+    - Run `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p r3bl_tui` and
+      `cargo rustdoc-fmt` on modified files.
+    - Run `r3bl_tui` (`permissions`, `package_manager`) and `r3bl-cmdr` (`self_replace` +
+      `install_via_rustup`) tests repeatedly in parallel to confirm zero `ETXTBSY` flakes.
+    - Audit `git diff`.
+
+---
+
+### Phase 17: Fix Windows `ConPTY` `WriteLine` Newlines, Silence Non-Linux Warning, & Harden PTY E2E Tests
+
+Cross-platform fleet testing exposed two real cross-platform issues plus a subtle PTY test
+false-positive pattern on Windows:
+
+1. **Non-Linux compiler warning (`vt_100_terminal_input_parser/mod.rs`):** On macOS and
+   Windows `cargo test`, `pub use chunk_framer::*;` emitted `unused_imports` because the
+   sole code consumer (`mio_poll_worker.rs`) is Linux-only while
+   `chunk_framer::unit_tests` imports via `super::*`. Silenced with
+   `#[allow(unused_imports)]` matching all three sibling `mod.rs` files inside
+   `vt_100_terminal_input_parser/`.
+2. **Real Windows `ConPTY` bug in `PtyInputEvent::WriteLine` (`writer.rs`):** `WriteLine`
+   appended bare `LINE_FEED_BYTE` (`\n`, `0x0A`) on all platforms. In Windows `ConPTY`,
+   cooked-mode console programs like `cmd.exe` require carriage return (`\r`, `VK_RETURN`)
+   to submit a line; bare `\n` left lines unsubmitted and concatenated subsequent commands
+   onto the same line until `PtyInputEvent::Close` wrote `^Z\r\n`.
+3. **False-positive & echo bugs in PTY e2e tests (`tui/src/core/pty/e2e_tests/`):**
+    - `test_pty_resize` checked `output_str.contains("READY")` (matching PTY Line 1 input
+      echo before execution) and `output_str.contains("100") && output_str.contains("50")`
+      (falsely matching `ConPTY` `ESC [ ? 1004 h` and row-50 cursor moves even when
+      PowerShell never executed).
+    - `test_session_with_cat` and `test_async_session_with_cat` checked
+      `output_str.contains("hello cat")` (which PTY input echo alone could satisfy) and
+      relied on a Windows `findstr.exe "^"` workaround for `cat`.
+
+#### Architecture & Exact Design
+
+- **`tui/src/core/ansi/vt_100_terminal_input_parser/mod.rs`:**
+    - Add
+      `#[allow(unused_imports)] // Consumed by Linux mio_poller and cross-platform rustdoc links.`
+      above `pub use chunk_framer::*;`.
+- **`tui/src/core/pty/pty_session/threads/writer.rs` & `events/input.rs`:**
+    - Emit `CRLF_BYTES` (`\r\n`) on `#[cfg(target_os = "windows")]` and `LINE_FEED_BYTE`
+      (`\n`) on `#[cfg(not(target_os = "windows"))]` in `PtyInputEvent::WriteLine`.
+    - Document platform line endings and the PTY input-echo caveat on
+      `PtyInputEvent::WriteLine`.
+- **`tui/src/core/pty/e2e_tests/cross_platform_commands.rs`:**
+    - Remove `cat()` (eliminating the Windows `findstr.exe "^"` workaround).
+    - Add centralized arithmetic probe helpers:
+        - `ARITHMETIC_PROBE_EXPECTED = "333333"` (`111111 + 222222`, long enough not to
+          collide with `ConPTY` VT escapes such as `ESC [ ? 9001 h` / `ESC [ ? 1004 h` or
+          OS version banners).
+        - `arithmetic_probe_cmd()` (`echo $((111111 + 222222))` on Unix;
+          `set /a 111111+222222` on Windows).
+        - `arithmetic_probe_bytes()` (with platform line ending, keeping the shell alive).
+        - `arithmetic_probe_and_exit_bytes()` (chained with `&& exit\n` / `& exit\r\n` so
+          interactive shells exit cleanly and let the orchestrator tear down the writer
+          thread).
+- **`tui/src/core/pty/e2e_tests/resize_test.rs`:**
+    - Add module-level `//!` rustdocs explaining Line 1 (typed input echo) vs. Line 2
+      (shell output) and why an arithmetic probe prevents echo false-triggers.
+    - Switch readiness probe to `arithmetic_probe_cmd()` / `ARITHMETIC_PROBE_EXPECTED`.
+    - Drop premature `PtyInputEvent::Close` (which injected `^Z\r\n` on Windows while
+      PowerShell was still starting; `orchestrator.rs` handles teardown automatically).
+    - Format Windows PowerShell output as `SIZE=100x50` and assert
+      `output_str.contains("SIZE=100x50")`.
+- **`tui/src/core/pty/e2e_tests/session_test.rs` & `async_session_test.rs`:**
+    - Rename `test_session_with_cat` -> `test_session_with_shell` and
+      `test_async_session_with_cat` -> `test_async_session_with_shell`.
+    - Switch all three tests (`test_session_with_shell`, `test_async_session_with_shell`,
+      `test_async_session_early_channel_drop`) from `cat()` to `sh()` + the shared
+      arithmetic probe helpers, assert `status.success()`, and assert
+      `ARITHMETIC_PROBE_EXPECTED`.
+
+#### Steps
+
+- [x] **1. Silence non-Linux `unused_imports` warning
+      (`tui/src/core/ansi/vt_100_terminal_input_parser/mod.rs`):** Add
+      `#[allow(unused_imports)]` above `pub use chunk_framer::*;`.
+- [x] **2. Fix Windows `ConPTY` line ending in `PtyInputEvent::WriteLine` & document it
+      (`writer.rs`, `events/input.rs`):** Emit `CRLF_BYTES` on Windows, `LINE_FEED_BYTE`
+      elsewhere, and document both newline behavior and PTY input echo on
+      `PtyInputEvent::WriteLine`.
+- [x] **3. Centralize arithmetic probe & remove `cat()` workaround
+      (`cross_platform_commands.rs`):** Delete `cat()` and add
+      `ARITHMETIC_PROBE_EXPECTED`, `arithmetic_probe_cmd()`, `arithmetic_probe_bytes()`,
+      and `arithmetic_probe_and_exit_bytes()`.
+- [x] **4. Harden `resize_test.rs`, `session_test.rs`, and `async_session_test.rs`:**
+      Adopt the shared arithmetic probe helpers, add module rustdocs on PTY input echo in
+      `resize_test.rs`, assert `SIZE=100x50` on Windows, and remove premature
+      `PtyInputEvent::Close` calls before shell exit.
+- [x] **5. Verification:** - Run `./check.fish --quick`, `rustfmt --edition 2024 --check`,
+      and `cargo rustdoc-fmt --check` on all modified files. - Run `/test-cross-platform`
+      across Linux (`nazmul-mobile.local`), macOS (`nazmul-mac.local`), and Windows
+      (`nazmul-win.local`) and confirm 0 failures and 0 warnings. - Audit `git diff`.
 
 ---
 
 ### Mandatory Manual Review
 
-Verify every file modified across Phases 1 through 15 before moving this task file to
+Verify every file modified across Phases 1 through 17 before moving this task file to
 `task/done/`:
 
 - [ ] **Script execution environment (`tui/` & `cmdr/`):**
@@ -1697,16 +1900,28 @@ Verify every file modified across Phases 1 through 15 before moving this task fi
     - [ ] `tui/src/core/test_fixtures/pty_test_fixtures/spawn_controlled_in_pty.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_happy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_unhappy_paths.rs`
-- [ ] **Phase 15 — Linux `TasksMax` containment in `check.fish` & `ETXTBSY` retry in
-      `self_replace` (`check*.fish`, `README.md`, `tui/`, `cmdr/`):**
+- [ ] **Phase 15 — Linux `TasksMax` containment in `check.fish` (`check*.fish`,
+      `README.md`):**
     - [ ] `check_constants.fish`
     - [ ] `script_lib.fish`
     - [ ] `check_cargo.fish`
     - [ ] `check_cli.fish`
     - [ ] `README.md`
-    - [ ] `tui/src/core/test_fixtures/isolated_process_fixtures/generate_isolated_process_test.rs`
+- [ ] **Phase 16 — `flock(2)` `ETXTBSY` hardening for copying & writing executables
+      (`tui/`, `cmdr/`):**
+    - [ ] `tui/src/core/script/permissions.rs`
+    - [ ] `tui/src/core/script/hermetic_exec_context/context.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_happy_paths.rs`
     - [ ] `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_unhappy_paths.rs`
+- [ ] **Phase 17 — Windows `ConPTY` `WriteLine` fix, non-Linux warning fix, & PTY e2e test
+      hardening (`tui/`):**
+    - [ ] `tui/src/core/ansi/vt_100_terminal_input_parser/mod.rs`
+    - [ ] `tui/src/core/pty/pty_session/threads/writer.rs`
+    - [ ] `tui/src/core/pty/pty_session/events/input.rs`
+    - [ ] `tui/src/core/pty/e2e_tests/cross_platform_commands.rs`
+    - [ ] `tui/src/core/pty/e2e_tests/resize_test.rs`
+    - [ ] `tui/src/core/pty/e2e_tests/session_test.rs`
+    - [ ] `tui/src/core/pty/e2e_tests/async_session_test.rs`
 - [x] **Phase 11 — Constructor witness & field encapsulation (`tui/`, `cmdr/`, etc):**
     - [x] `tui/src/core/ansi/terminal_raw_mode/raw_mode_core.rs`
     - [x] `tui/src/core/log/rolling_file_appender_impl.rs`

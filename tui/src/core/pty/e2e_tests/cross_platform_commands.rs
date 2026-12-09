@@ -2,22 +2,64 @@
 
 use crate::PtySessionBuilder;
 
-/// Returns a [`PtySessionBuilder`] configured for a cross-platform [`cat`] command that
-/// echoes [`stdin`] to [`stdout`] verbatim (line by line, preserving order).
+/// Expected output of [`arithmetic_probe_cmd()`] (`111111 + 222222`).
 ///
-/// [`cat`]: https://en.wikipedia.org/wiki/Cat_(Unix)
-/// [`stdin`]: std::io::stdin
-/// [`stdout`]: std::io::stdout
-pub fn cat() -> PtySessionBuilder {
+/// Using an evaluated expression ensures [`PTY`] input echo (which mirrors typed
+/// keystrokes verbatim before execution) cannot false-trigger assertions, and 6 digits
+/// avoid colliding with [`ConPTY`] escape sequences (such as `ESC [ ? 9001 h` or
+/// `ESC [ ? 1004 h`) or OS version banners.
+///
+/// [`ConPTY`]: https://learn.microsoft.com/en-us/windows/console/creating-a-pseudoconsole-session
+/// [`PTY`]: https://en.wikipedia.org/wiki/Pseudoterminal
+pub const ARITHMETIC_PROBE_EXPECTED: &str = "333333";
+
+/// Returns a shell command for [`sh()`] that evaluates `111111 + 222222` and prints
+/// [`ARITHMETIC_PROBE_EXPECTED`].
+pub const fn arithmetic_probe_cmd() -> &'static str {
     #[cfg(unix)]
     {
-        PtySessionBuilder::new("cat")
+        "echo $((111111 + 222222))"
     }
     #[cfg(windows)]
     {
-        // `findstr.exe "^"` echoes all stdin lines verbatim (unlike `sort` which
-        // reorders lines alphabetically, breaking multi-line test assertions).
-        PtySessionBuilder::new("findstr.exe").cli_arg("^")
+        "set /a 111111+222222"
+    }
+}
+
+/// Returns [`arithmetic_probe_cmd()`] with the platform line ending (`\n` on Unix,
+/// `\r\n` on Windows [`ConPTY`]), for tests exercising raw [`PtyInputEvent::Write`] where
+/// the shell should remain running afterwards.
+///
+/// [`ConPTY`]: https://learn.microsoft.com/en-us/windows/console/creating-a-pseudoconsole-session
+/// [`PtyInputEvent::Write`]: crate::PtyInputEvent::Write
+pub fn arithmetic_probe_bytes() -> Vec<u8> {
+    #[cfg(unix)]
+    {
+        format!("{}\n", arithmetic_probe_cmd()).into_bytes()
+    }
+    #[cfg(windows)]
+    {
+        format!("{}\r\n", arithmetic_probe_cmd()).into_bytes()
+    }
+}
+
+/// Returns [`arithmetic_probe_cmd()`] chained with `exit` and the platform line ending
+/// (`&& exit\n` on Unix, `& exit\r\n` on Windows [`ConPTY`]).
+///
+/// Interactive shells (`cmd.exe` on Windows, `dash` on Linux) do not reliably exit on
+/// [`PtyInputEvent::Close`] alone, so tests expecting a clean exit chain `exit` after
+/// the probe and let the orchestrator tear down the writer thread automatically.
+///
+/// [`ConPTY`]: https://learn.microsoft.com/en-us/windows/console/creating-a-pseudoconsole-session
+/// [`PtyInputEvent::Close`]: crate::PtyInputEvent::Close
+pub fn arithmetic_probe_and_exit_bytes() -> Vec<u8> {
+    #[cfg(unix)]
+    {
+        format!("{} && exit\n", arithmetic_probe_cmd()).into_bytes()
+    }
+    #[cfg(windows)]
+    {
+        format!("{} & exit\r\n", arithmetic_probe_cmd()).into_bytes()
     }
 }
 

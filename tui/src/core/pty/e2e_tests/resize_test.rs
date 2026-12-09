@@ -61,10 +61,7 @@ fn test_pty_resize() {
     // 2. Wait for the shell to be ready by having it evaluate `111111 + 222222` and
     //    polling until "333333" appears. Using an arithmetic probe prevents PTY input
     //    echo (which mirrors the typed command before execution) from false-triggering.
-    #[cfg(unix)]
-    let probe_cmd = "echo $((111111 + 222222))";
-    #[cfg(windows)]
-    let probe_cmd = "set /a 111111+222222";
+    let probe_cmd = cross_platform_commands::arithmetic_probe_cmd();
 
     session
         .tx_input_event
@@ -82,7 +79,9 @@ fn test_pty_resize() {
         match session.rx_output_event.recv_timeout(remaining) {
             Ok(PtyOutputEvent::Output(bytes)) => {
                 captured_output.extend_from_slice(&bytes);
-                if String::from_utf8_lossy(&captured_output).contains("333333") {
+                if String::from_utf8_lossy(&captured_output)
+                    .contains(cross_platform_commands::ARITHMETIC_PROBE_EXPECTED)
+                {
                     break;
                 }
             }
