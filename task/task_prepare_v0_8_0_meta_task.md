@@ -119,6 +119,7 @@ _Meta Task: Prepare v0.8.0 Release_
 - [ ] [content_rust_module_organization_article.md](content_rust_module_organization_article.md)
 - [ ] [content_media_center_setup.md](~/github/developerlife.com/task/content_media_center_setup.md)
 - [ ] [content_typestate_machine.md](content_typestate_machine.md)
+- [ ] [content_flock2_and_replace_self_in_self_upgrade.md](content_flock2_and_replace_self_in_self_upgrade.md)
 - [ ] [content_new_ethos_category.md](~/github/developerlife.com/task/content_new_ethos_category.md)
 - [x] [consolidate_config_and_cache_paths.md](done/consolidate_config_and_cache_paths.md)
 - [ ] [task_make_0_8_0_release.md](task_make_0_8_0_release.md)

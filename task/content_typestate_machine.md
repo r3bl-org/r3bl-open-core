@@ -48,7 +48,7 @@ reusable CLI and server subsystems.
 
 ### Companion Tutorials & Tasks
 
-This article serves as the architectural capstone connecting four sibling tutorials and
+This article serves as the architectural capstone connecting five sibling tutorials and
 distilling engineering lessons from five `r3bl-open-core` tasks:
 
 - **Companion Tutorials:**
@@ -64,6 +64,10 @@ distilling engineering lessons from five `r3bl-open-core` tasks:
     4. [`task/content_rust_module_organization_article.md`](content_rust_module_organization_article.md):
        Establishes the 3-tier visibility rules (`mod`, `pub(in crate::...)`, `pub`) that
        keep typestate `into_*` transitions sealed against external forgery.
+    5. [`task/content_flock2_and_replace_self_in_self_upgrade.md`](content_flock2_and_replace_self_in_self_upgrade.md):
+       Covers testing destructive `self_replace` binary swaps in subprocess isolation and
+       eliminating Linux `ETXTBSY` `fork()`/`execve()` races deterministically with
+       `std::fs::File::lock()` (`flock(2)`).
 - **Source Engineering Tasks:**
     1. [`task/task_binaries_self_upgrade_support.md`](task_binaries_self_upgrade_support.md):
        Core 9-state `UpgradeJourney<State>` design, Control Plane vs. Execution Plane
