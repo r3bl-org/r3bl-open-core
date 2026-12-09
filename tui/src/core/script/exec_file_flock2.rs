@@ -282,7 +282,48 @@ pub fn try_write_exec_file_using_flock2(
 /// This is the shared Unix primitive backing [`try_copy_exec_file_using_flock2`] and
 /// [`try_write_exec_file_using_flock2`].
 ///
+/// # Why an Unrelated Child Process (`Child B`) Holds `dst_file`
+///
+/// `Child B` has **nothing to do with `dst_file`** — that is the whole quirk of the
+/// Linux `fork()` race:
+///
+/// 1. **What `Child B` is actually doing:** Some unrelated parallel test on another
+///    thread ran `Command::new("git").arg("status").output()` (or `/bin/sh`, etc.). On
+///    Linux, spawning any command is a two-step syscall pair: `fork()` clones
+///    `cargo test` into `Child B`, and then `Child B` calls `execve("/usr/bin/git", ...)`
+///    to become `git`.
+/// 2. **How `Child B` accidentally got `dst_file` (`fd #7`):** During `fork()`, the Linux
+///    kernel blindly copies **every** open fd in `cargo test`'s fd table into `Child B`,
+///    including `dst_file` (`fd #7`) that our thread happened to have open at that
+///    microsecond. `Child B` does not want `fd #7` and does not even know it exists.
+/// 3. **Why `Child B` reaches `execve()`:** `Child B` is not executing `dst_file` — it is
+///    calling `execve("/usr/bin/git")` to launch its own command. The instant `Child B`
+///    calls `execve()`, Linux closes every fd in `Child B` marked [`O_CLOEXEC`], dropping
+///    its accidentally-inherited copy of `dst_file` and releasing our `flock(2)` lock.
+///
+/// # How `drop(dst_file)` + `ro_file.lock()` Waits for `Child B`
+///
+/// ```text
+/// After fork() (both processes share writable OFD #1, which holds LOCK_EX):
+///   cargo test (us):     fd #7 ──┐
+///                                ├──► [ OFD #1 (writable, LOCK_EX) ] ──► file inode
+///   Child B (pre-exec):  fd #7 ──┘
+///
+/// After drop(dst_file) WITHOUT .unlock() + File::open() (brand-new read-only OFD #2):
+///   cargo test (us):     fd #8 ──► [ OFD #2 (READ-ONLY) ] ──────────┐
+///                                                                   ├──► file inode
+///   Child B (pre-exec):  fd #7 ──► [ OFD #1 (writable, LOCK_EX) ] ──┘
+/// ```
+///
+/// `ro_file.lock()` requests `LOCK_EX` on `OFD #2`. Because `Child B` keeps `OFD #1` (and
+/// its `LOCK_EX`) alive until `Child B`'s `execve()` closes `fd #7` via [`O_CLOEXEC`],
+/// the kernel blocks our thread until writable `OFD #1` is completely gone. Even if
+/// another thread forks during `ro_file.lock()`, `OFD #2` is **read-only** and never
+/// triggers `ETXTBSY`.
+///
 /// [`flock(2)`]: https://man7.org/linux/man-pages/man2/flock.2.html
+/// [`O_CLOEXEC`]:
+///     https://linuxvox.com/blog/when-should-i-use-o-cloexec-when-i-open-file-in-linux/
 #[cfg(unix)]
 fn try_create_file_and_then(
     destination_file_path: impl AsRef<Path>,
@@ -412,5 +453,132 @@ mod tests_exec_file_flock2 {
         if let Some(handle) = maybe_handle {
             handle.join().expect("join helper thread");
         }
+    }
+
+    /// High-contention Unix stress test: hammers `fork()`/`execve()` from background
+    /// threads in the same process while worker threads repeatedly copy and write 64 KiB
+    /// scripts via [`try_copy_exec_file_using_flock2`] and
+    /// [`try_write_exec_file_using_flock2`] and immediately execute them.
+    ///
+    /// Without the `flock(2)` drain, plain `fs::copy`/`fs::write` reliably hits
+    /// `ETXTBSY` (`ErrorKind::ExecutableFileBusy`) under this storm on Linux.
+    #[cfg(unix)]
+    #[test]
+    fn test_flock2_prevents_etxtbsy_under_concurrent_fork_storm() {
+        use std::{process::{Command, Stdio},
+                  sync::{Arc, Barrier,
+                         atomic::{AtomicBool, AtomicUsize, Ordering}},
+                  thread};
+
+        const FORK_STORM_THREADS: usize = 8;
+        const WRITER_THREADS: usize = 4;
+        const ITERATIONS_PER_WORKER: usize = 50;
+
+        let root = try_create_temp_dir().expect("create temp dir");
+
+        // Build a ~64 KiB shell script so each write/copy keeps the writable fd open
+        // across multiple microseconds, maximizing overlap with concurrent `fork()`s.
+        let mut payload = Vec::with_capacity(64 * 1024 + 64);
+        payload.extend_from_slice(b"#!/bin/sh\n");
+        let comment_line =
+            b"# padding padding padding padding padding padding padding padding\n";
+        while payload.len() < 64 * 1024 {
+            payload.extend_from_slice(comment_line);
+        }
+        payload.extend_from_slice(b"echo ok\n");
+        let payload = Arc::new(payload);
+
+        let source_file = root.try_join("storm_source.sh").expect("valid child");
+        fs::write(&source_file, payload.as_slice()).expect("write source");
+        try_set_file_executable(&source_file).expect("chmod source");
+
+        let stop_storm = Arc::new(AtomicBool::new(false));
+        let total_storm_spawns = Arc::new(AtomicUsize::new(0));
+        // Synchronize storm threads + main thread so the fork storm is active before
+        // any writer thread begins creating executables.
+        let start_barrier = Arc::new(Barrier::new(FORK_STORM_THREADS + 1));
+
+        let storm_handles: Vec<_> = (0..FORK_STORM_THREADS)
+            .map(|_| {
+                let (stop, spawns, barrier) = (
+                    Arc::clone(&stop_storm),
+                    Arc::clone(&total_storm_spawns),
+                    Arc::clone(&start_barrier),
+                );
+                let cwd = root.as_path().to_path_buf();
+                thread::spawn(move || {
+                    barrier.wait();
+                    while !stop.load(Ordering::Relaxed) {
+                        let status = Command::new("/bin/sh")
+                            .args(["-c", ":"])
+                            .current_dir(&cwd)
+                            .stdin(Stdio::null())
+                            .stdout(Stdio::null())
+                            .stderr(Stdio::null())
+                            .status()
+                            .expect("spawn /bin/sh in fork storm");
+                        assert!(status.success());
+                        spawns.fetch_add(1, Ordering::Relaxed);
+                    }
+                })
+            })
+            .collect();
+
+        start_barrier.wait();
+
+        let writer_handles: Vec<_> = (0..WRITER_THREADS)
+            .map(|tid| {
+                let (dir, src, bytes) = (
+                    root.as_path().to_path_buf(),
+                    source_file.as_path().to_path_buf(),
+                    Arc::clone(&payload),
+                );
+                thread::spawn(move || {
+                    for iter in 0..ITERATIONS_PER_WORKER {
+                        let copied = dir.join(format!("copied_{tid}_{iter}.sh"));
+                        try_copy_exec_file_using_flock2(&src, &copied)
+                            .expect("copy executable using flock2");
+                        assert_exec_outputs_ok(&copied, "copied", tid, iter);
+                        fs::remove_file(&copied).expect("remove copied executable");
+
+                        let written = dir.join(format!("written_{tid}_{iter}.sh"));
+                        try_write_exec_file_using_flock2(&written, bytes.as_slice())
+                            .expect("write executable using flock2");
+                        try_set_file_executable(&written)
+                            .expect("chmod written executable");
+                        assert_exec_outputs_ok(&written, "written", tid, iter);
+                        fs::remove_file(&written).expect("remove written executable");
+                    }
+                })
+            })
+            .collect();
+
+        for handle in writer_handles {
+            handle.join().expect("writer thread panicked");
+        }
+        stop_storm.store(true, Ordering::Relaxed);
+        for handle in storm_handles {
+            handle.join().expect("storm thread panicked");
+        }
+
+        assert!(
+            total_storm_spawns.load(Ordering::Relaxed) > 0,
+            "fork storm must execute at least one subprocess"
+        );
+    }
+
+    #[cfg(unix)]
+    fn assert_exec_outputs_ok(path: &Path, label: &str, tid: usize, iter: usize) {
+        let output = std::process::Command::new(path)
+            .output()
+            .unwrap_or_else(|err| {
+                panic!(
+                    "spawn {label} executable failed on tid={tid} iter={iter} \
+                 (kind={:?}): {err}",
+                    err.kind()
+                )
+            });
+        assert!(output.status.success());
+        assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "ok");
     }
 }
