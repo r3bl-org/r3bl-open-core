@@ -1,5 +1,41 @@
 // Copyright (c) 2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
+//! End-to-end test verifying [`PtyInputEvent::Resize`] updates the child process's
+//! terminal dimensions across Unix and Windows.
+//!
+//! # Why This Test Uses an Arithmetic Readiness Probe
+//!
+//! When a command is written to a [`PTY`] with terminal echo enabled, two lines appear on
+//! the output stream:
+//!
+//! ```text
+//! Line 1 (typed input echo):  $ echo READY
+//! Line 2 (shell output):      READY
+//! ```
+//!
+//! Line 1 appears before the shell runs anything: the terminal driver mirrors the typed
+//! keystrokes immediately. The readiness loop must wait for Line 2 as proof that the
+//! shell has booted, parsed the line, and executed the command (which also acts as a
+//! synchronization barrier after [`PtyInputEvent::Resize`]).
+//!
+//! Sending `echo READY` and checking `captured_output.contains("READY")` does not work
+//! reliably because Line 1 (`$ echo READY`) already contains `"READY"`. The check
+//! triggers on the echoed input even if the shell has not executed the line yet (which
+//! can mask line-ending or startup bugs on Windows [`ConPTY`]).
+//!
+//! Instead, this test asks the shell to evaluate `111111 + 222222` and waits for
+//! `"333333"`:
+//!
+//! - **Line 1 (echoed command)**: `echo $((111111 + 222222))` (Unix) or `set /a
+//!   111111+222222` (Windows). Never contains `"333333"`.
+//! - **Line 2 (shell output)**: `333333`. Appears only after the shell actually executes
+//!   the command, and is long enough not to collide with [`ConPTY`] escape sequences
+//!   (such as `ESC [ ? 9001 h` or `ESC [ ? 1004 h`) or OS version banners.
+//!
+//! [`ConPTY`]: https://learn.microsoft.com/en-us/windows/console/creating-a-pseudoconsole-session
+//! [`PTY`]: https://en.wikipedia.org/wiki/Pseudoterminal
+//! [`PtyInputEvent::Resize`]: crate::PtyInputEvent::Resize
+
 use super::cross_platform_commands;
 use crate::{DefaultPtySessionConfig, PtyInputEvent, PtyOutputEvent,
             PtySessionConfigToken, vp_height, vp_width};
@@ -22,13 +58,13 @@ fn test_pty_resize() {
         .send(PtyInputEvent::Resize(new_size))
         .expect("Failed to send resize");
 
-    // 2. Wait for the shell to be ready by sending a probe command whose literal text
-    //    does not contain "READY" (so PTY input echo cannot false-trigger the check) and
-    //    polling until the shell prints "READY".
+    // 2. Wait for the shell to be ready by having it evaluate `111111 + 222222` and
+    //    polling until "333333" appears. Using an arithmetic probe prevents PTY input
+    //    echo (which mirrors the typed command before execution) from false-triggering.
     #[cfg(unix)]
-    let probe_cmd = "echo REA''DY";
+    let probe_cmd = "echo $((111111 + 222222))";
     #[cfg(windows)]
-    let probe_cmd = "echo REA^DY";
+    let probe_cmd = "set /a 111111+222222";
 
     session
         .tx_input_event
@@ -46,7 +82,7 @@ fn test_pty_resize() {
         match session.rx_output_event.recv_timeout(remaining) {
             Ok(PtyOutputEvent::Output(bytes)) => {
                 captured_output.extend_from_slice(&bytes);
-                if String::from_utf8_lossy(&captured_output).contains("READY") {
+                if String::from_utf8_lossy(&captured_output).contains("333333") {
                     break;
                 }
             }
