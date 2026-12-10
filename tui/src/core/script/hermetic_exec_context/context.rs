@@ -4,7 +4,7 @@ use super::{HermeticExecContextEnvConfig, constants, env_helpers, env_policy};
 use crate::{EnvVarTable, FilePermissionsError, TempDir, TempDirChildPath,
             TempDirChildPathError, TempDirError, TempDirSubdirError, TokioCommand,
             VarsOsExt, try_create_temp_dir, try_set_file_executable,
-            try_write_exec_file_via_subprocess};
+            try_write_exec_file};
 use std::{env, ffi::OsStr, path::PathBuf, process::Command};
 
 /// An [RAII] execution context for [`std::process::Command`] and [`TokioCommand`] that
@@ -322,7 +322,7 @@ impl HermeticExecContext {
             .try_join(file_name.as_ref())
             .map_err(HermeticExecContextError::InvalidChildPath)?;
 
-        try_write_exec_file_via_subprocess(&canonical_file_path, bytes.as_ref())
+        try_write_exec_file(&canonical_file_path, bytes.as_ref())
             .map_err(|src_err| HermeticExecContextError::WriteStagedFile {
                 path: canonical_file_path.as_path_buf(),
                 src_err,

@@ -120,7 +120,7 @@ pub fn try_source_and_export_env(
 /// | `0`       | `"/bin/sh"`                               | The shell executable         |
 /// | `1`       | `"-c"`                                    | Option flag                  |
 /// | `2`       | `"{ . \"$1\"; } >/dev/null 2>&1; env -0"` | `command_string` (uses `$1`) |
-/// | `3`       | `"env-source"`                            | Assigned to `$0`             |
+/// | `3`       | `"try_source_and_export_env_unix"`        | Assigned to `$0`             |
 /// | `4`       | `script_path`                             | Assigned to `$1`             |
 ///
 /// Here are some reasons why we don't just inline the script path into the
@@ -189,7 +189,9 @@ pub fn try_source_and_export_env_unix(
             /* command separator */ " ; ",
             /* prints env vars (null-delimited) to stdout */ "env -0"
         ))
-        .arg("env-source")
+        // Assigned to `$0` (command name shown in `/bin/sh` error messages) so
+        // `script_path` lands in `$1`.
+        .arg("try_source_and_export_env_unix")
         .arg(script_path);
 
     let res_output = cmd.output();

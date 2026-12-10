@@ -1856,11 +1856,11 @@ Verify every file modified across Phases 1 through 17 before moving this task fi
     - [ ] `README.md`
 - [ ] **Phase 16 — Subprocess-isolated `ETXTBSY` hardening for copying & writing
       executables (`tui/`, `cmdr/`):**
-    - [ ] `tui/src/core/script/exec_file_subprocess.rs` _(new — subprocess-isolated copy &
-          write helpers, module-level `//!` docs, & `tests_exec_file_subprocess` including
-          concurrent `fork()`-storm stress test; replaces deleted `exec_file_flock2.rs`)_
-    - [ ] `tui/src/core/script/mod.rs` _(attach & barrel-export `exec_file_subprocess`,
-          remove `#![allow(clippy::literal_string_with_formatting_args)]`)_
+    - [ ] `tui/src/core/script/exec_file.rs` _(new — subprocess-isolated copy & write
+          helpers, module-level `//!` docs, & `tests` including concurrent `fork()`-storm
+          stress test; replaces deleted `exec_file_flock2.rs`)_
+    - [ ] `tui/src/core/script/mod.rs` _(attach & barrel-export `exec_file`, remove
+          `#![allow(clippy::literal_string_with_formatting_args)]`)_
     - [ ] `tui/src/core/script/crates_api.rs` _(switch `{crate_name}` placeholder to
           `[[crate_name]]` after removing the module-wide clippy allow)_
     - [ ] `tui/src/core/script/github_api.rs` _(switch `{org}`/`{repo}` placeholders to

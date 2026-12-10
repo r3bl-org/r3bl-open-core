@@ -1,18 +1,18 @@
 // Copyright (c) 2024-2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-//! Executable file copying and writing hardened against Unix `ETXTBSY`
+//! Executable file copying and writing hardened against Unix [`ETXTBSY`]
 //! ([`ErrorKind::ExecutableFileBusy`]) races using single-threaded subprocess isolation.
 //!
-//! This module provides [`try_copy_exec_file_via_subprocess`] and
-//! [`try_write_exec_file_via_subprocess`]. On Unix, both functions delegate writable file
+//! This module provides [`try_copy_exec_file`] and
+//! [`try_write_exec_file`]. On Unix, both functions delegate writable file
 //! creation to a short-lived, single-threaded child subprocess so the multi-threaded
 //! parent process never holds a writable file descriptor to the destination file. Callers
-//! can immediately spawn the resulting executable without hitting `ETXTBSY`.
+//! can immediately spawn the resulting executable without hitting [`ETXTBSY`].
 //!
 //! # Why Our Codebase Hits This
 //!
 //! On Linux, any multi-threaded process that creates or copies an executable file and
-//! then immediately spawns it can hit `ETXTBSY` (`"Text file busy"`) if another thread
+//! then immediately spawns it can hit [`ETXTBSY`] (`"Text file busy"`) if another thread
 //! calls `fork()` during the write. Under `cargo test`, many tests run concurrently as
 //! threads inside a single OS process, and our codebase hits this race in two places:
 //!
@@ -25,7 +25,7 @@
 //!      `Command::new(&isolated_exe)` to run the destructive swap in isolation.
 //!    - Once the copy completes, even before `isolated_exe` ever starts (long before it
 //!      could enter or invoke [`self_replace`]), `Command::new(&isolated_exe)` can fail
-//!      to launch with `ETXTBSY`, causing flaky tests.
+//!      to launch with [`ETXTBSY`], causing flaky tests.
 //! 2. **Staging mock executables ([`HermeticExecContext::try_write_exec_file`]):**
 //!    - Integration tests in `r3bl_tui` (`package_manager`, `hermetic_exec_context`) and
 //!      `r3bl-cmdr` (`self_upgrade` `mock_toolchain`) write mock scripts or binaries
@@ -39,12 +39,12 @@
 //!
 //! # Underlying Root Cause
 //!
-//! Plain [`fs::copy`] and [`fs::write`] fail with `ETXTBSY` (`"Text file busy"`) under
+//! Plain [`fs::copy`] and [`fs::write`] fail with [`ETXTBSY`] (`"Text file busy"`) under
 //! multi-threaded `cargo test` because four Linux behaviors interact:
 //!
 //! 1. **The Linux `execve()` rule:** The kernel refuses to execute any file that *any*
 //!    process currently has open for writing (`inode->i_writecount > 0`), returning
-//!    `ETXTBSY`.
+//!    [`ETXTBSY`].
 //! 2. **Two-step process spawning (`fork()` then `execve()`):** On Linux, spawning any
 //!    command—even an unrelated parallel test running `Command::new("git")` or
 //!    `/bin/sh`—happens in two syscalls: `fork()` clones `cargo test` (and blindly copies
@@ -52,7 +52,7 @@
 //!    later does `Child B` call `execve()` to replace itself with the target binary.
 //! 3. **Why [`O_CLOEXEC`] does not close the gap:** Rust's `std::fs` automatically sets
 //!    [`O_CLOEXEC`] ("close on `execve()`") on every opened file, but Linux has no
-//!    `O_CLOFK` ("close on `fork()`") flag. `ETXTBSY` therefore happens **despite**
+//!    `O_CLOFK` ("close on `fork()`") flag. [`ETXTBSY`] therefore happens **despite**
 //!    [`O_CLOEXEC`]: during the microsecond window between `fork()` and `execve()`,
 //!    `Child B` accidentally holds every fd that was open in `cargo test` at the moment
 //!    of `fork()` until `Child B` finishes post-fork setup (`chdir`, pipes, signal masks)
@@ -69,7 +69,7 @@
 //!    - `Child B` is still in post-fork setup before `execve()`, so [`O_CLOEXEC`] has not
 //!      fired yet. `cargo test` holds zero writable fds, yet `Child B` still holds `fd
 //!      #76` (`inode->i_writecount == 1`), so `Child A`'s `execve()` fails with
-//!      `ETXTBSY`.
+//!      [`ETXTBSY`].
 //!
 //! ```text
 //! t = 0 us   Thread A (in cargo test):
@@ -100,22 +100,24 @@
 //!
 //! Upstream tracking:
 //! - [`rust-lang/rust#114554`]: `Command::spawn` on a newly written file racing with
-//!   itself (`ETXTBSY`) on Unix.
+//!   itself ([`ETXTBSY`]) on Unix.
 //! - [`golang/go#22315`]: Go counterpart for the same Linux multi-threaded `fork()` and
-//!   `ETXTBSY` kernel behavior.
+//!   [`ETXTBSY`] kernel behavior.
 //!
 //! # How Subprocess Isolation Solves It
 //!
-//! On Unix, [`try_copy_exec_file_via_subprocess`] and
-//! [`try_write_exec_file_via_subprocess`] never open `destination_file_path` for writing
+//! On Unix, [`try_copy_exec_file`] and
+//! [`try_write_exec_file`] never open `destination_file_path` for writing
 //! inside the multi-threaded parent process:
 //!
 //! 1. **Single-threaded writer subprocess:**
-//!    - [`try_copy_exec_file_via_subprocess`] runs POSIX `cp -pf -- <src> <dst>`.
-//!    - [`try_write_exec_file_via_subprocess`] runs `/bin/sh -c 'exec cat > "$1"' sh
-//!      <dst>` and streams `content_bytes` over `stdin` (`exec` replaces `/bin/sh` with
-//!      `cat` so no inner child process is forked, and passing `<dst>` via `argv` avoids
-//!      shell quoting pitfalls).
+//!    - [`try_copy_exec_file`] runs POSIX `/bin/cp -pf -- <src> <dst>`
+//!      (using the hardcoded canonical path so a mutated `PATH` cannot shadow it).
+//!    - [`try_write_exec_file`] runs `/bin/sh -c 'exec /bin/cat > "$1"'
+//!      try_write_exec_file <dst>` and streams `content_bytes` over `stdin` (`exec`
+//!      replaces `/bin/sh` with `/bin/cat` so no inner child process is forked, hardcoding
+//!      `/bin/cat` prevents `PATH` shadowing, and passing `<dst>` via `argv` avoids shell
+//!      quoting pitfalls).
 //!    - Because the writer subprocess is strictly single-threaded, no concurrent `fork()`
 //!      can ever inherit its writable fd for `destination_file_path`.
 //! 2. **Natural [`stdin`] pipe drain (write path):**
@@ -152,7 +154,7 @@
 //!              Command::new("/tmp/isolated_exe").output() -> execve() SUCCEEDS!
 //! ```
 //!
-//! This eliminates `ETXTBSY` at the root cause with zero `unsafe`, zero sleeps or
+//! This eliminates [`ETXTBSY`] at the root cause with zero `unsafe`, zero sleeps or
 //! retries, and zero filesystem-specific quirks (working across `tmpfs`, `ext4`, `btrfs`,
 //! `FUSE`, `NFS`, and containers). It protects every downstream caller automatically,
 //! including indirect `PATH` lookups and third-party `portable-pty` (`forkpty()`) spawns
@@ -163,7 +165,7 @@
 //! # Rejected Alternatives
 //!
 //! - **[`flock(2)`] read-only lock barrier (previously tried and empirically refuted):**
-//!   Reduced `ETXTBSY` dramatically (~6,600x in our fork-storm benchmark), yet still
+//!   Reduced [`ETXTBSY`] dramatically (~6,600x in our fork-storm benchmark), yet still
 //!   flaked under multi-core Linux CPU saturation. In Linux `fs/file_table.c`, `__fput()`
 //!   calls `locks_remove_file(file)` **before** `ima_file_free()`, `f_op->release()`, and
 //!   `put_write_access(inode)`. When `Child B` releases the `flock(2)` lock on CPU 2 and
@@ -183,6 +185,7 @@
 //!
 //! [`EOF`]: https://en.wikipedia.org/wiki/End-of-file
 //! [`ErrorKind::ExecutableFileBusy`]: std::io::ErrorKind::ExecutableFileBusy
+//! [`ETXTBSY`]: https://man7.org/linux/man-pages/man2/execve.2.html#ERRORS
 //! [`flock(2)`]: https://man7.org/linux/man-pages/man2/flock.2.html
 //! [`fs::copy`]: std::fs::copy
 //! [`fs::write`]: std::fs::write
@@ -195,13 +198,13 @@
 //! [`self_replace`]: https://docs.rs/self-replace
 //! [`stdin`]: std::io::stdin
 //! [`TempDir`]: crate::TempDir
-//! [`try_copy_exec_file_via_subprocess`]: crate::try_copy_exec_file_via_subprocess
-//! [`try_write_exec_file_via_subprocess`]: crate::try_write_exec_file_via_subprocess
+//! [`try_copy_exec_file`]: crate::try_copy_exec_file
+//! [`try_write_exec_file`]: crate::try_write_exec_file
 
 use std::{io, path::Path};
 
 /// Copies an executable file from `source_file_path` to `destination_file_path` so the
-/// caller can immediately spawn `destination_file_path` without hitting Unix `ETXTBSY`
+/// caller can immediately spawn `destination_file_path` without hitting Unix [`ETXTBSY`]
 /// ([`ErrorKind::ExecutableFileBusy`]).
 ///
 /// See the [module-level documentation] for the full root-cause analysis, kernel exit
@@ -209,23 +212,30 @@ use std::{io, path::Path};
 ///
 /// # Cross-Platform Behavior
 ///
-/// - 🐧 **Linux** & 🍎 **macOS**: Invokes POSIX `cp -pf --` (`-p` preserves executable
+/// - 🐧 **Linux** & 🍎 **macOS**: Invokes `/bin/cp -pf --` (`-p` preserves executable
 ///   mode bits, `-f` overwrites an existing destination, `--` terminates option parsing)
 ///   in a single-threaded subprocess so the parent never holds a writable descriptor to
 ///   `destination_file_path` and `inode->i_writecount == 0` is guaranteed when
-///   `waitpid()` returns.
+///   `waitpid()` returns. The canonical `/bin/cp` path is hardcoded so a mutated or
+///   corrupted `PATH` cannot shadow the system binary.
 /// - 🪟 **Windows**: Delegates directly to [`fs::copy`], as Windows does not use `fork()`
-///   and does not exhibit the Unix `ETXTBSY` fd-inheritance race.
+///   and does not exhibit the Unix [`ETXTBSY`] fd-inheritance race.
 ///
 /// # Errors
 ///
-/// Returns any [`io::Error`] produced while spawning `cp`, copying `source_file_path`, or
-/// preserving permissions (for example, when `source_file_path` does not exist).
+/// Returns any [`io::Error`] produced when `/bin/cp` exits non-zero on Unix or when
+/// [`fs::copy`] fails on Windows (for example, when `source_file_path` does not exist).
+///
+/// # Panics
+///
+/// On Unix, panics loudly if spawning `/bin/cp` fails (for example, on non-FHS systems
+/// such as NixOS or minimal containers where `/bin/cp` does not exist).
 ///
 /// [`ErrorKind::ExecutableFileBusy`]: std::io::ErrorKind::ExecutableFileBusy
+/// [`ETXTBSY`]: https://man7.org/linux/man-pages/man2/execve.2.html#ERRORS
 /// [`fs::copy`]: std::fs::copy
 /// [module-level documentation]: mod@self
-pub fn try_copy_exec_file_via_subprocess(
+pub fn try_copy_exec_file(
     source_file_path: impl AsRef<Path>,
     destination_file_path: impl AsRef<Path>,
 ) -> io::Result<()> {
@@ -240,18 +250,21 @@ pub fn try_copy_exec_file_via_subprocess(
         //
         // Why this eliminates ETXTBSY: the multi-threaded parent never opens
         // `destination_file_path` for writing (so concurrent `fork()`s cannot inherit a
-        // writable fd), `cp` is single-threaded, and `.output()?` (`waitpid()`) only
+        // writable fd), `/bin/cp` is single-threaded, and `.output()` (`waitpid()`) only
         // returns after Linux `do_exit()` finishes `exit_files()` -> `__fput()` ->
         // `put_write_access(inode)` (`i_writecount == 0`).
-        let output = Command::new("cp")
+        let output = Command::new("/bin/cp")
             .args(["-pf", "--"])
             .arg(source_file_path.as_ref())
             .arg(destination_file_path.as_ref())
-            .output()?;
+            .output()
+            .unwrap_or_else(|err| {
+                panic!("failed to spawn `/bin/cp` (required Unix system binary): {err}")
+            });
 
         if !output.status.success() {
             return Err(io::Error::other(format!(
-                "cp failed ({}): {}",
+                "/bin/cp failed ({}): {}",
                 output.status,
                 String::from_utf8_lossy(&output.stderr).trim()
             )));
@@ -268,7 +281,7 @@ pub fn try_copy_exec_file_via_subprocess(
 }
 
 /// Writes executable `content_bytes` to `destination_file_path` so the caller can
-/// immediately spawn `destination_file_path` without hitting Unix `ETXTBSY`
+/// immediately spawn `destination_file_path` without hitting Unix [`ETXTBSY`]
 /// ([`ErrorKind::ExecutableFileBusy`]).
 ///
 /// See the [module-level documentation] for the full root-cause analysis, kernel exit
@@ -280,8 +293,10 @@ pub fn try_copy_exec_file_via_subprocess(
 /// # Cross-Platform Behavior
 ///
 /// - 🐧 **Linux** & 🍎 **macOS**: Streams `content_bytes` over [`stdin`] into a
-///   single-threaded `/bin/sh -c 'exec cat > "$1"'` subprocess so the parent never holds
-///   a writable descriptor to `destination_file_path`.
+///   single-threaded `/bin/sh -c 'exec /bin/cat > "$1"' try_write_exec_file <dst>`
+///   subprocess so the parent never holds a writable descriptor to
+///   `destination_file_path`. Both `/bin/sh` and `/bin/cat` are hardcoded so a mutated
+///   `PATH` cannot shadow them.
 /// - 🪟 **Windows**: Delegates directly to [`fs::write`].
 ///
 /// # Errors
@@ -291,11 +306,12 @@ pub fn try_copy_exec_file_via_subprocess(
 /// exist or the destination is a directory).
 ///
 /// [`ErrorKind::ExecutableFileBusy`]: std::io::ErrorKind::ExecutableFileBusy
+/// [`ETXTBSY`]: https://man7.org/linux/man-pages/man2/execve.2.html#ERRORS
 /// [`fs::write`]: std::fs::write
 /// [`stdin`]: std::io::stdin
 /// [`try_set_file_executable`]: crate::try_set_file_executable
 /// [module-level documentation]: mod@self
-pub fn try_write_exec_file_via_subprocess(
+pub fn try_write_exec_file(
     destination_file_path: impl AsRef<Path>,
     content_bytes: impl AsRef<[u8]>,
 ) -> io::Result<()> {
@@ -305,12 +321,21 @@ pub fn try_write_exec_file_via_subprocess(
                   process::{Command, Stdio}};
 
         let mut child = Command::new("/bin/sh")
-            .args(["-c", r#"exec cat > "$1""#, "sh"])
+            .args([
+                "-c",
+                r#"exec /bin/cat > "$1""#,
+                // Assigned to `$0` (command name shown in `/bin/sh` error messages) so
+                // `destination_file_path` lands in `$1`.
+                "try_write_exec_file",
+            ])
             .arg(destination_file_path.as_ref())
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
-            .spawn()?;
+            .spawn()
+            .map_err(|err| {
+                io::Error::new(err.kind(), format!("failed to spawn `/bin/sh`: {err}"))
+            })?;
 
         // Write all bytes and drop stdin immediately so `cat` observes EOF. Ignore
         // `BrokenPipe` because `/bin/sh` exits before reading stdin if opening `"$1"`
@@ -331,7 +356,7 @@ pub fn try_write_exec_file_via_subprocess(
         let output = child.wait_with_output()?;
         if !output.status.success() {
             return Err(io::Error::other(format!(
-                "subprocess exec-file write failed ({}): {}",
+                "try_write_exec_file subprocess failed ({}): {}",
                 output.status,
                 String::from_utf8_lossy(&output.stderr).trim()
             )));
@@ -349,10 +374,10 @@ pub fn try_write_exec_file_via_subprocess(
 mod tests {
     use super::*;
     use crate::{try_create_temp_dir, try_set_file_executable};
-    use std::fs;
+    use std::{assert_matches, fs};
 
     #[test]
-    fn test_try_copy_exec_file_via_subprocess() {
+    fn test_try_copy_exec_file() {
         let root = try_create_temp_dir().expect("create temp dir");
         let source_file = root.try_join("source_script.sh").expect("valid child");
         let destination_file = root.try_join("copied_script.sh").expect("valid child");
@@ -361,7 +386,7 @@ mod tests {
         fs::write(&source_file, payload).expect("write source");
         try_set_file_executable(&source_file).expect("chmod source");
 
-        try_copy_exec_file_via_subprocess(&source_file, &destination_file)
+        try_copy_exec_file(&source_file, &destination_file)
             .expect("copy executable via subprocess");
 
         assert_eq!(fs::read(&destination_file).expect("read dst"), payload);
@@ -385,16 +410,25 @@ mod tests {
         // Missing source file must return an error.
         let missing_src = root.try_join("does_not_exist.sh").expect("valid child");
         let unused_dst = root.try_join("unused_dst.sh").expect("valid child");
-        assert!(try_copy_exec_file_via_subprocess(&missing_src, &unused_dst).is_err());
+        let result = try_copy_exec_file(&missing_src, &unused_dst);
+        #[cfg(unix)]
+        assert_matches!(
+            result,
+            Err(err)
+                if err.kind() == io::ErrorKind::Other
+                    && err.to_string().starts_with("/bin/cp failed")
+        );
+        #[cfg(not(unix))]
+        assert_matches!(result, Err(err) if err.kind() == io::ErrorKind::NotFound);
     }
 
     #[test]
-    fn test_try_write_exec_file_via_subprocess() {
+    fn test_try_write_exec_file() {
         let root = try_create_temp_dir().expect("create temp dir");
         let destination_file = root.try_join("written_script.sh").expect("valid child");
         let payload = b"#!/bin/sh\necho written-ok\n";
 
-        try_write_exec_file_via_subprocess(&destination_file, payload)
+        try_write_exec_file(&destination_file, payload)
             .expect("write executable via subprocess");
         try_set_file_executable(&destination_file).expect("chmod dst");
 
@@ -413,16 +447,30 @@ mod tests {
         let missing_dir_dst = root
             .try_join("missing_parent/script.sh")
             .expect("valid child");
-        assert!(try_write_exec_file_via_subprocess(&missing_dir_dst, payload).is_err());
+        let result = try_write_exec_file(&missing_dir_dst, payload);
+        #[cfg(unix)]
+        assert_matches!(
+            result,
+            Err(err)
+                if err.kind() == io::ErrorKind::Other
+                    && err
+                        .to_string()
+                        .starts_with("try_write_exec_file subprocess failed")
+        );
+        #[cfg(not(unix))]
+        assert_matches!(result, Err(err) if err.kind() == io::ErrorKind::NotFound);
     }
 
     /// High-contention Unix stress test: hammers `fork()`/`execve()` from background
     /// threads in the same process while worker threads repeatedly copy and write 64 KiB
-    /// scripts via [`try_copy_exec_file_via_subprocess`] and
-    /// [`try_write_exec_file_via_subprocess`] and immediately execute them.
+    /// scripts via [`try_copy_exec_file`] and
+    /// [`try_write_exec_file`] and immediately execute them.
     ///
     /// Without subprocess isolation, plain `fs::copy` and `fs::write` reliably hit
-    /// `ETXTBSY` (`ErrorKind::ExecutableFileBusy`) under this storm on Linux.
+    /// [`ETXTBSY`] ([`ErrorKind::ExecutableFileBusy`]) under this storm on Linux.
+    ///
+    /// [`ErrorKind::ExecutableFileBusy`]: std::io::ErrorKind::ExecutableFileBusy
+    /// [`ETXTBSY`]: https://man7.org/linux/man-pages/man2/execve.2.html#ERRORS
     #[cfg(unix)]
     #[test]
     fn test_subprocess_prevents_etxtbsy_under_concurrent_fork_storm() {
@@ -497,13 +545,13 @@ mod tests {
                 thread::spawn(move || {
                     for iter in 0..ITERATIONS_PER_WORKER {
                         let copied = dir.join(format!("copied_{tid}_{iter}.sh"));
-                        try_copy_exec_file_via_subprocess(&src, &copied)
+                        try_copy_exec_file(&src, &copied)
                             .expect("copy executable via subprocess");
                         assert_exec_outputs_ok(&copied, "copied", tid, iter);
                         fs::remove_file(&copied).expect("remove copied executable");
 
                         let written = dir.join(format!("written_{tid}_{iter}.sh"));
-                        try_write_exec_file_via_subprocess(&written, bytes.as_slice())
+                        try_write_exec_file(&written, bytes.as_slice())
                             .expect("write executable via subprocess");
                         try_set_file_executable(&written)
                             .expect("chmod written executable");
