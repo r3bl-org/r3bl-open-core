@@ -42,10 +42,9 @@ Before proposing any changes or writing a task file, gather context on the probl
 ### Step 2: Design Doc (Task File Creation)
 
 Create the task file under `task/task_issue_<id>_fix.md` or `task/task_<snake_case>.md`
-(if including a table of contents, use `<!-- BEGIN mktoc -->` / `<!-- END mktoc -->`
-markers and run `mktoc <file>`, followed by `prettier --write <file>`). Create a new git
-branch for this task, push it, and open a Draft PR using `gh pr create --draft --fill` to
-track the work.
+(do NOT add a `mktoc` / `doctoc` table of contents; format with
+`prettier --write <file>`). Create a new git branch for this task, push it, and open a
+Draft PR using `gh pr create --draft --fill` to track the work.
 
 > [!TIP] If creating a linked git worktree for the task, always use relative paths (or set
 > `git config --global worktree.useRelativePaths true`) so the worktree remains portable
@@ -56,9 +55,12 @@ track the work.
 > ```
 
 Instead of a simple todo list, format this task file as a **Design Document** with the
-following sections. Keep all headings short and meaningful (2-5 words) so the document and
-its `mktoc` table of contents stay readable, placing any extra detail or type lists into
-the first sentence immediately following the heading:
+following sections. Make the first line plain text (`Task: <Short Name>`, NOT a `#`
+Heading 1) so `#` (`H1`) through `######` (`H6`) remain available for the body sections
+(`# 1. Overview`, `# 2. Problem Space & Constraints`, ..., `# 5. Implementation Plan`, and
+`## Phase 1: ...`). Keep all headings short and meaningful (2-5 words) so the document
+stays readable, placing any extra detail or type lists into the first sentence immediately
+following the heading:
 
 #### 1. Overview
 

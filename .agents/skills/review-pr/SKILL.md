@@ -22,14 +22,14 @@ When triggered, you MUST follow these exact steps:
 2. **Task File Generation (No Source Code Edits)**
     - Create a new markdown task file at `task/task_pr_<number>_fix.md` with exact Rust
       struct/trait definitions and target file paths.
-    - Keep all headings short and meaningful (2-5 words) so the document and its `mktoc`
-      table of contents stay readable; move any extra detail into the first sentence
-      following the heading.
+    - Make the first line plain text (never a `#` Heading 1) so `#` through `######`
+      remain available for body sections.
+    - Keep all headings short and meaningful (2-5 words) so the document stays readable;
+      move any extra detail into the first sentence following the heading.
+    - Do NOT add a table of contents (`mktoc` or `doctoc`) to the task file.
     - The file MUST follow the template structure below, organizing the PR into distinct,
       actionable chunks (phases/headings).
 3. **Format, Present & Execute**
-    - If the file includes `<!-- BEGIN mktoc -->` / `<!-- END mktoc -->` markers, run
-      `mktoc task/task_pr_<number>_fix.md`.
     - Automatically run `prettier --write task/task_pr_<number>_fix.md` to format the new
       file.
     - Run `antigravity-ide task/task_pr_<number>_fix.md` to open the file for the user.

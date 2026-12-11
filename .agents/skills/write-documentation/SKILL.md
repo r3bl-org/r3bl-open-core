@@ -3,9 +3,9 @@ name: write-documentation
 description: >-
     Write and format Rust documentation correctly. Apply proactively when writing code
     with rustdoc comments (//! or ///). Covers voice & tone, prose style (opening lines,
-    explicit subjects, verb tense), structure (inverted pyramid), intra-doc links
-    (crate:: paths, reference-style), constant conventions (binary/byte literal/decimal),
-    and formatting (cargo rustdoc-fmt). Also use retroactively via /fix-intradoc-links,
+    explicit subjects, verb tense), structure (inverted pyramid), intra-doc links (crate::
+    paths, reference-style), constant conventions (binary/byte literal/decimal), and
+    formatting (cargo rustdoc-fmt). Also use retroactively via /fix-intradoc-links,
     /fix-comments, or /fix-md-tables commands.
 ---
 
@@ -47,7 +47,7 @@ Write and review rustdocs in **two distinct layers**, in this exact order:
    and section headings in the style of the Rust standard library (`std::fs::File`,
    `std::process::Command`, `std::vec::Vec`, `std::sync::MutexGuard`):
     - Open with a crisp, separate 1-sentence summary paragraph describing what the item
-      *is* (or *does* for methods and functions).
+      _is_ (or _does_ for methods and functions).
     - Follow with calm, plain declarative sentences using explicit subjects (avoid dense
       parenthetical run-ons in summary lines).
     - Document drop, ownership, and lifecycle behavior clearly.
@@ -743,11 +743,12 @@ expectations.
 
 Keep headings in both rustdoc (`//!`, `///`) and Markdown files (`task/*.md`, `docs/*.md`)
 short and meaningful (typically 2-5 words). Overly long headings clutter the `cargo doc`
-sidebar and `mktoc` table of contents. Put parenthetical lists, type combinations, or
-extra context into the first sentence immediately following the heading.
+sidebar and IDE outline (note: never insert `mktoc`/`doctoc` TOC blocks in `.md` task or
+doc files, as they waste tokens). Put parenthetical lists, type combinations, or extra
+context into the first sentence immediately following the heading.
 
 ```markdown
-<!-- ❌ Bad: Overly long heading that bloats the TOC and sidebar -->
+<!-- ❌ Bad: Overly long heading that bloats the outline and sidebar -->
 
 ### Algorithm 1: Session / Thread Completion to Future (`StdThreadRunner::run_async` + `ThreadJoinFuture<T>`)
 
@@ -1482,9 +1483,8 @@ Before committing documentation:
 - [ ] High-level concepts at module/trait level (inverted pyramid)
 - [ ] All links use reference-style with `crate::` paths
 - [ ] All link definitions at bottom of comment blocks
-- [ ] Link definitions > 90 chars use short explicit labels
-      (``[`LongSymbol`][alias]`` -> ``[alias]: crate::...``) so each definition stays on
-      one line
+- [ ] Link definitions > 90 chars use short explicit labels (``[`LongSymbol`][alias]`` ->
+      `[alias]: crate::...`) so each definition stays on one line
 - [ ] Constants use binary/byte literal/decimal (not hex)
 - [ ] Hex shown in comments for cross-reference
 - [ ] ANSI constants follow [Standardized Doc Template]

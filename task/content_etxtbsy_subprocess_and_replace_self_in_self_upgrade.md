@@ -1,38 +1,17 @@
 # Task: Eliminating Linux `ETXTBSY` Races with Subprocess Isolation When Testing `self_replace` and Staging Executables
 
-<!-- BEGIN mktoc -->
-
-- [Task: Eliminating Linux `ETXTBSY` Races with Subprocess Isolation When Testing `self_replace` and Staging Executables](#task-eliminating-linux-etxtbsy-races-with-subprocess-isolation-when-testing-self_replace-and-staging-executables)
-- [Overview](#overview)
-    - [Companion Tutorials & Tasks](#companion-tutorials--tasks)
-    - [Narrative Arc](#narrative-arc)
-    - [Tone & Style Rules](#tone--style-rules)
-    - [Workspace Crate Showcase](#workspace-crate-showcase)
-- [Tutorial Blueprint](#tutorial-blueprint)
-    - [Section 1: Real-World Origin](#section-1-real-world-origin)
-    - [Section 2: Problem Domain](#section-2-problem-domain)
-    - [Section 3: Mental Model](#section-3-mental-model)
-    - [Section 4: Solution Patterns](#section-4-solution-patterns)
-    - [Section 5: Decision Reference (Graveyard of Rejected Strategies)](#section-5-decision-reference-graveyard-of-rejected-strategies)
-- [Implementation Plan](#implementation-plan)
-    - [Phase 1: Blueprint & Narrative Alignment](#phase-1-blueprint--narrative-alignment)
-    - [Phase 2: Draft & Verify Tutorial](#phase-2-draft--verify-tutorial)
-    - [Phase 3: Community Publicity](#phase-3-community-publicity)
-    - [Phase 4: YouTube Video Companion](#phase-4-youtube-video-companion)
-
-<!-- END mktoc -->
-
 ## Overview
 
 This task file contains the blueprint and authoring instructions for generating a
 [developerlife.com](https://developerlife.com) tutorial on two tightly connected systems
 engineering problems in Rust: safely testing destructive in-place binary replacement
-([`self_replace`](https://docs.rs/self-replace)) via subprocess isolation, and
-eliminating the notorious Linux `ETXTBSY` (`"Text file busy"`) `fork()`/`execve()` race
-using single-threaded subprocess file creation with zero `unsafe`, zero sleeps, and zero
-retry loops (plus the empirical war story of why an initially promising
-[`flock(2)`](https://man7.org/linux/man-pages/man2/flock.2.html) barrier failed under
-multi-core stress testing due to Linux `__fput()` teardown ordering).
+([`self_replace`](https://docs.rs/self-replace)) via subprocess isolation, and eliminating
+both directions of the notorious Linux `ETXTBSY` (`"Text file busy"`) race (`fork()` fd
+inheritance and live-ELF `MAP_DENYWRITE` overwrites) using single-threaded `/bin/cp`
+subprocess isolation plus atomic same-mount sibling staging (`std::fs::rename`), with zero
+`unsafe`, zero sleeps, and zero retry loops (plus the empirical war story of why an
+initially promising [`flock(2)`](https://man7.org/linux/man-pages/man2/flock.2.html)
+barrier failed under multi-core stress testing due to Linux `__fput()` teardown ordering).
 
 **Real-World Origin:** Anchor the tutorial in our firsthand experience building and
 testing the shared self-upgrade engine and hermetic execution harness in
@@ -44,18 +23,20 @@ into a disposable `TempDir` and immediately spawning it) solved binary isolation
 immediately exposed intermittent Linux `ETXTBSY` launch failures under parallel
 `cargo test`. The exact same kernel race also surfaced whenever `r3bl_tui`'s
 `HermeticExecContext::try_write_exec_file` staged mock CLI binaries (`cargo`, `rustup`,
-`sudo`) into a temporary `PATH` directory and ran them right away.
+`sudo`) into a temporary `PATH` directory and ran or overwrote them right away.
 
 Our first fix (`std::fs::File::lock()` / `flock(2)` read-only lock draining) looked
 airtight on paper and reduced failures by ~6,600x. When we built an adversarial
 `fork()`-storm stress test to verify it under real multi-core Linux CPU saturation,
 however, `flock(2)` still flaked because Linux's `fs/file_table.c` `__fput()` releases
 `flock(2)` locks (`locks_remove_file()`) **before** calling `put_write_access(inode)`!
-Moving writable executable creation into a single-threaded Unix helper subprocess
-(`tui/src/core/script/exec_file_subprocess.rs`) leverages Linux `kernel/exit.c`
-`do_exit()` ordering (`exit_files()` -> `__fput()` -> `put_write_access(inode)` before
-`exit_notify()` wakes `waitpid()`) and passed **50,000+ adversarial spawns and full
-cross-platform Linux/macOS/Windows fleet runs with 0 `ETXTBSY` failures**.
+Moving destination inode creation into a single-threaded `/bin/cp -pf --` subprocess
+targeting a same-mount sibling `.tmp` file (`tui/src/core/script/exec_file.rs`) and
+publishing via atomic `std::fs::rename` leverages Linux `kernel/exit.c` `do_exit()`
+ordering (`exit_files()` -> `__fput()` -> `put_write_access(inode)` before `exit_notify()`
+wakes `waitpid()`), protects against reverse `ETXTBSY` (`MAP_DENYWRITE`) on live ELF
+overwrites, and passes our canary-verified true-`fork()` storm, live-ELF overwrite, and
+concurrent same-path contention stress suite with **0 failures**.
 
 **Target Audience:** Intermediate-to-advanced Rust and systems programmers who write
 integration tests that copy or generate executables, build self-updating CLI binaries,
@@ -64,12 +45,15 @@ under multi-threaded runtimes and `cargo test`.
 
 **YouTube Video Companion Potential:** This tutorial is an especially strong candidate to
 adapt into a companion **YouTube video**. It has an immediate visual hook (running a
-zero-dependency Rust reproducer in the terminal that explodes with `ETXTBSY` 66/400 times
-in 0.11 seconds), a dramatic real-world engineering plot twist (building a clever
+zero-dependency Rust true-`fork()` reproducer in the terminal that proves plain
+`fs::copy`, `fs::write`, and even `fs::write(tmp) + fs::rename` all blow up with `ETXTBSY`
+/ `os error 26`), a dramatic real-world engineering plot twist (building a clever
 `flock(2)` drain, stress-testing it, and catching Linux `__fput()` releasing the lock
-before `put_write_access(inode)`!), and a deeply satisfying payoff (isolating writes in a
-single-threaded subprocess backed by `do_exit()` ordering and watching 100/100 storm runs
-= 40,000 spawns pass with 0 failures). See
+before `put_write_access(inode)`, plus catching `posix_spawnp` bypassing `fork()` when
+`.current_dir()` is used on modern `glibc`), and a deeply satisfying payoff (combining
+`/bin/cp -pf --` sibling staging with atomic `std::fs::rename` backed by `do_exit()`
+ordering, passing forward-`ETXTBSY`, live-ELF `MAP_DENYWRITE` overwrites, and concurrent
+same-path contention with 0 failures). See
 [Phase 4: YouTube Video Companion](#phase-4-youtube-video-companion) below.
 
 ### Companion Tutorials & Tasks
@@ -97,38 +81,43 @@ testing and Linux kernel lessons from `r3bl_tui` and `r3bl-cmdr`:
        Cross-platform test hardening across Linux, macOS, and Windows
        (`HermeticExecContext`, isolated `self_replace` subprocess tests, and Phase 16
        subprocess-isolated executable staging).
-    3. `tui/src/core/script/exec_file_subprocess.rs`: Canonical subprocess-isolated
-       implementation (`try_copy_exec_file_via_subprocess`,
-       `try_write_exec_file_via_subprocess`, and
-       `test_subprocess_prevents_etxtbsy_under_concurrent_fork_storm`).
-    4. `cmdr/src/self_upgrade/upgrade/swap.rs`: Production `try_apply_extracted_binaries`
+    3. [`task/task_harden_exec_file_etxtbsy.md`](task_harden_exec_file_etxtbsy.md): Atomic
+       sibling staging, fallible spawn handling, and canary-verified contention suite.
+    4. `tui/src/core/script/exec_file.rs`: Canonical subprocess-isolated implementation
+       (`SiblingTempFileGuard`, `try_copy_exec_file`, `try_write_exec_file`, `ForkStorm`,
+       `test_fork_storm_canary_triggers_etxtbsy_with_unhardened_std_fs`,
+       `test_subprocess_prevents_forward_etxtbsy_under_verified_fork_storm`,
+       `test_atomic_overwrite_of_running_elf_prevents_reverse_etxtbsy`, and
+       `test_concurrent_same_path_overwrites_and_executions_never_flake`).
+    5. `cmdr/src/self_upgrade/upgrade/swap.rs`: Production `try_apply_extracted_binaries`
        invoking `self_replace::self_replace` and atomic sibling-binary replacement.
-    5. `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_happy_paths.rs`
+    6. `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_happy_paths.rs`
        & `self_replace_unhappy_paths.rs`: Coordinator/Worker subprocess isolation tests
        with fork-bomb recursion guards.
-    6. `tui/src/core/script/hermetic_exec_context/context.rs`:
+    7. `tui/src/core/script/hermetic_exec_context/context.rs`:
        `HermeticExecContext::try_write_exec_file` staging mock executables via
-       `try_write_exec_file_via_subprocess`.
+       `try_write_exec_file`.
 
 ### Narrative Arc
 
 Follow a five-stage progression where the Coordinator/Worker isolation pattern, the Linux
-`fork()`/`O_CLOEXEC` root cause, the single-threaded subprocess fix, and the graveyard of
-rejected strategies (including our empirical `flock(2)` post-mortem) emerge organically
+`fork()`/`O_CLOEXEC` and `MAP_DENYWRITE` root causes, the `/bin/cp` + `std::fs::rename`
+atomic sibling-staging fix, and the graveyard of rejected strategies (including our
+empirical `flock(2)`, `write + mv`, and direct `/bin/cp` post-mortems) emerge organically
 from real `cargo test` failure modes rather than abstract syscall trivia:
 
 ```text
-┌──────────────────────┐    ┌──────────────────────┐    ┌──────────────────────┐
-│ 1. Real-World Origin │───►│  2. Problem Domain   │───►│   3. Mental Model    │
-│ (Testing self_replace│    │ (Subprocess isolation│    │ (Single-threaded     │
-│  & hermetic mocks)   │    │  + Linux ETXTBSY)    │    │  child + do_exit())  │
-└──────────────────────┘    └──────────────────────┘    └──────────┬───────────┘
-                                                                   │
-                            ┌──────────────────────┐    ┌──────────▼───────────┐
-                            │ 5. Decision Reference│◄───│ 4. Solution Patterns │
-                            │ (Graveyard: flock(2) │    │ (cp/sh+cat, swap     │
-                            │  __fput bug & matrix)│    │  isolation, storm)   │
-                            └──────────────────────┘    └──────────────────────┘
+┌──────────────────────┐    ┌──────────────────────┐    ┌────────────────────────┐
+│ 1. Real-World Origin │───►│  2. Problem Domain   │───►│    3. Mental Model     │
+│ (Testing self_replace│    │ (Subprocess isolation│    │ (/bin/cp + rename(2)   │
+│  & hermetic mocks)   │    │  + fwd/rev ETXTBSY)  │    │  + do_exit() ordering) │
+└──────────────────────┘    └──────────────────────┘    └───────────┬────────────┘
+                                                                    │
+                            ┌──────────────────────┐    ┌───────────▼────────────┐
+                            │ 5. Decision Reference│◄───│  4. Solution Patterns  │
+                            │ (Graveyard: flock,   │    │ (Sibling staging, swap,│
+                            │  mv, direct cp)      │    │  true-fork() canary)   │
+                            └──────────────────────┘    └────────────────────────┘
 ```
 
 ### Tone & Style Rules
@@ -163,8 +152,7 @@ discover all five workspace crates:
 - **`r3bl_tui`** (Library):
     - **Role:** Async TUI/CLI engine, process & `PTY` orchestration, hermetic execution
       contexts (`HermeticExecContext`), subprocess-isolated executable staging primitives
-      (`tui/src/core/script/exec_file_subprocess.rs`), HTTP/git scripting, and zero-copy
-      gap buffer.
+      (`tui/src/core/script/exec_file.rs`), HTTP/git scripting, and zero-copy gap buffer.
     - **Links:** [GitHub](https://github.com/r3bl-org/r3bl-open-core/tree/main/tui) ·
       [crates.io](https://crates.io/crates/r3bl_tui) · [docs.rs](https://docs.rs/r3bl_tui)
 - **`r3bl-cmdr`** (Library + Binaries: `giti`, `edi`, `env-source`):
@@ -221,7 +209,7 @@ discover all five workspace crates:
   `ErrorKind::ExecutableFileBusy` (`ETXTBSY`, `"Text file busy"`) before `isolated_exe`
   ever executed a single instruction (long before `self_replace` was even reached).
 - **Introduce the `r3bl-open-core` Crate Map:** Present the five-crate showcase with
-  direct links to `tui/src/core/script/exec_file_subprocess.rs` and `cmdr/src/self_upgrade/`.
+  direct links to `tui/src/core/script/exec_file.rs` and `cmdr/src/self_upgrade/`.
 
 ### Section 2: Problem Domain
 
@@ -242,112 +230,183 @@ architecture and the exact Linux kernel race:
     - Explain the fork-bomb hazard if the worker accidentally invokes the coordinator
       directly without returning early, and how the explicit recursion-guard `assert!`
       prevents `/tmp` copy storms.
-2. **Challenge 2: Why Copying or Writing an Executable Races with `fork()` on Linux
-   (`ETXTBSY`):**
+2. **Challenge 2: Why Copying, Writing, or Overwriting an Executable Races on Linux
+   (Forward & Reverse `ETXTBSY`):**
     - **Multi-threaded `cargo test` architecture:** All tests in a test binary run
       concurrently as threads inside one OS process, sharing one file descriptor table.
-    - **Plain `fs::copy` / `fs::write` returns too early:** Rust's `std::fs` opens the
-      destination for writing with `O_CLOEXEC`, writes bytes, closes the parent's fd, and
-      returns immediately.
-    - **Why `O_CLOEXEC` is not enough:** Linux has no `O_CLOFK` ("close-on-`fork`") flag;
-      [`O_CLOEXEC`](https://linuxvox.com/blog/when-should-i-use-o-cloexec-when-i-open-file-in-linux/)
-      fires only when a child reaches `execve()`.
-    - **Why an unrelated `Child B` accidentally holds our writable fd:** Explain the
-      three-step quirk from `tui/src/core/script/exec_file_subprocess.rs` (another test
-      thread spawns `git status` or `/bin/sh`; `fork()` blindly copies every open fd in
-      `cargo test`, including our writable `fd #7`, into `Child B`; `Child B` keeps
-      `fd #7` open during post-fork setup until its own `execve()` fires `O_CLOEXEC`).
-    - **Microsecond Race Timeline (ASCII Diagram):** Reproduce and explain the exact
-      `t = 0 us` through `t = 30 us` timeline from
-      `tui/src/core/script/exec_file_subprocess.rs` showing Thread A (`fs::copy`), Thread
-      B (`Command::new("/bin/sh").spawn()`), Child B holding writable `fd #7`, Child A
-      hitting `ETXTBSY` at `t = 16 us`, and Child B's `execve()` closing `fd #7` 14 us
-      too late.
+    - **Forward `ETXTBSY` (`inode->i_writecount > 0` via `fork()` fd inheritance):**
+        - **Plain `fs::copy` / `fs::write` returns too early:** Rust's `std::fs` opens the
+          destination for writing with `O_CLOEXEC`, writes bytes, closes the parent's fd,
+          and returns immediately.
+        - **Why `O_CLOEXEC` is not enough:** Linux has no `O_CLOFK` ("close-on-`fork`")
+          flag;
+          [`O_CLOEXEC`](https://linuxvox.com/blog/when-should-i-use-o-cloexec-when-i-open-file-in-linux/)
+          fires only when a child reaches `execve()`.
+        - **Why an unrelated `Child B` accidentally holds our writable fd:** Explain the
+          three-step quirk from `tui/src/core/script/exec_file.rs` (another test thread
+          spawns a bare program with a custom `PATH` or calls `portable-pty` `forkpty()`;
+          `fork()` blindly copies every open fd in `cargo test`, including our writable
+          `fd #76`, into `Child B`; `Child B` keeps `fd #76` open during post-fork setup
+          and `PATH` traversal until its own `execve()` fires `O_CLOEXEC`).
+        - **Microsecond Race Timeline (ASCII Diagram):** Reproduce and explain the exact
+          `t = 0 us` through `t = 30 us` timeline from `tui/src/core/script/exec_file.rs`
+          showing Thread A (`fs::copy`), Thread B (`Command::new("sh").spawn()`), Child B
+          holding writable `fd #76`, Child A hitting `ETXTBSY` at `t = 16 us`, and Child
+          B's `execve()` closing `fd #76` 14 us too late.
+    - **Reverse `ETXTBSY` (`inode->i_writecount < 0`, `MAP_DENYWRITE`) & torn
+      overwrites:**
+        - When Linux executes a native ELF binary, `fs/binfmt_elf.c` maps it with
+          `MAP_DENYWRITE` (decrementing `inode->i_writecount < 0`). Any in-place
+          `O_WRONLY | O_TRUNC` open on that actively executing binary fails with `ETXTBSY`
+          in the reverse direction.
+        - Even for `#!` scripts, overwriting an existing executable directly in place
+          (including direct `/bin/cp -pf -- <src> <dst>`) truncates or
+          unlinks-and-recreates `<dst>` non-atomically, exposing `ENOENT`, half-written
+          scripts (`ENOEXEC` or torn output), or `0o644` `EACCES` permission windows to
+          concurrent executors.
     - **Upstream Ecosystem Context & Reference Links:** Cite
       [`rust-lang/rust#114554`](https://github.com/rust-lang/rust/issues/114554) and
       [`golang/go#22315`](https://github.com/golang/go/issues/22315) to show this is a
       well-known Linux kernel + multi-threaded runtime interaction across languages, along
-      with [`O_CLOEXEC`](https://linuxvox.com/blog/when-should-i-use-o-cloexec-when-i-open-file-in-linux/)
+      with
+      [`O_CLOEXEC`](https://linuxvox.com/blog/when-should-i-use-o-cloexec-when-i-open-file-in-linux/)
       and [`self_replace`](https://docs.rs/self-replace).
-    - **Contrived Minimal Reproducer (Trigger `ETXTBSY` Immediately on Linux):** Include a
+    - **Contrived Minimal Reproducer (True-`fork()` Canary on Modern Linux):** Include a
       self-contained, zero-dependency `std`-only Rust snippet (`src/main.rs`) modeled on
-      our real benchmark:
-        - Spawn 8 background threads hammering `Command::new("/bin/sh").args(["-c", ":"])`
-          with `.current_dir(...)` (simulating concurrent `cargo test` threads calling
-          `fork()` + post-fork `chdir` + `execve()`).
-        - Concurrently run 4 writer threads × 50 iterations writing and copying a ~64 KiB
-          shell script via plain `fs::copy` / `fs::write` and immediately executing it.
-        - Cite our real empirical Linux measurement: **66/400 spawns (16.5%: 39/200 copy,
-          27/200 write) hit `ErrorKind::ExecutableFileBusy` (`os error 26`) in 0.11s**!
-        - Reuse this exact same reproducer in Subsection 4.1 (swapping in subprocess
-          isolation) and Section 5 (showing how `flock(2)` still cracked under full
-          16-core saturation).
+      our `ForkStorm` canary (`tui/src/core/script/exec_file.rs`):
+        - Explain the critical `posix_spawnp` trap:
+          `Command::new("/bin/sh").current_dir(&cwd)` no longer calls `fork()` on modern
+          Linux (`glibc >= 2.29` / `musl`) because Rust's `std`
+          (`library/std/src/sys/process/unix/unix.rs`) resolves
+          `posix_spawn_file_actions_addchdir_np` and takes the `CLONE_VM | CLONE_VFORK`
+          fast path!
+        - Instead, spawn bare
+          `Command::new("sh").args(["-c", ":"]).env("PATH", &storm_path)` where
+          `storm_path` prepends dummy directories inside a `TempDir` before
+          `/usr/bin:/bin`, and maintain a FIFO `VecDeque<Child>` of batched in-flight
+          children across background threads. Because
+          `env_saw_path() && !program_is_path()` is true in `std`, Rust bypasses
+          `posix_spawnp` and executes **true `fork()`**, walking every dummy `PATH`
+          directory via `execve()` in `Child B` before `O_CLOEXEC` fires (matching real
+          `HermeticExecContext` `PATH` lookups).
+        - Concurrently run 8 worker threads writing/copying a `256 KiB` `#!` script via
+          all three unhardened `std::fs` strategies (`fs::copy`, `fs::write + chmod`, and
+          `fs::write(sibling_tmp) + chmod + fs::rename`) and immediately spawning it.
+        - Show how all three unhardened strategies reproduce
+          `ErrorKind::ExecutableFileBusy` (`os error 26`), proving both that the storm
+          triggers real kernel `ETXTBSY` and why in-process `write + rename/mv` fails
+          without `/bin/cp`.
+        - Also show the 10-line deterministic live-ELF reverse-`ETXTBSY` canary
+          (`cp /bin/sh`, spawn `-c "echo ready; read _ || true"`, wait for `"ready\n"`,
+          open for writing and catch `ExecutableFileBusy`).
+        - Reuse these exact same canaries in Subsection 4.1, Subsection 4.4, and
+          Section 5.
 
 ### Section 3: Mental Model
 
-Build a crystal-clear kernel mental model explaining _why_ single-threaded subprocess
-isolation makes `ETXTBSY` mathematically impossible with zero `unsafe` and zero retries:
+Build a crystal-clear kernel mental model explaining _why_ single-threaded `/bin/cp`
+subprocess isolation plus atomic same-mount `std::fs::rename` eliminates **both** forward
+and reverse `ETXTBSY` with zero `unsafe` and zero retries:
 
-1. **Eliminate Writable Fds from the Multi-Threaded Parent Entirely:**
-    - Any writable fd ever opened in the multi-threaded parent process can be inherited by
-      a concurrent `fork()`. Instead of trying to chase or drain inherited descriptors
-      after the fact, **never open `destination_file_path` for writing in the parent
-      process at all**.
-    - Delegate creation to a short-lived, strictly **single-threaded** child subprocess
-      (`cp -pf --` for copy; `/bin/sh -c 'exec cat > "$1"'` over `stdin` for write).
-      Because the child has only one thread, no concurrent `fork()` inside the child can
-      ever duplicate its writable fd.
-    - Note the `exec` optimization in `/bin/sh -c 'exec cat > "$1"'`: `exec` replaces
-      `/bin/sh` with `cat` in place without forking an inner grandchild, and passing the
-      destination path via positional argument `"$1"` avoids shell quoting pitfalls.
-2. **Natural `stdin` Pipe Drain on the Write Path:**
-    - If another thread in `cargo test` calls `fork()` while the parent still holds the
-      write end of the child's `stdin` pipe, `Child B` inherits only the pipe write end,
-      never `destination_file_path`. `cat` simply waits microseconds for `EOF` until
-      `Child B` crosses `execve()`, closes `destination_file_path`, and exits.
+1. **Break Inode Identity via Single-Threaded `/bin/cp -pf --` (`i_writecount == 0`):**
+    - Any writable fd ever opened to `<dst>`'s inode in the multi-threaded parent can be
+      inherited by a concurrent `fork()`. Even writing to a temp file in the parent
+      (`Inode A`) and calling `fs::rename(tmp, dst)` or `/bin/mv tmp dst` on the same
+      mount still hits forward `ETXTBSY`, because same-mount `rename(2)` moves **that
+      exact poisoned `Inode A`** onto `<dst>` while `Child B` holds a writable fd to it!
+    - Instead, `try_copy_exec_file` and `try_write_exec_file` delegate destination inode
+      creation to a short-lived, strictly **single-threaded** `/bin/cp -pf --` child
+      subprocess (hardcoding `/bin/cp` so a mutated `PATH` cannot shadow it) writing to a
+      collision-free sibling staging path on the same mount:
+      `.{file_name}.{random_id}.tmp`.
+    - For in-memory bytes (`try_write_exec_file`), stage `content_bytes` via `fs::write`
+      into an unexecuted temporary file inside a disposable `TempDir`
+      (`try_create_temp_dir`, combining `generate_friendly_strongly_random_id` with atomic
+      `fs::create_dir` and RAII drop cleanup), pre-apply `0o755` permissions via
+      `fs::set_permissions` (`chmod(2)`, zero fds), and delegate to `try_copy_exec_file`.
+      `/bin/cp -pf` opens the staging file read-only (`O_RDONLY`, unaffected by any forked
+      child) and mints a **brand-new `Inode B`** (`0o755`) at `<sibling_tmp>`.
+    - Contrast why staging + `/bin/cp` is cleaner and safer than streaming bytes over
+      `Stdio::piped()` into `/bin/sh -c 'exec /bin/cat > "$1"'`: it eliminates shell
+      spawning, `BrokenPipe` handling, and pipe write-end fd inheritance across concurrent
+      `fork()`s (which delays `EOF` on Linux and risks permanent `EOF` hangs on macOS,
+      where Darwin lacks atomic `pipe2(O_CLOEXEC)`).
+2. **Swap the Directory Entry Atomically via In-Process `std::fs::rename` (Zero Fds):**
+    - Once `/bin/cp` exits, `<sibling_tmp>` (`Inode B`, `i_writecount == 0`, already
+      `0o755`) lives in the exact same directory and mount as `<dst>`.
+    - Calling `std::fs::rename(&sibling_tmp, &dst)` executes a single in-process
+      `rename(2)` VFS metadata syscall opening **zero file descriptors** (nothing for a
+      concurrent `fork()` to inherit).
+    - Because `rename(2)` only updates the directory entry (`<dst> -> Inode B`) without
+      opening the old inode for writing:
+        - Live ELF binaries mapped with `MAP_DENYWRITE` (`i_writecount < 0`) continue
+          executing uninterrupted on their old unlinked inode while new spawns invoke
+          `Inode B` with zero reverse `ETXTBSY`.
+        - Concurrent executors on `<dst>` never observe `ENOENT`, `0`-byte or half-written
+          files (`ENOEXEC`), or transient `0o644` `EACCES` permission windows.
+    - Explain why in-process `std::fs::rename` beats spawning `/bin/mv` after `/bin/cp`:
+      `/bin/mv` on the same mount invokes the exact same `rename(2)` syscall while
+      doubling subprocess `fork`/`exec` overhead, and `/bin/mv -f file existing_dir`
+      silently moves `file` _inside_ `existing_dir`, whereas `std::fs::rename` atomically
+      fails with `EISDIR`.
 3. **Why Linux `kernel/exit.c` `do_exit()` Guarantees `inode->i_writecount == 0`:**
     - Draw an ASCII kernel lifecycle diagram contrasting `do_exit()` teardown order:
         1. `exit_files(tsk)` closes every open fd and runs `__fput()` to completion
-           (including `put_write_access(inode)`, dropping `inode->i_writecount` from `1`
-           to `0`).
+           (including `put_write_access(inode)`, dropping `Inode B`'s `i_writecount` from
+           `1` to `0`).
         2. `exit_task_work(tsk)` flushes any deferred task work.
         3. **Only afterward**, `exit_notify(tsk)` transitions the child to `EXIT_ZOMBIE`
            and wakes the parent's `waitpid()`.
-    - Therefore, by the instant `Command::output()` or `Child::wait_with_output()` returns
-      in the parent, `inode->i_writecount == 0` is a strict kernel invariant.
-    - **Replay Timeline (ASCII Diagram):** Include the step-by-step `t = 0 us` to
-      `t = 16 us` replay diagram from `tui/src/core/script/exec_file_subprocess.rs`.
+    - Therefore, by the instant `Command::output()` returns in the parent, `Inode B`'s
+      `i_writecount == 0` is a strict kernel invariant before `std::fs::rename` publishes
+      `<dst>`.
+    - **Replay Timeline (ASCII Diagram):** Include the updated `t = 0 us` to `t = 16 us`
+      replay diagram from `tui/src/core/script/exec_file.rs` showing `/bin/cp` minting
+      `Inode B` at `<sibling_tmp>` + zero-fd `std::fs::rename(<sibling_tmp>, <dst>)`.
 
 ### Section 4: Solution Patterns
 
 Walk through four production code patterns directly from `r3bl-open-core`:
 
-1. **Subsection 4.1: Subprocess-Isolated Copy & Write Primitives (`r3bl_tui`):**
-    - Show `try_copy_exec_file_via_subprocess` (`cp -pf --`) and
-      `try_write_exec_file_via_subprocess` (`/bin/sh -c 'exec cat > "$1"'` with `stdin`
-      streaming and `BrokenPipe` handling) in
-      `tui/src/core/script/exec_file_subprocess.rs`.
-    - Explain why ignoring `BrokenPipe` during `stdin.write_all` before
-      `wait_with_output()` surfaces the child's real `stderr` error when the target parent
-      directory does not exist or the destination is a directory.
-    - Explain why callers of `try_write_exec_file_via_subprocess` can safely call
-      `try_set_file_executable` afterward: `chmod(2)` modifies inode metadata directly and
-      never opens a writable file descriptor.
-    - Explain the `#[cfg(unix)]` vs. `#[cfg(not(unix))]` split: Linux and macOS use POSIX
-      `cp` and `/bin/sh` + `cat`; Windows delegates straight to `std::fs::copy` /
-      `std::fs::write` because Windows does not use `fork()`, so zero Windows helper
-      plumbing is needed!
-    - **Before-and-After Reproducer Proof:** Swap plain `fs::copy` / `fs::write` for
-      `try_copy_exec_file_via_subprocess` / `try_write_exec_file_via_subprocess` and show
-      100/100 storm runs (40,000 spawns) completing with **0 `ETXTBSY` errors**.
+1. **Subsection 4.1: Subprocess-Isolated Atomic Copy & Write Primitives (`r3bl_tui`):**
+    - Show `SiblingTempFileGuard`, `resolve_sibling_staging_path`, `try_copy_exec_file`
+      (pre-checks + `/bin/cp -pf --` into `.{file_name}.{random_id}.tmp` + fallible spawn
+      `io::Result` propagation + atomic `std::fs::rename` + guard disarm), and
+      `try_write_exec_file` (disposable `TempDir` via `try_create_temp_dir` + `fs::write`
+        - pre-`chmod 0o755` via `fs::set_permissions` + `try_copy_exec_file` delegation)
+          in `tui/src/core/script/exec_file.rs`.
+    - Explain the boundary guards in `try_copy_exec_file`:
+        - `destination_file_path.is_dir()` (`stat(2)`, zero fds) returns
+          `io::ErrorKind::IsADirectory` before touching anything.
+        - `file_name()` validation rejects empty/terminal-less paths (`""`, `".."`) with
+          `io::ErrorKind::InvalidInput`, while empty `parent()` on bare relative paths
+          like `"foo.sh"` normalizes cleanly to `Path::new(".")`.
+        - Lossless `OsString` sibling path construction handles non-UTF-8 Unix filenames,
+          and `SiblingTempFileGuard` removes any partial `.tmp` file on `/bin/cp` or
+          `fs::rename` failure.
+        - Fallible `.map_err(...)` on `/bin/cp` spawn replaces process-crashing `panic!`
+          under `EAGAIN`/`EMFILE`/`ENFILE` or non-FHS containers.
+    - Explain why `try_write_exec_file` pre-applies `0o755` on `staging_file` before
+      `/bin/cp -pf`: `<dst>` lands on disk already executable (`0o755`) at the exact
+      atomic instant `rename(2)` publishes it, closing the `0o644` `EACCES` window while
+      keeping downstream `try_set_file_executable` calls (such as `HermeticExecContext`)
+      idempotent (`chmod(2)` opens zero fds).
+    - Explain the `#[cfg(unix)]` vs. `#[cfg(not(unix))]` split: Linux and macOS unify both
+      helpers onto `/bin/cp -pf --` + sibling `std::fs::rename`; Windows delegates
+      straight to `std::fs::copy` / `std::fs::write` because Windows does not use
+      `fork()`, so zero Windows helper plumbing is needed!
+    - **Before-and-After Reproducer Proof:** Swap unhardened `std::fs` calls for
+      `try_copy_exec_file` / `try_write_exec_file` under the verified true-`fork()`
+      `ForkStorm` and live-ELF overwrite canary and show **0 errors** and **0 leftover
+      `.tmp` files**.
 2. **Subsection 4.2: Subprocess Isolation for `self_replace` (`r3bl-cmdr`):**
     - Walk through `run_self_replace_happy_test`, `run_self_replace_happy_coordinator`,
       and `run_self_replace_happy_worker` in
       `cmdr/src/self_upgrade/upgrade_journey/integration_tests/self_replace_happy_paths.rs`
       plus the unhappy-path suite (`ChecksumMismatch`, `HTTP 500`, `EmptyArchive`,
       `ArchiveExtractFailed`) in `self_replace_unhappy_paths.rs`.
-    - Show how `try_copy_exec_file_via_subprocess(&current_exe, &isolated_exe)` plugs
-      directly into the coordinator before `Command::new(&isolated_exe)`.
+    - Show how `try_copy_exec_file(&current_exe, &isolated_exe)` plugs directly into the
+      coordinator before `Command::new(&isolated_exe)`.
     - Show the fork-bomb recursion guard (`assert!(env::var(...).is_err())`) and its
       dedicated negative test
       (`test_self_replace_happy_coordinator_panics_on_nested_spawn`).
@@ -358,76 +417,144 @@ Walk through four production code patterns directly from `r3bl-open-core`:
 3. **Subsection 4.3: Hermetic Mock Executable Staging (`r3bl_tui`):**
     - Show `HermeticExecContext::try_write_exec_file` in
       `tui/src/core/script/hermetic_exec_context/context.rs` composing `TempDir::try_join`
-      (path-traversal guard) + `try_write_exec_file_via_subprocess` +
+      (path-traversal guard) + `try_write_exec_file` + idempotent
       `try_set_file_executable` to stage fake `cargo`, `rustup`, and `sudo` executables
-      without `ETXTBSY` flakes even when spawned indirectly via `PATH` or `portable-pty`.
-4. **Subsection 4.4: Empirical Fork-Storm Stress Testing (`r3bl_tui`):**
-    - Walk through `test_subprocess_prevents_etxtbsy_under_concurrent_fork_storm` in
-      `tui/src/core/script/exec_file_subprocess.rs`: 8 background `/bin/sh` storm threads
-      synchronized via `std::sync::Barrier` with 4 writer threads executing 50 copy + 50
-      write cycles of a 64 KiB script (400 freshly created executable spawns per run).
-    - Present the full empirical verification table:
-        - Plain `fs::copy` / `fs::write`: **66/400 `ETXTBSY` (16.5%)** in 0.11s.
-        - `flock(2)` read-only lock barrier: **1/40,000** isolated, **2/400 on Run 1** of
-          full 16-core `r3bl_tui` suite.
-        - Subprocess isolation: **0/40,000** (100/100 storm soak), **0/8,350** (50/50
-          `r3bl-cmdr` lib soak @16T & @32T), **0** across 25× full `r3bl_tui` runs, plus
-          0 failures across Linux (`nazmul-mobile.local`), macOS (`nazmul-mac.local`), and
-          Windows (`nazmul-win.local`).
+      without `ETXTBSY` or `0o644` `EACCES` flakes even when spawned indirectly via `PATH`
+      or `portable-pty`.
+4. **Subsection 4.4: Canary-Verified True-`fork()` & Contention Stress Testing
+   (`r3bl_tui`):**
+    - Walk through all four adversarial tests in `tui/src/core/script/exec_file.rs`:
+        1. **Shared `ForkStorm` fixture (`#[cfg(unix)]`, zero `unsafe`):** Bare `"sh"` +
+           `.env("PATH", ...)` with dummy prefix directories and batched `VecDeque<Child>`
+           in-flight spawns, bypassing `posix_spawnp`.
+        2. **Canary #1 (`test_fork_storm_canary_triggers_etxtbsy_with_unhardened_std_fs`,
+           Linux):** Proves `ForkStorm` triggers `ErrorKind::ExecutableFileBusy` across
+           all three unhardened strategies (`fs::copy`, `fs::write + chmod`, and
+           `fs::write(sibling_tmp) + chmod + fs::rename`), preventing vacuous passes and
+           empirically refuting in-process `write + mv/rename`.
+        3. **Proof #1
+           (`test_subprocess_prevents_forward_etxtbsy_under_verified_fork_storm`, Unix):**
+           `4` writer threads × (`50` copy + `50` write) cycles = `400` immediate spawns
+           of a `256 KiB` script under the exact verified `ForkStorm`, asserting **0
+           errors** and **0 leftover `.tmp` files**.
+        4. **Canary #2 + Proof #2a
+           (`test_atomic_overwrite_of_running_elf_prevents_reverse_etxtbsy`, Linux):**
+           Zero `sleep` calls (uses piped `"ready\n"` synchronization); asserts in-place
+           `OpenOptions::write(true)` on live `/bin/sh` fails with `ExecutableFileBusy`
+           (`MAP_DENYWRITE`), then proves both `try_copy_exec_file` and
+           `try_write_exec_file` overwrite it cleanly while running and leave **0 `.tmp`
+           files**.
+        5. **Proof #2b (`test_concurrent_same_path_overwrites_and_executions_never_flake`,
+           Unix):** `4` writers (`2` copy, `2` write) hammer `200` concurrent overwrites
+           onto one shared `shared_target.sh` path between `"v1"` and `"v2"` while `4`
+           executors continuously spawn it under `ForkStorm` load, asserting **0
+           `ETXTBSY`**, **0 `ENOENT`**, **0 `EACCES`**, **0 torn outputs**, and **0 `.tmp`
+           files**.
 
 ### Section 5: Decision Reference (Graveyard of Rejected Strategies)
 
-Present the full graveyard of strategies we evaluated (including the one we actually
-shipped, stress-tested, and refuted!) so readers understand every trade-off:
+Present the full graveyard of strategies we evaluated (including the ones we tried,
+stress-tested, and refuted with our canary suite!) so readers understand every trade-off:
 
-- **Chosen Pattern vs. Rejected Alternatives Table:** Compare all 6 approaches side by
-  side (Mechanism, Eliminates `ETXTBSY`?, Zero `unsafe`?, Protects Indirect
-  `PATH`/`forkpty()`?, Cross-Platform?, Verdict):
-    1. **Single-threaded helper subprocess on Unix + plain `fs` on Windows (Chosen):**
-       Mathematically 0% `ETXTBSY` (parent never holds a writable fd; Linux `do_exit()`
-       completes `put_write_access(inode)` before `waitpid()`), zero `unsafe`, zero
-       retries, works on every filesystem (`tmpfs`, `ext4`, `btrfs`, `FUSE`, `NFS`,
-       containers), protects all indirect `PATH`/`portable-pty` callers, and needs zero
-       Windows helper binaries.
-    2. **`File::lock()` (`flock(2)`) read-only lock barrier (Graveyard: Tried &
+- **Chosen Pattern vs. Rejected Alternatives Table:** Compare all 8 approaches side by
+  side (Mechanism, Eliminates Forward `ETXTBSY`?, Prevents Reverse `ETXTBSY` / Torn
+  Writes?, Zero `unsafe`?, Protects Indirect `PATH`/`forkpty()`?, Verdict):
+    1. **Single-threaded `/bin/cp -pf --` into sibling `.tmp` + atomic `std::fs::rename`
+       on Unix + plain `fs` on Windows (Chosen):** Mathematically 0% forward `ETXTBSY`
+       (`/bin/cp` breaks inode identity and Linux `do_exit()` finishes
+       `put_write_access(inode)` before `waitpid()`), 0% reverse `ETXTBSY` and 0% torn
+       overwrites (`fs::rename` swaps directory entry atomically with zero open fds and
+       pre-applied `0o755`), zero `unsafe`, zero retries, works on every filesystem
+       (`tmpfs`, `ext4`, `btrfs`, `FUSE`, `NFS`, containers), protects all indirect
+       `PATH`/`portable-pty` callers, and needs zero Windows helper binaries.
+    2. **In-process `fs::write(tmp)` + `/bin/mv` or `std::fs::rename` without `/bin/cp`
+       (Graveyard: Empirically Refuted by Canary #1!):** Writing `tmp` in the
+       multi-threaded parent opens `Inode A` for writing, letting a concurrent `fork()`
+       inherit a writable fd. On the same mount, `/bin/mv` and `std::fs::rename` preserve
+       that exact poisoned `Inode A` onto `<dst>`, so immediate `execve()` still fails
+       with forward `ETXTBSY`.
+    3. **Direct `/bin/cp -pf -- <src> <dst>` without sibling staging + `fs::rename`
+       (Graveyard: Refuted by Canary #2 & Same-Path Contention!):** Eliminates forward
+       `ETXTBSY` on new files, yet overwrites `<dst>` non-atomically: truncating or
+       unlinking `<dst>` mid-stream breaks live-ELF `MAP_DENYWRITE` overwrites and exposes
+       `ENOENT`, half-written scripts, or `0o644` `EACCES` windows under concurrent
+       readers.
+    4. **`File::lock()` (`flock(2)`) read-only lock barrier (Graveyard: Tried &
        Empirically Refuted!):**
         - Explain the appealing `fd -> OFD #1` vs. `OFD #2` theory (write under `LOCK_EX`,
           drop without `.unlock()`, block on read-only `ro_file.lock()` until `Child B`
           crosses `execve()`).
         - Reveal the real Linux kernel bug in `fs/file_table.c` `__fput()` that broke it
           under our stress test:
-          ```text
-          Linux fs/file_table.c: __fput(struct file *file):
-            1. locks_remove_file(file);          <-- Releases flock(2) & WAKES Thread A on CPU 1!
-            2. ima_file_free(file);              <-- Runs AFTER flock(2) is released
-            3. file->f_op->release(inode, file); <-- Runs AFTER flock(2) is released
-            4. put_write_access(inode);          <-- FINALLY drops i_writecount (1 -> 0)!
-          ```
+            ```text
+            Linux fs/file_table.c: __fput(struct file *file):
+              1. locks_remove_file(file);          <-- Releases flock(2) & WAKES Thread A on CPU 1!
+              2. ima_file_free(file);              <-- Runs AFTER flock(2) is released
+              3. file->f_op->release(inode, file); <-- Runs AFTER flock(2) is released
+              4. put_write_access(inode);          <-- FINALLY drops i_writecount (1 -> 0)!
+            ```
         - Under 16-core CPU saturation, `Child B` on CPU 2 gets preempted between steps 1
           and 4 while Thread A wakes on CPU 1 and calls `execve()`, hitting `ETXTBSY`!
           Also highlight why all 3 observed failures hit `copied` (0 syscalls after
           `ro_file.lock()`) while `written` accidentally escaped due to `statx` + `chmod`
           buying a few microseconds.
-    3. **`flock(2)` + Linux `fcntl(F_SETLEASE, F_RDLCK)` probe (Rejected):** Probes
+    5. **`flock(2)` + Linux `fcntl(F_SETLEASE, F_RDLCK)` probe (Rejected):** Probes
        `atomic_read(&inode->i_writecount) > 0` in Linux `generic_setlease()` to close the
        `__fput()` tail, but requires Linux-only `unsafe` FFI (`rustix` does not wrap
        `F_SETLEASE`) and fails with `EINVAL`/`EOPNOTSUPP`/`EACCES` on some `FUSE`, `NFS`,
        or restricted container mounts.
-    4. **Bounded `ETXTBSY` retry + sleep loop at spawn sites (Rejected):** Masks the
-       symptom with arbitrary backoff delays and cannot protect indirect spawns via `PATH`
-       or third-party `portable-pty` (`forkpty()`).
-    5. **Global spawn `Mutex` around `Command` (Rejected):** Fragile; any single unwrapped
+    6. **Bounded `ETXTBSY` busy-retry + timeout loop at `copy`/`write` or `spawn` sites
+       (Rejected):** Walk through the intuitive thought experiment ("Why not just
+       anticipate `ETXTBSY` when copying, writing, or spawning an executable and retry
+       with a max timeout?") and prove why it breaks down across four distinct Unix kernel
+       behaviors:
+        - **Causal inversion on forward `ETXTBSY` (`copy`/`write` retries never
+          trigger):** Creating a new executable via `std::fs::copy` or `std::fs::write`
+          succeeds 100% of the time with `Ok(())` and never returns `ETXTBSY`. While its
+          writable fd was open in our multi-threaded parent, a concurrent `fork()`
+          duplicated that writable fd into an unrelated `Child B`, so `copy`/`write`
+          returns `Ok(())` on attempt #1 while silently handing back a poisoned inode
+          (`inode->i_writecount > 0`). `ETXTBSY` only explodes later when a caller invokes
+          `execve()`.
+        - **Uncontrolled indirect `execve()` sites (`spawn` retries miss external
+          callers):** Moving the retry loop to `Command::spawn` only helps direct Rust
+          callers. When `HermeticExecContext::try_write_exec_file` stages mock executables
+          (`cargo`, `rustup`, `sudo`) into a temporary `PATH` directory, `execve()`
+          happens inside a child shell (`/bin/sh` immediately aborts with exit status
+          `126: Text file busy`), a subcommand walking `PATH`, or third-party
+          `portable-pty` (`forkpty()`), none of which run our retry loop.
+        - **Process-lifetime lockouts on reverse `ETXTBSY` (`copy`/`write` retries time
+          out or deadlock):** The only case where `copy` or `write` itself receives
+          `ETXTBSY` is overwriting an actively running native ELF binary in place
+          (`MAP_DENYWRITE`, `inode->i_writecount < 0`). That kernel lock stays active for
+          the entire lifetime of the running process (seconds, minutes, or indefinitely if
+          blocked on `stdin` or performing a self-upgrade), so a bounded retry loop spins
+          until its timeout and fails (or deadlocks if the running process awaits the
+          writer). By contrast, sibling staging plus `std::fs::rename` succeeds in 0 ms
+          with zero retries because `rename(2)` atomically replaces the directory entry
+          without opening the running inode for writing.
+        - **Silent torn execution on `#!` scripts (no `ETXTBSY` returned to retry):**
+          Linux only sets `MAP_DENYWRITE` on native ELF binaries (`fs/binfmt_elf.c`), not
+          on `#!` scripts (`fs/binfmt_script.c`). Overwriting a `#!` script in place
+          (`O_TRUNC`, chunked writes, then `chmod`) never raises `ETXTBSY`; concurrent
+          executors instead silently execute a `0`-byte truncated file (`EOF` with empty
+          `stdout`), hit half-written shell commands (`ENOEXEC` or syntax errors), or hit
+          transient `0o644` `EACCES` errors that an `ETXTBSY` retry loop never detects.
+    7. **Global spawn `Mutex` around `Command` (Rejected):** Fragile; any single unwrapped
        `Command::spawn` or `portable-pty` `forkpty()` reintroduces the race.
-    6. **`#[serial]` on executable-copying tests (Rejected):** Serializes only marked
+    8. **`#[serial]` on executable-copying tests (Rejected):** Serializes only marked
        tests; unrelated non-serial tests in the same binary still call `fork()`.
-- **Cross-Platform Behavior Matrix:** Summarize Linux (subprocess `cp -pf --` /
-  `/bin/sh -c 'exec cat > "$1"'`, guaranteed `i_writecount == 0` via `do_exit()`), macOS
-  (same POSIX subprocess path on APFS), and Windows (direct `std::fs::copy` /
-  `std::fs::write`, no `fork()` fd-inheritance race, plus `suppress_wer_dialogs()` for
-  crash dialog hygiene in subprocess tests).
+- **Cross-Platform Behavior Matrix:** Summarize Linux (subprocess `/bin/cp -pf --` into
+  same-mount sibling `.tmp` + atomic `std::fs::rename` directly for copy and via an
+  unexecuted `/tmp` pre-`chmod`ed `0o755` staging file for write, with `is_dir()`
+  `stat(2)` guard, `file_name()` validation, `SiblingTempFileGuard`, and guaranteed
+  `i_writecount == 0` via `do_exit()`), macOS (same POSIX `/bin/cp` + `fs::rename` path on
+  APFS), and Windows (direct `std::fs::copy` / `std::fs::write`, no `fork()`
+  fd-inheritance race, plus `suppress_wer_dialogs()` for crash dialog hygiene in
+  subprocess tests).
 - **Quick-Reference ASCII Decision Tree:** When to use plain `fs::copy`/`fs::write` vs.
-  `try_copy_exec_file_via_subprocess` / `try_write_exec_file_via_subprocess` vs.
-  Coordinator/Worker subprocess isolation.
+  `try_copy_exec_file` / `try_write_exec_file` vs. Coordinator/Worker subprocess
+  isolation.
 
 ---
 
@@ -436,7 +563,7 @@ shipped, stress-tested, and refuted!) so readers understand every trade-off:
 ### Phase 1: Blueprint & Narrative Alignment
 
 - [x] Author and update the five-section tutorial blueprint anchored in
-      `tui/src/core/script/exec_file_subprocess.rs`, `cmdr/src/self_upgrade/`, and
+      `tui/src/core/script/exec_file.rs`, `cmdr/src/self_upgrade/`, and
       `tui/src/core/script/hermetic_exec_context/context.rs`, moving `flock(2)` into the
       Graveyard of Rejected Strategies with the Linux `__fput()` empirical post-mortem.
 - [x] Register this task in `task/task_prepare_v0_8_0_meta_task.md` alongside the
@@ -453,9 +580,9 @@ shipped, stress-tested, and refuted!) so readers understand every trade-off:
       markdown draft.
 - [ ] Verify all extracted code snippets, upstream & reference links
       (`rust-lang/rust#114554`, `golang/go#22315`, `flock(2)` man page, `O_CLOEXEC`
-      explainer, `self_replace` docs.rs), Linux kernel source references (`fs/file_table.c`
-      `__fput()`, `kernel/exit.c` `do_exit()`), and GitHub / `crates.io` / `docs.rs` URLs
-      against `r3bl-open-core` `main`.
+      explainer, `self_replace` docs.rs), Linux kernel source references
+      (`fs/file_table.c` `__fput()`, `kernel/exit.c` `do_exit()`), and GitHub /
+      `crates.io` / `docs.rs` URLs against `r3bl-open-core` `main`.
 - [ ] Empirically compile and run the Section 2 contrived minimal reproducer on Linux to
       verify before-and-after terminal captures (plain `fs` failing with `ETXTBSY`,
       `flock(2)` failing under saturation, subprocess isolation passing 100%).
@@ -507,30 +634,40 @@ engineering deep dive (similar to the `Flat2DArray` / SIMD video workflow):
 
 - [ ] Draft a dedicated YouTube script (`task/yt_script_etxtbsy_subprocess_plan.md`)
       adapted from Sections 1 through 5:
-    - **Hook (0:00 to 1:00):** Live terminal demo running the contrived zero-dependency
-      reproducer and hitting `os error 26: Text file busy` (`ETXTBSY`) 66/400 times in
-      0.11s despite the parent already closing the file.
+    - **Hook (0:00 to 1:00):** Live terminal demo running the true-`fork()` canary
+      (`Command::new("sh").env("PATH", ...)` + batched in-flight children) and watching
+      plain `fs::copy`, `fs::write`, and even `fs::write(sibling_tmp) + fs::rename` all
+      hit `os error 26: Text file busy` (`ETXTBSY`) despite the parent already closing the
+      file (and contrasting why `Command::new("/bin/sh").current_dir(...)` silently takes
+      `posix_spawnp` on `glibc >= 2.29`).
     - **Context (1:00 to 2:30):** Real-world origin in `r3bl-open-core` (testing
-      `self_replace` via Coordinator/Worker subprocess isolation and staging mock
-      executables in `HermeticExecContext`).
-    - **Kernel Deep Dive (2:30 to 5:00):** Visual walkthrough of `O_CLOEXEC` (no
-      `O_CLOFK`), why an unrelated `Child B` accidentally inherits `fd #7`, and the
-      `t = 0 us` to `t = 30 us` race timeline.
-    - **The Plot Twist: Why `flock(2)` Broke Under Stress (5:00 to 7:00):** Walkthrough
-      of our first `flock(2)` read-only lock barrier, watching the fork-storm stress test
-      catch it failing under 16-core saturation, and inspecting Linux `fs/file_table.c`
-      `__fput()` calling `locks_remove_file()` before `put_write_access(inode)`.
-    - **The Real Fix: Single-Threaded Subprocess Isolation (7:00 to 9:00):** Walkthrough
-      of `cp -pf --` and `/bin/sh -c 'exec cat > "$1"'`, Linux `kernel/exit.c`
-      `do_exit()` ordering guaranteeing `i_writecount == 0` before `waitpid()`, and
-      watching 100/100 storm runs (40,000 spawns) pass live.
-    - **Graveyard & Takeaways (9:00 to 10:30):** Quick tour of the rejected strategies
-      (`flock(2)`, `F_SETLEASE`, retry loops, global mutex, `#[serial]`), cross-platform
+      `self_replace` via Coordinator/Worker subprocess isolation and staging/overwriting
+      mock executables in `HermeticExecContext`).
+    - **Kernel Deep Dive (2:30 to 5:00):** Visual walkthrough of both directions: forward
+      `ETXTBSY` (`O_CLOEXEC` with no `O_CLOFK`, `Child B` inheriting `fd #76`, `t = 0 us`
+      to `t = 30 us` timeline) and reverse `ETXTBSY` (`MAP_DENYWRITE`, `i_writecount < 0`)
+      plus torn-file hazards during live overwrites.
+    - **The Plot Twist: Why `flock(2)` (and `write + mv`) Broke Under Stress (5:00 to
+      7:00):** Walkthrough of our first `flock(2)` read-only lock barrier catching Linux
+      `fs/file_table.c` `__fput()` calling `locks_remove_file()` before
+      `put_write_access(inode)`, plus why `write(tmp) + mv/rename` fails the Canary #1
+      test because same-mount `rename(2)` preserves the poisoned parent inode.
+    - **The Real Fix: `/bin/cp` Sibling Staging + Atomic `fs::rename` (7:00 to 9:00):**
+      Walkthrough of `SiblingTempFileGuard`, pre-`chmod 0o755` staging, `/bin/cp -pf --`
+      breaking inode identity (`Inode B`, `do_exit()` guaranteeing `i_writecount == 0`
+      before `waitpid()`), and zero-fd `std::fs::rename` atomically publishing `<dst>`
+      (beating both `/bin/mv` and direct `/bin/cp`).
+    - **Graveyard & Live Verification (9:00 to 10:30):** Quick tour of why bounded
+      `ETXTBSY` busy-retry loops fail (`copy`/`write` causal inversion, indirect `PATH`
+      and `portable-pty` spawns, `MAP_DENYWRITE` process-lifetime lockouts, and silent
+      torn `#!` scripts), the live-ELF `MAP_DENYWRITE` overwrite canary, the 4-writer +
+      4-executor same-path contention stress test passing with 0 failures, cross-platform
       behavior on Linux/macOS/Windows, and links to the `developerlife.com` tutorial and
       `r3bl-open-core` repo.
-- [ ] Record live terminal demos (plain `fs` failing, `flock(2)` failing under load, and
-      the real `r3bl_tui` `test_subprocess_prevents_etxtbsy_under_concurrent_fork_storm`
-      passing 100/100).
+- [ ] Record live terminal demos (true-`fork()` canary hitting `ETXTBSY` across
+      `fs::copy`, `fs::write`, and `fs::write + fs::rename`; `flock(2)` failing under
+      load; live-ELF `MAP_DENYWRITE` canary + atomic overwrite; and the real `r3bl_tui`
+      `exec_file` canary and contention suite passing cleanly).
 - [ ] Cross-link the published YouTube video at the top of the `developerlife.com` article
       and link the article in the video description.
 - [ ] **Mandatory manual review:** Review the YouTube script and demo plan before

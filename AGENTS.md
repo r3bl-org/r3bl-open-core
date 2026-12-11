@@ -271,7 +271,8 @@ files in that skill's directory (e.g., `patterns.md`, `reference.md`, `examples.
 - **design-cli-args** - Mandatory `clap` CLI design standards: long-only flags,
   `verify_cli_schema()` guards, flattened `Args` help hygiene, domain-vs-CLI adapter
   separation, `CLIArg`/`*CLIArgs`/`CLICommand`/`*CLIValue` naming, `maybe_*` overrides,
-  and `global = true` scoping. Use when creating or modifying any CLI binary or arg struct.
+  and `global = true` scoping. Use when creating or modifying any CLI binary or arg
+  struct.
 
 ### Code Quality & Style
 
@@ -827,13 +828,13 @@ skill:
 
 ### CLI Argument Design & Long-Only Flags (Mandatory)
 
-All CLI binaries in this workspace (and in `r3bl-base`) MUST follow the **`design-cli-args`**
-skill (`.agents/skills/design-cli-args/SKILL.md`): long-only flags only (retain clap's
-built-in `-h`/`-V`), `r3bl_cmdr::assert_no_custom_short_flags(&cmd)` in every
-`verify_cli_schema()` test, `#[command(about = None, long_about = None)]` on flattened
-`Args` structs, zero `clap` derives on library domain types (adapt at the CLI boundary
-using `CLIArg` / `<Topic>CLIArgs` / `CLICommand` / `<Topic>CLIValue`), and deliberate
-`global = true` scoping.
+All CLI binaries in this workspace (and in `r3bl-base`) MUST follow the
+**`design-cli-args`** skill (`.agents/skills/design-cli-args/SKILL.md`): long-only flags
+only (retain clap's built-in `-h`/`-V`), `r3bl_cmdr::assert_no_custom_short_flags(&cmd)`
+in every `verify_cli_schema()` test, `#[command(about = None, long_about = None)]` on
+flattened `Args` structs, zero `clap` derives on library domain types (adapt at the CLI
+boundary using `CLIArg` / `<Topic>CLIArgs` / `CLICommand` / `<Topic>CLIValue`), and
+deliberate `global = true` scoping.
 
 ## Git Workflow
 
@@ -914,15 +915,18 @@ system. All tasks are stored in the `./task/` directory as individual Markdown f
 
 ### Task File Formatting
 
-- **Short, Meaningful Headings**: Keep headings concise (typically 2-5 words) so both the
-  document and its `mktoc` table of contents remain scannable. Put parenthetical lists,
-  type signatures, or extra context into the first sentence immediately following the
-  heading instead of stuffing them into the heading itself.
-- **TOC & Prettier**: If a markdown file includes `<!-- BEGIN mktoc -->` /
-  `<!-- END mktoc -->` markers, run `mktoc <file>` to update its table of contents (never
-  use `doctoc`). Always run `prettier --write <file>` on any `task/*.md` files after
-  creating or updating them. This ensures markdown is correctly formatted and easy to
-  review in the user's IDE.
+- **Plain-Text First Line (No `#` H1 Title)**: Make the first line of every `task/*.md`
+  file plain text (e.g., `Task: [Short Name]`), never a `#` Heading 1. Not wasting `H1` on
+  the first line leaves `#`..`######` (`H1`..`H6`) available for body sections
+  (`# Overview`, `# Implementation Plan`, `## Phase 1: ...`).
+- **Short, Meaningful Headings**: Keep headings concise (typically 2-5 words) so the
+  document remains scannable. Put parenthetical lists, type signatures, or extra context
+  into the first sentence immediately following the heading instead of stuffing them into
+  the heading itself.
+- **No TOC & Run Prettier**: Do NOT add a table of contents (`mktoc` or `doctoc`) to
+  `task/*.md` files — it only generates noise. Always run `prettier --write <file>` on any
+  `task/*.md` files after creating or updating them. This ensures markdown is correctly
+  formatted and easy to review in the user's IDE.
 
 ### Document Naming Conventions
 

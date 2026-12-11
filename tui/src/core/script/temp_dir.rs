@@ -1,6 +1,6 @@
 // Copyright (c) 2024-2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use crate::generate_friendly_random_id;
+use crate::generate_friendly_strongly_random_id;
 use std::{borrow::Cow,
           ffi::OsStr,
           fmt::{Display, Formatter},
@@ -11,7 +11,8 @@ use std::{borrow::Cow,
 #[derive(Debug, thiserror::Error, miette::Diagnostic)]
 #[error("Failed to create temporary directory '{}'", path.display())]
 pub struct TempDirError {
-    /// Temporary directory path passed to [`std::fs::create_dir_all`].
+    /// Temporary directory path passed to [`std::fs::create_dir`] or
+    /// [`std::fs::create_dir_all`].
     pub path: PathBuf,
 
     /// Underlying OS filesystem error.
@@ -94,8 +95,9 @@ impl TempDir {
     pub fn exists(&self) -> bool { self.inner.exists() }
 }
 
-/// Creates a temporary directory. The directory is automatically deleted when the
-/// [`TempDir`] struct is dropped.
+/// Creates a uniquely named temporary directory inside [`std::env::temp_dir`] using
+/// [`generate_friendly_strongly_random_id`] and atomic [`std::fs::create_dir`]. The
+/// directory is automatically deleted when the [`TempDir`] struct is dropped.
 ///
 /// You might want to use the [`crate::try_create_temp_dir_and_cd`!] macro instead,
 /// which creates a subdirectory inside the temp dir and changes to that subdirectory.
@@ -104,12 +106,17 @@ impl TempDir {
 ///
 /// Returns [`TempDirError`] if:
 /// - The temp directory cannot be created due to insufficient permissions
+/// - A directory or symlink already exists at the generated path
 /// - The file system is full
 /// - I/O errors occur during directory creation
 pub fn try_create_temp_dir() -> Result<TempDir, TempDirError> {
     let root = std::env::temp_dir();
-    let new_temp_dir = root.join(generate_friendly_random_id().as_str());
-    std::fs::create_dir_all(&new_temp_dir).map_err(|src_err| TempDirError {
+    std::fs::create_dir_all(&root).map_err(|src_err| TempDirError {
+        path: root.clone(),
+        src_err,
+    })?;
+    let new_temp_dir = root.join(generate_friendly_strongly_random_id().as_str());
+    std::fs::create_dir(&new_temp_dir).map_err(|src_err| TempDirError {
         path: new_temp_dir.clone(),
         src_err,
     })?;

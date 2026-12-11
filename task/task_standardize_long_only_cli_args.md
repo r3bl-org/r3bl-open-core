@@ -1,4 +1,4 @@
-# Task: Standardize Long-Only CLI Args
+Task: Standardize Long-Only CLI Args
 
 ## Overview
 
@@ -188,9 +188,9 @@ Split `LoggingAndAnalyticsCLIArgs` into composable single-responsibility structs
 
 - [x] Split `cmdr/src/common/logging_and_analytics_cli_args.rs` into
       `cmdr/src/common/logging_cli_args.rs` (`LoggingCLIArgs`),
-      `cmdr/src/common/assert_no_custom_short_flags.rs` (`assert_no_custom_short_flags`), and
-      `cmdr/src/analytics_client/analytics_cli_arg.rs` (`AnalyticsCLIArgs`); re-export all three
-      from `r3bl_cmdr`.
+      `cmdr/src/common/assert_no_custom_short_flags.rs` (`assert_no_custom_short_flags`),
+      and `cmdr/src/analytics_client/analytics_cli_arg.rs` (`AnalyticsCLIArgs`); re-export
+      all three from `r3bl_cmdr`.
 - [x] Replace `rust-analyzer-mcp-server`'s bespoke `--log-level` / `--log-file` and
       `LogLevel` enum with flattened `LoggingCLIArgs` + `AnalyticsCLIArgs` in
       `rust-analyzer-mcp-server/src/cli_arg.rs`; wire standard `Start logging...` /
@@ -219,9 +219,8 @@ Separate library domain types in `r3bl_tui` from `clap` CLI boundary adapters, r
       `cmdr/src/env_source/clap_config.rs` with unit tests covering all 4 match arms;
       convert via `.into()` at the CLI boundary in `cmdr/src/bin/env-source.rs`.
 - [x] Rename `CliUpgradeBehavior` → `UpgradeBehaviorCLIValue` in
-      `cmdr/src/self_upgrade/config/cli_arg.rs` and `BranchSubcommand` →
-      `BranchCLIValue` in `cmdr/src/giti/clap_config.rs` and
-      `cmdr/src/giti/branch/branch_command.rs`.
+      `cmdr/src/self_upgrade/config/cli_arg.rs` and `BranchSubcommand` → `BranchCLIValue`
+      in `cmdr/src/giti/clap_config.rs` and `cmdr/src/giti/branch/branch_command.rs`.
 - [x] Extract all CLI argument design rules (long-only flags, `verify_cli_schema()` guard,
       flattened `Args` help hygiene, domain-vs-`clap` adapter separation, `CLI*` naming,
       `maybe_*` overrides, and `global = true` scoping) into
