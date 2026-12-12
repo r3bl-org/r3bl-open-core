@@ -1,16 +1,16 @@
 // Copyright (c) 2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-//! [`RAII`] subscription guard for the Resilient Reactor Thread (RRT) pattern. See
+//! [RAII] subscription guard for the Resilient Reactor Thread (RRT) pattern. See
 //! [`SubscriberGuard`] for details.
 //!
-//! [`RAII`]: https://en.wikipedia.org/wiki/Resource_acquisition_is_initialization
+//! [RAII]: https://en.wikipedia.org/wiki/Resource_acquisition_is_initialization
 
 use super::{BroadcastSender, InputSender, RRTEvent, RRTWorker, SubscribeError,
             ThreadLifecycleMonitor};
 use std::sync::Arc;
 use tokio::sync::broadcast::Receiver;
 
-/// An [`RAII`] guard that interrupts the dedicated thread on drop.
+/// An [RAII] guard that interrupts the dedicated thread on drop.
 ///
 /// Holding a [`SubscriberGuard`] keeps async consumers in your [`TUI`] and
 /// [`readline_async`] app subscribed to events from the dedicated thread. Dropping it
@@ -65,7 +65,6 @@ use tokio::sync::broadcast::Receiver;
 /// [`interrupt_on_drop`]: Self::interrupt_on_drop
 /// [`InterruptHandle`]: super::InterruptHandle
 /// [`mio::Poll`]: mio::Poll
-/// [`RAII`]: https://en.wikipedia.org/wiki/Resource_acquisition_is_initialization
 /// [`readline_async`]: crate::readline_async::ReadlineAsyncContext::try_new
 /// [`receiver_count()`]: tokio::sync::broadcast::Sender::receiver_count
 /// [`receiver`]: Self::receiver
@@ -77,8 +76,9 @@ use tokio::sync::broadcast::Receiver;
 /// [`Stopping`]: super::ThreadState::Stopping
 /// [`ThreadLifecycleMonitor::interrupt_if_running()`]:
 ///     super::ThreadLifecycleMonitor::interrupt_if_running
-/// [`TUI`]: crate::tui::TerminalWindow::main_event_loop
+/// [`TUI`]: crate::tui::TerminalWindow::try_main_event_loop
 /// [broadcast channel]: tokio::sync::broadcast
+/// [RAII]: https://en.wikipedia.org/wiki/Resource_acquisition_is_initialization
 /// [RFC 1857]: https://rust-lang.github.io/rfcs/1857-stabilize-drop-order.html
 /// [Terminal Restoration: Panic, Drop, and Mutex Poison-Safety]:
 ///     crate#terminal-restoration-panic-drop-and-mutex-poison-safety
@@ -98,6 +98,15 @@ pub struct SubscriberGuard<W: RRTWorker> {
     /// Clone of the broadcast sender, used to create additional subscriptions from an
     /// existing guard.
     pub sender: BroadcastSender<W::Output>,
+
+    /// Zero-sized witness enforcing construction via [`Self::new`]. Placed last so
+    /// [`receiver`], [`interrupt_on_drop`], and [`sender`] drop in exact declaration
+    /// order.
+    ///
+    /// [`interrupt_on_drop`]: Self::interrupt_on_drop
+    /// [`receiver`]: Self::receiver
+    /// [`sender`]: Self::sender
+    _witness: Witness,
 }
 
 impl<W: RRTWorker> SubscriberGuard<W> {
@@ -130,15 +139,31 @@ impl<W: RRTWorker> SubscriberGuard<W> {
         }
     }
 
-    pub fn new(
+    /// Creates a [`SubscriberGuard`], restricted to
+    /// [`crate::core::resilient_reactor_thread`].
+    ///
+    /// Dropping a [`SubscriberGuard`] drops its `receiver` and `interrupt_on_drop`
+    /// handle, waking the dedicated worker thread and shutting it down once no
+    /// subscribers remain. Restricting creation to the `resilient_reactor_thread` module
+    /// ensures a guard is only issued alongside a live broadcast subscription and running
+    /// worker thread; callers obtain guards via [`RRT::try_subscribe`] or
+    /// [`Self::try_subscribe`].
+    ///
+    /// [`RRT::try_subscribe`]: crate::resilient_reactor_thread::RRT::try_subscribe
+    #[must_use]
+    pub(in crate::core::resilient_reactor_thread) fn new(
         sender: BroadcastSender<W::Output>,
         receiver: Receiver<RRTEvent<W::Output>>,
         shared_state: Arc<ThreadLifecycleMonitor<W>>,
     ) -> Self {
         Self {
             receiver,
-            interrupt_on_drop: InterruptOnDrop { shared_state },
+            interrupt_on_drop: InterruptOnDrop {
+                shared_state,
+                _witness: Witness,
+            },
             sender,
+            _witness: Witness,
         }
     }
 
@@ -161,7 +186,10 @@ impl<W: RRTWorker> SubscriberGuard<W> {
     /// [`Running`]: crate::resilient_reactor_thread::ThreadState::Running
     /// [`Stopped`]: crate::resilient_reactor_thread::ThreadState::Stopped
     /// [`try_subscribe()`]: crate::resilient_reactor_thread::try_subscribe
-    pub fn try_subscribe(&self, config: W::Config) -> Result<Self, SubscribeError> {
+    pub fn try_subscribe(
+        &self,
+        config: W::Config,
+    ) -> Result<Self, SubscribeError<W::CreateError>> {
         super::try_subscribe(&self.sender, &self.interrupt_on_drop.shared_state, config)
     }
 }
@@ -169,13 +197,28 @@ impl<W: RRTWorker> SubscriberGuard<W> {
 /// Calls [`ThreadLifecycleMonitor::interrupt_if_running()`] when dropped. See
 /// [`SubscriberGuard`]'s [Drop Behavior] section for why field ordering matters.
 ///
+/// Even though `shared_state` is `pub`, callers cannot construct this struct directly:
+/// - A private `_witness` field ensures only [`SubscriberGuard::new`] can create it.
+/// - Without the private `_witness`, external code could crate and drop a standalone
+///   [`InterruptOnDrop`], which would interrupt a live worker thread even though no
+///   [`SubscriberGuard`] was dropped.
+///
 /// [`ThreadLifecycleMonitor::interrupt_if_running()`]:
 ///     super::ThreadLifecycleMonitor::interrupt_if_running
 /// [Drop Behavior]: SubscriberGuard#drop-behavior
 #[allow(missing_debug_implementations)]
 pub struct InterruptOnDrop<W: RRTWorker> {
     pub shared_state: Arc<ThreadLifecycleMonitor<W>>,
+
+    /// Zero-sized witness enforcing construction inside [`SubscriberGuard::new`].
+    _witness: Witness,
 }
+
+// XMARK: Witness token to prevent direct creation of struct bypassing the constructor.
+
+/// Zero-sized private token preventing direct construction of [`SubscriberGuard`] and
+/// [`InterruptOnDrop`] outside [`SubscriberGuard::new`].
+struct Witness;
 
 impl<W: RRTWorker> Drop for InterruptOnDrop<W> {
     fn drop(&mut self) {
@@ -251,6 +294,10 @@ mod drop_order_tests {
         }
     }
 
+    #[derive(Debug, thiserror::Error, miette::Diagnostic)]
+    #[error("drop order test worker creation error")]
+    struct DropOrderTestError;
+
     #[derive(Debug)]
     struct DropOrderTestWorker;
 
@@ -259,11 +306,13 @@ mod drop_order_tests {
         type Input = ();
         type Output = ();
         type Interrupt = DropOrderInterrupt;
+        type CreateError = DropOrderTestError;
 
         fn create_and_register_os_sources(
             _config: Self::Config,
             _receiver: broadcast::Receiver<Self::Input>,
-        ) -> miette::Result<(Self, Self::Interrupt)> {
+        ) -> Result<super::super::RRTWorkerAndInterrupt<Self>, Self::CreateError>
+        {
             unimplemented!("Not used in drop-order test")
         }
 

@@ -1,9 +1,23 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
 use super::{args::BaseEnv, parser};
-use crate::{CommandOutputResult, DEBUG_ENV_SOURCE, EnvMap};
-use miette::miette;
-use std::{path::Path, process::Command};
+use crate::{DEBUG_ENV_SOURCE, EnvVarTable, ProcessExecutionOutcome};
+use std::{path::{Path, PathBuf},
+          process::Command};
+
+/// Error returned by [`try_source_and_export_env`] and [`crate::try_env_source`] when
+/// spawning the child shell process fails.
+#[derive(Debug, thiserror::Error, miette::Diagnostic)]
+#[error("Failed to spawn shell '{shell}' to source '{}'", script_path.display())]
+pub struct EnvSourceError {
+    /// Shell executable invoked (`"/bin/sh"` on Unix or `"cmd.exe"` on Windows).
+    pub shell: &'static str,
+    /// Target script file path passed to the shell.
+    pub script_path: PathBuf,
+    /// Underlying OS spawn error.
+    #[source]
+    pub src_err: std::io::Error,
+}
 
 /// Runs a shell to source the specified target script file and captures the resulting
 /// environment.
@@ -18,14 +32,15 @@ use std::{path::Path, process::Command};
 ///     - `. "<path>"` on Unix.
 ///     - `call <path>` on Windows.
 /// - `base_env`: Initial environment variables for the child shell process:
-///     - [`BaseEnv::Hermetic`]: Inherited host environment variables are cleared via
-///       [`Command::env_clear`] and only the keys in the hermetic map are set.
-///     - [`BaseEnv::Inherit`]: The shell process naturally inherits the host environment.
+///     - [`BaseEnv::Hermetic`]: Inherited parent process environment variables are
+///       cleared via [`Command::env_clear`] and only the keys in the hermetic map are
+///       set.
+///     - [`BaseEnv::Inherit`]: The child shell process naturally inherits the parent
+///       process's environment.
 ///
 /// # Errors
 ///
-/// Returns an error if spawning the shell process fails, capturing output fails, or the
-/// command exits with an error status.
+/// Returns [`EnvSourceError`] if spawning the child shell process fails.
 ///
 /// # Cross-platform
 ///
@@ -39,7 +54,7 @@ use std::{path::Path, process::Command};
 pub fn try_source_and_export_env(
     script_path: &Path,
     base_env: &BaseEnv,
-) -> miette::Result<EnvMap> {
+) -> Result<EnvVarTable, EnvSourceError> {
     #[cfg(unix)]
     {
         try_source_and_export_env_unix(script_path, base_env)
@@ -105,7 +120,7 @@ pub fn try_source_and_export_env(
 /// | `0`       | `"/bin/sh"`                               | The shell executable         |
 /// | `1`       | `"-c"`                                    | Option flag                  |
 /// | `2`       | `"{ . \"$1\"; } >/dev/null 2>&1; env -0"` | `command_string` (uses `$1`) |
-/// | `3`       | `"env-source"`                            | Assigned to `$0`             |
+/// | `3`       | `"try_source_and_export_env_unix"`        | Assigned to `$0`             |
 /// | `4`       | `script_path`                             | Assigned to `$1`             |
 ///
 /// Here are some reasons why we don't just inline the script path into the
@@ -141,15 +156,14 @@ pub fn try_source_and_export_env(
 /// 1. Direct sourcing: Rather than evaluating arbitrary command strings with `eval $1`,
 ///    we directly source the target file with `. "$1"`.
 /// 2. Native null-delimited serialization: Rather than injecting a Python JSON serializer
-///    into the subshell, we use native [`env -0`], preserving multi-line variables with
-///    zero external runtime dependencies.
+///    into the child shell process, we use native [`env -0`], preserving multi-line
+///    variables with zero external runtime dependencies.
 ///
 /// The environment is parsed via [`parse_env_unix`].
 ///
 /// # Errors
 ///
-/// Returns an error if spawning `/bin/sh` fails, capturing output fails, or the shell
-/// process exits with an error status.
+/// Returns [`EnvSourceError`] if spawning the `/bin/sh` child process fails.
 ///
 /// [`__bass.py`]: https://github.com/edc/bass/blob/master/functions/__bass.py
 /// [`bass`]: https://github.com/edc/bass
@@ -162,14 +176,11 @@ pub fn try_source_and_export_env(
 pub fn try_source_and_export_env_unix(
     script_path: &Path,
     base_env: &BaseEnv,
-) -> miette::Result<EnvMap> {
+) -> Result<EnvVarTable, EnvSourceError> {
     let mut cmd = Command::new("/bin/sh");
 
     // Configure hermetic initial environment if provided.
-    if let BaseEnv::Hermetic(init_env_map) = base_env {
-        cmd.env_clear();
-        cmd.envs(init_env_map);
-    }
+    base_env.apply_to_std_command(&mut cmd);
 
     cmd.arg("-c")
         .arg(concat!(
@@ -178,26 +189,29 @@ pub fn try_source_and_export_env_unix(
             /* command separator */ " ; ",
             /* prints env vars (null-delimited) to stdout */ "env -0"
         ))
-        .arg("env-source")
+        // Assigned to `$0` (command name shown in `/bin/sh` error messages) so
+        // `script_path` lands in `$1`.
+        .arg("try_source_and_export_env_unix")
         .arg(script_path);
 
-    let cmd_output_result = cmd.output();
-    let output = match CommandOutputResult::from(cmd_output_result) {
-        CommandOutputResult::SpawnFailed(err) => {
+    let res_output = cmd.output();
+    let output = match ProcessExecutionOutcome::from(res_output) {
+        ProcessExecutionOutcome::SpawnFailed(src_err) => {
             DEBUG_ENV_SOURCE.then(|| {
                 // % is Display, ? is Debug.
                 tracing::error!(
                     message = "Failed to spawn or execute /bin/sh for env_source",
                     script_path = %script_path.display(),
-                    error = %err
+                    error = %src_err
                 );
             });
-            return Err(miette!(
-                "Failed to spawn or execute /bin/sh for script {}: {err}",
-                script_path.display()
-            ));
+            return Err(EnvSourceError {
+                shell: "/bin/sh",
+                script_path: script_path.to_path_buf(),
+                src_err,
+            });
         }
-        CommandOutputResult::NonZeroExit(out) => {
+        ProcessExecutionOutcome::NonZeroExit(out) => {
             DEBUG_ENV_SOURCE.then(|| {
                 // % is Display, ? is Debug.
                 tracing::warn!(
@@ -209,12 +223,12 @@ pub fn try_source_and_export_env_unix(
             });
             out
         }
-        CommandOutputResult::Success(out) => out,
+        ProcessExecutionOutcome::Success(out) => out,
     };
 
-    let env_map = parser::parse_env_unix(&output.stdout);
+    let env_vars = parser::parse_env_unix(&output.stdout);
 
-    Ok(env_map)
+    Ok(env_vars)
 }
 
 /// Evaluates the input using `cmd.exe` on Windows and captures the environment:
@@ -236,8 +250,7 @@ pub fn try_source_and_export_env_unix(
 ///
 /// # Errors
 ///
-/// Returns an error if spawning `cmd.exe` fails, capturing output fails, or the shell
-/// process exits with an error status.
+/// Returns [`EnvSourceError`] if spawning the `cmd.exe` child process fails.
 ///
 /// [`parse_env_windows`]: parser::parse_env_windows
 /// [`stderr`]: std::io::stderr
@@ -246,14 +259,11 @@ pub fn try_source_and_export_env_unix(
 pub fn try_source_and_export_env_windows(
     script_path: &Path,
     base_env: &BaseEnv,
-) -> miette::Result<EnvMap> {
+) -> Result<EnvVarTable, EnvSourceError> {
     let mut cmd = Command::new("cmd.exe");
 
     // Configure hermetic initial environment if provided.
-    if let BaseEnv::Hermetic(mock_env) = base_env {
-        cmd.env_clear();
-        cmd.envs(mock_env);
-    }
+    base_env.apply_to_std_command(&mut cmd);
 
     // This strange block is gated to Windows because the function is allowed to be
     // compiled for docs (which compile in Linux).
@@ -267,23 +277,24 @@ pub fn try_source_and_export_env_windows(
         ));
     }
 
-    let cmd_output_result = cmd.output();
-    let output = match CommandOutputResult::from(cmd_output_result) {
-        CommandOutputResult::SpawnFailed(err) => {
+    let res_output = cmd.output();
+    let output = match ProcessExecutionOutcome::from(res_output) {
+        ProcessExecutionOutcome::SpawnFailed(src_err) => {
             DEBUG_ENV_SOURCE.then(|| {
                 // % is Display, ? is Debug.
                 tracing::error!(
                     message = "Failed to spawn or execute cmd.exe for env_source",
                     script_path = %script_path.display(),
-                    error = %err
+                    error = %src_err
                 );
             });
-            return Err(miette!(
-                "Failed to spawn or execute cmd.exe for script {}: {err}",
-                script_path.display()
-            ));
+            return Err(EnvSourceError {
+                shell: "cmd.exe",
+                script_path: script_path.to_path_buf(),
+                src_err,
+            });
         }
-        CommandOutputResult::NonZeroExit(out) => {
+        ProcessExecutionOutcome::NonZeroExit(out) => {
             DEBUG_ENV_SOURCE.then(|| {
                 // % is Display, ? is Debug.
                 tracing::warn!(
@@ -295,12 +306,12 @@ pub fn try_source_and_export_env_windows(
             });
             out
         }
-        CommandOutputResult::Success(out) => out,
+        ProcessExecutionOutcome::Success(out) => out,
     };
 
-    let env_map = parser::parse_env_windows(&output.stdout);
+    let env_vars = parser::parse_env_windows(&output.stdout);
 
-    Ok(env_map)
+    Ok(env_vars)
 }
 
 #[cfg(all(test, unix))]
@@ -312,17 +323,19 @@ mod tests_run_shell_unix {
     #[test]
     fn test_run_shell_file_input() -> miette::Result<()> {
         let temp_dir = try_create_temp_dir()?;
-        let script_path = temp_dir.join("test_run_shell.sh");
+        let script_path = temp_dir.try_join("test_run_shell.sh")?;
         let mut file = std::fs::File::create(&script_path).unwrap();
         file.write_all(b"export SCRIPT_FILE_VAR=sourced_successfully\n")
             .unwrap();
         file.flush().unwrap();
 
-        let mut mock_env = EnvMap::default();
+        let mut mock_env = EnvVarTable::default();
         mock_env.insert("PATH".to_string(), "/usr/bin:/bin".to_string());
 
-        let mutated =
-            try_source_and_export_env(&script_path, &BaseEnv::Hermetic(mock_env))?;
+        let mutated = try_source_and_export_env(
+            script_path.as_path(),
+            &BaseEnv::Hermetic(mock_env),
+        )?;
 
         assert_eq!(
             mutated.get("SCRIPT_FILE_VAR"),
@@ -334,7 +347,7 @@ mod tests_run_shell_unix {
     #[test]
     fn test_run_shell_stdout_isolation() -> miette::Result<()> {
         let temp_dir = try_create_temp_dir()?;
-        let script_path = temp_dir.join("test_noisy.sh");
+        let script_path = temp_dir.try_join("test_noisy.sh")?;
         let mut file = std::fs::File::create(&script_path).unwrap();
         file.write_all(
             b"echo 'loud stdout message'\necho 'loud stderr' >&2\nexport IS_QUIET=true\n",
@@ -342,12 +355,14 @@ mod tests_run_shell_unix {
         .unwrap();
         file.flush().unwrap();
 
-        let mut mock_env = EnvMap::default();
+        let mut mock_env = EnvVarTable::default();
         mock_env.insert("BASE_VAR".to_string(), "base_val".to_string());
         mock_env.insert("PATH".to_string(), "/usr/bin:/bin".to_string());
 
-        let mutated =
-            try_source_and_export_env(&script_path, &BaseEnv::Hermetic(mock_env))?;
+        let mutated = try_source_and_export_env(
+            script_path.as_path(),
+            &BaseEnv::Hermetic(mock_env),
+        )?;
 
         assert_eq!(mutated.get("IS_QUIET"), Some(&"true".to_string()));
         assert_eq!(mutated.get("BASE_VAR"), Some(&"base_val".to_string()));
@@ -357,12 +372,13 @@ mod tests_run_shell_unix {
     #[test]
     fn test_run_shell_inherit_env() -> miette::Result<()> {
         let temp_dir = try_create_temp_dir()?;
-        let script_path = temp_dir.join("test_inherit.sh");
+        let script_path = temp_dir.try_join("test_inherit.sh")?;
         let mut file = std::fs::File::create(&script_path).unwrap();
         file.write_all(b"export INHERIT_TEST_VAR=passed\n").unwrap();
         file.flush().unwrap();
 
-        let mutated = try_source_and_export_env(&script_path, &BaseEnv::Inherit)?;
+        let mutated =
+            try_source_and_export_env(script_path.as_path(), &BaseEnv::Inherit)?;
 
         assert_eq!(mutated.get("INHERIT_TEST_VAR"), Some(&"passed".to_string()));
         assert!(mutated.contains_key("PATH"));
@@ -372,13 +388,14 @@ mod tests_run_shell_unix {
     #[test]
     fn test_run_shell_nonzero_exit_still_captures_env() -> miette::Result<()> {
         let temp_dir = try_create_temp_dir()?;
-        let script_path = temp_dir.join("test_nonzero.sh");
+        let script_path = temp_dir.try_join("test_nonzero.sh")?;
         let mut file = std::fs::File::create(&script_path).unwrap();
         file.write_all(b"export BEFORE_FAIL=captured_value\nfalse\n")
             .unwrap();
         file.flush().unwrap();
 
-        let mutated = try_source_and_export_env(&script_path, &BaseEnv::Inherit)?;
+        let mutated =
+            try_source_and_export_env(script_path.as_path(), &BaseEnv::Inherit)?;
 
         assert_eq!(
             mutated.get("BEFORE_FAIL"),
@@ -397,17 +414,19 @@ mod tests_run_shell_windows {
     #[test]
     fn test_run_shell_windows_file_input() -> miette::Result<()> {
         let temp_dir = try_create_temp_dir()?;
-        let script_path = temp_dir.join("test_run_shell.bat");
+        let script_path = temp_dir.try_join("test_run_shell.bat")?;
         let mut file = std::fs::File::create(&script_path).unwrap();
         file.write_all(b"@echo off\r\nset SCRIPT_FILE_VAR=sourced_successfully\r\n")
             .unwrap();
         file.flush().unwrap();
 
-        let mut mock_env = EnvMap::default();
+        let mut mock_env = EnvVarTable::default();
         mock_env.insert("PATH".to_string(), "C:\\Windows\\system32".to_string());
 
-        let mutated =
-            try_source_and_export_env(&script_path, &BaseEnv::Hermetic(mock_env))?;
+        let mutated = try_source_and_export_env(
+            script_path.as_path(),
+            &BaseEnv::Hermetic(mock_env),
+        )?;
 
         assert_eq!(
             mutated.get("SCRIPT_FILE_VAR"),
@@ -419,13 +438,14 @@ mod tests_run_shell_windows {
     #[test]
     fn test_run_shell_windows_inherit_env() -> miette::Result<()> {
         let temp_dir = try_create_temp_dir()?;
-        let script_path = temp_dir.join("test_inherit.bat");
+        let script_path = temp_dir.try_join("test_inherit.bat")?;
         let mut file = std::fs::File::create(&script_path).unwrap();
         file.write_all(b"@echo off\r\nset INHERIT_TEST_VAR=passed\r\n")
             .unwrap();
         file.flush().unwrap();
 
-        let mutated = try_source_and_export_env(&script_path, &BaseEnv::Inherit)?;
+        let mutated =
+            try_source_and_export_env(script_path.as_path(), &BaseEnv::Inherit)?;
 
         assert_eq!(mutated.get("INHERIT_TEST_VAR"), Some(&"passed".to_string()));
         assert!(mutated.contains_key("PATH") || mutated.contains_key("Path"));

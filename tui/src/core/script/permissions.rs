@@ -1,60 +1,110 @@
 // Copyright (c) 2024-2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use miette::IntoDiagnostic;
-use std::{fs, path::Path};
+//! Cross-platform helpers for marking regular files executable.
 
-/// This is noop on Windows because Windows does not use the same permission model as
-/// Unix-like systems. It is determined by file extension and ACLs (Access Control Lists).
-///
-/// # Errors
-///
-/// This function never returns an error on Windows.
-#[cfg(target_os = "windows")]
-pub fn set_permission(_file: impl AsRef<Path>, _mode: u32) -> miette::Result<()> {
-    crate::ok!()
-}
-
-/// # Errors
-///
-/// Returns an error if:
-/// - The file does not exist
-/// - Insufficient permissions to change the file mode
-/// - I/O error occurs while setting permissions
-#[cfg(not(target_os = "windows"))]
-pub fn set_permission(file: impl AsRef<Path>, mode: u32) -> miette::Result<()> {
-    use std::{fs::Permissions, os::unix::fs::PermissionsExt};
-    fs::set_permissions(file, Permissions::from_mode(mode)).into_diagnostic()
-}
+use std::{fs,
+          path::{Path, PathBuf}};
 
 /// Sets the file at the specified path to be executable by owner, group, and others.
 /// - `bash` equivalent: `chmod +x file`
-/// - Eg: `set_file_executable("some_file.sh")`
-/// - The `file` must exist and be a file (not a directory).
+/// - Eg: `try_set_file_executable("some_file.sh")`
+/// - The `file` must exist and be a regular file (not a directory).
+///
+/// # Cross-Platform Behavior
+///
+/// - 🐧 **Linux** & 🍎 **macOS**: Sets Unix mode bits to `0o755` via
+///   [`fs::set_permissions`].
+/// - 🪟 **Windows**: Validates that `file` exists and is a regular file, then returns
+///   `Ok(())` without changing permissions (Windows uses file extensions and ACLs rather
+///   than Unix mode bits).
 ///
 /// # Errors
 ///
-/// Returns an error if:
-/// - The file does not exist
+/// Returns [`FilePermissionsError`] if:
+/// - The file does not exist ([`FilePermissionsError::MetadataReadFailed`]).
 /// - The path points to a directory instead of a file
-/// - Insufficient permissions to change the file mode
-/// - I/O error occurs while setting permissions
-pub fn try_set_file_executable(file: impl AsRef<Path>) -> miette::Result<()> {
+///   ([`FilePermissionsError::NotARegularFile`]).
+/// - Insufficient permissions or an I/O error occurs while setting Unix mode bits
+///   ([`FilePermissionsError::SetPermissionsFailed`]).
+pub fn try_set_file_executable(
+    file: impl AsRef<Path>,
+) -> Result<(), FilePermissionsError> {
     let file = file.as_ref();
-    let metadata = fs::metadata(file).into_diagnostic()?;
+    let metadata = fs::metadata(file).map_err(|src_err| {
+        FilePermissionsError::MetadataReadFailed {
+            path: file.to_path_buf(),
+            src_err,
+        }
+    })?;
 
     if !metadata.is_file() {
-        return Err(miette::miette!("This is not a file: '{}'", file.display()));
+        return Err(FilePermissionsError::NotARegularFile {
+            path: file.to_path_buf(),
+        });
     }
 
-    // Set execute permissions for owner, group, and others on this file. 755 means:
-    // - 7 (owner): read (4) + write (2) + execute (1) = 7 (rwx)
-    // - 5 (group): read (4) + execute (1) = 5 (r-x)
-    // - 5 (others): read (4) + execute (1) = 5 (r-x)
-    set_permission(file, 0o755)
+    #[cfg(not(target_os = "windows"))]
+    {
+        use std::{fs::Permissions, os::unix::fs::PermissionsExt};
+        // Set execute permissions for owner, group, and others on this file. 755 means:
+        // - 7 (owner): read (4) + write (2) + execute (1) = 7 (rwx)
+        // - 5 (group): read (4) + execute (1) = 5 (r-x)
+        // - 5 (others): read (4) + execute (1) = 5 (r-x)
+        const EXEC_MODE: u32 = 0o755;
+        fs::set_permissions(file, Permissions::from_mode(EXEC_MODE)).map_err(|src_err| {
+            FilePermissionsError::SetPermissionsFailed {
+                path: file.to_path_buf(),
+                mode: EXEC_MODE,
+                src_err,
+            }
+        })
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        ok!()
+    }
+}
+
+/// Error returned by [`try_set_file_executable`] when inspecting metadata or updating
+/// file mode bits fails.
+#[derive(Debug, thiserror::Error, miette::Diagnostic)]
+pub enum FilePermissionsError {
+    /// Failed to query filesystem metadata for `path`.
+    #[error("Failed to read metadata for '{}'", path.display())]
+    MetadataReadFailed {
+        /// Target path passed to [`fs::metadata`].
+        path: PathBuf,
+
+        /// Underlying OS I/O error.
+        #[source]
+        src_err: std::io::Error,
+    },
+
+    /// Target `path` exists on disk, and is not a regular file (e.g., a directory).
+    #[error("Path is not a regular file: '{}'", path.display())]
+    NotARegularFile {
+        /// Non-file path rejected by [`try_set_file_executable`].
+        path: PathBuf,
+    },
+
+    /// Failed to apply Unix mode bits (`mode`) to `path`.
+    #[error("Failed to set permissions ({mode:#o}) on '{}'", path.display())]
+    SetPermissionsFailed {
+        /// Target path passed to [`fs::set_permissions`].
+        path: PathBuf,
+
+        /// Requested Unix permission mode (e.g., `0o755`).
+        mode: u32,
+
+        /// Underlying OS I/O error.
+        #[source]
+        src_err: std::io::Error,
+    },
 }
 
 #[cfg(test)]
-mod tests_permissions {
+mod tests {
     use super::*;
     use crate::try_create_temp_dir;
 
@@ -78,10 +128,13 @@ mod tests_permissions {
         // Create the root temp dir.
         let root = try_create_temp_dir().expect("conversion error");
 
-        let new_dir = root.join("test_set_file_executable");
-        fs::create_dir_all(&new_dir).expect("conversion error");
+        let new_dir = root
+            .try_create_subdir("test_set_file_executable")
+            .expect("create subdir");
 
-        let new_file = new_dir.join("test_set_file_executable.sh");
+        let new_file = new_dir
+            .try_join("test_set_file_executable.sh")
+            .expect("valid child");
         fs::write(&new_file, "echo 'Hello, World!'").expect("conversion error");
 
         try_set_file_executable(&new_file).expect("conversion error");
@@ -102,11 +155,15 @@ mod tests_permissions {
         // Create the root temp dir.
         let root = try_create_temp_dir().expect("conversion error");
 
-        let new_dir = root.join("test_set_file_executable_on_non_file");
-        fs::create_dir_all(&new_dir).expect("conversion error");
+        let new_dir = root
+            .try_create_subdir("test_set_file_executable_on_non_file")
+            .expect("create subdir");
 
         let result = try_set_file_executable(&new_dir);
-        assert!(result.is_err());
+        assert!(matches!(
+            result,
+            Err(FilePermissionsError::NotARegularFile { .. })
+        ));
     }
 
     #[test]
@@ -114,11 +171,17 @@ mod tests_permissions {
         // Create the root temp dir.
         let root = try_create_temp_dir().expect("conversion error");
 
-        let new_dir = root.join("test_set_file_executable_on_non_existent_file");
-        fs::create_dir_all(&new_dir).expect("conversion error");
+        let new_dir = root
+            .try_create_subdir("test_set_file_executable_on_non_existent_file")
+            .expect("create subdir");
 
-        let non_existent_file = new_dir.join("non_existent_file.sh");
+        let non_existent_file = new_dir
+            .try_join("non_existent_file.sh")
+            .expect("valid child");
         let result = try_set_file_executable(&non_existent_file);
-        assert!(result.is_err());
+        assert!(matches!(
+            result,
+            Err(FilePermissionsError::MetadataReadFailed { .. })
+        ));
     }
 }

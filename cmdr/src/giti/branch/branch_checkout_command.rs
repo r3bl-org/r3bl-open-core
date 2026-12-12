@@ -1,30 +1,29 @@
 // Copyright (c) 2023-2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use crate::{giti::{BranchCheckoutDetails, CommandRunDetails, ui_str},
+use crate::{giti::{BranchCheckoutDetails, CommandRunDetails, GitiBranchError, ui_str},
             prefix_single_select_instruction_header};
-use r3bl_tui::{BranchExists, CommandRunResult, CommonResult, DefaultIoDevices,
-               RepoStatus, TuiAvailabilityChooseExt, choose, cli_text_inline,
-               cli_text_line, inline_vec,
+use r3bl_tui::{BranchExists, ChooseFutureExt, CommandRunOutcome, CommandRunReport,
+               DefaultIoDevices, RepoStatus, cli_text_inline, cli_text_line, inline_vec,
                readline_async::{HowToChoose, StyleSheet},
-               try_checkout_existing_local_branch, try_get_current_branch_name,
-               try_get_local_branches, try_is_working_directory_clean, vp_height};
+               try_checkout_existing_local_branch, try_choose,
+               try_get_current_branch_name, try_get_local_branches,
+               try_is_working_tree_clean, vp_height};
 
 /// The main function for `giti branch checkout` command.
 ///
 /// # Errors
 ///
-/// Returns an error if:
-/// - Git operations fail (not a git repository, permission issues, etc.)
-/// - User interaction fails (terminal I/O issues)
-/// - Branch checkout fails (conflicts, invalid branch name, etc.)
-pub async fn handle_branch_checkout_command(
+/// Returns [`GitiBranchError`] if:
+/// - Pre-flight git queries fail ([`GitiBranchError::Git`]).
+/// - Interactive branch selection fails ([`GitiBranchError::Choose`]).
+pub async fn try_handle_branch_checkout_command(
     maybe_branch_name: Option<String>,
-) -> CommonResult<CommandRunResult<CommandRunDetails>> {
+) -> Result<CommandRunReport<CommandRunDetails>, GitiBranchError> {
     match maybe_branch_name {
         Some(ref branch_name) => {
-            command_execute::checkout_branch_if_not_current(branch_name).await
+            command_execute::try_checkout_branch_if_not_current(branch_name).await
         }
-        None => user_interaction::handle_branch_selection().await,
+        None => user_interaction::try_handle_branch_selection().await,
     }
 }
 
@@ -48,16 +47,18 @@ mod command_execute {
     #[allow(clippy::wildcard_imports)]
     use super::*;
 
-    pub async fn checkout_branch_if_not_current(
+    pub async fn try_checkout_branch_if_not_current(
         branch_name: &str,
-    ) -> CommonResult<CommandRunResult<CommandRunDetails>> {
-        let (res, _cmd) = try_get_local_branches().await;
-        let (_, branch_info) = res?;
+    ) -> Result<CommandRunReport<CommandRunDetails>, GitiBranchError> {
+        let (_, branch_info) = try_get_local_branches()
+            .await
+            .result
+            .map_err(GitiBranchError::Git)?;
 
         // Early return if the branch does not exist locally.
         match branch_info.exists_locally(branch_name) {
             BranchExists::No => {
-                let it = CommandRunResult::Noop(
+                let it = CommandRunReport::Noop(
                     ui_str::branch_checkout_display::error_branch_does_not_exist_msg(
                         branch_name,
                     ),
@@ -69,11 +70,13 @@ mod command_execute {
         }
 
         // Early return if the branch_name is already checked out.
-        let (res, _cmd) = try_get_current_branch_name().await;
-        let current_branch = res?;
+        let current_branch = try_get_current_branch_name()
+            .await
+            .result
+            .map_err(GitiBranchError::Git)?;
 
         if branch_name == current_branch.as_str() {
-            let it = CommandRunResult::Noop(
+            let it = CommandRunReport::Noop(
                 ui_str::branch_checkout_display::info_already_on_current_branch_msg(
                     &current_branch,
                 ),
@@ -83,8 +86,8 @@ mod command_execute {
         }
 
         // Early return if there are modified files.
-        if let (Ok(RepoStatus::Dirty), _cmd) = try_is_working_directory_clean().await {
-            let it = CommandRunResult::Noop(
+        if let Ok(RepoStatus::Dirty) = try_is_working_tree_clean().await.result {
+            let it = CommandRunReport::Noop(
                 ui_str::modified_files_display::warn_modified_files_exist_msg(
                     branch_name,
                 ),
@@ -93,36 +96,33 @@ mod command_execute {
             return Ok(it);
         }
 
-        checkout_branch(branch_name, &current_branch).await
+        Ok(checkout_branch(branch_name, &current_branch).await)
     }
 
     pub async fn checkout_branch(
         branch_name: &str,
         current_branch: &str,
-    ) -> CommonResult<CommandRunResult<CommandRunDetails>> {
-        let (res_output, cmd) = try_checkout_existing_local_branch(branch_name).await;
+    ) -> CommandRunReport<CommandRunDetails> {
+        let CommandRunOutcome {
+            result: res_output,
+            command: cmd,
+        } = try_checkout_existing_local_branch(branch_name).await;
         match res_output {
-            Ok(()) => {
-                let it = CommandRunResult::Run(
-                    ui_str::branch_checkout_display::info_checkout_success_msg(
-                        branch_name,
-                        current_branch,
-                    ),
-                    details::with_details(branch_name.into()),
-                    cmd,
-                );
-                Ok(it)
-            }
-            Err(report) => {
-                let it = CommandRunResult::Fail(
-                    ui_str::branch_checkout_display::error_failed_to_checkout_branch_msg(
-                        branch_name,
-                    ),
-                    cmd,
-                    report,
-                );
-                Ok(it)
-            }
+            Ok(()) => CommandRunReport::Run(
+                ui_str::branch_checkout_display::info_checkout_success_msg(
+                    branch_name,
+                    current_branch,
+                ),
+                details::with_details(branch_name.into()),
+                cmd,
+            ),
+            Err(err) => CommandRunReport::Fail(
+                ui_str::branch_checkout_display::error_failed_to_checkout_branch_msg(
+                    branch_name,
+                ),
+                cmd,
+                err,
+            ),
         }
     }
 }
@@ -131,12 +131,10 @@ mod user_interaction {
     #[allow(clippy::wildcard_imports)]
     use super::*;
 
-    pub async fn handle_branch_selection()
-    -> CommonResult<CommandRunResult<CommandRunDetails>> {
-        let (res, _cmd) = try_get_local_branches().await;
-
+    pub async fn try_handle_branch_selection()
+    -> Result<CommandRunReport<CommandRunDetails>, GitiBranchError> {
         // Early return if the command fails.
-        let Ok((_, branch_info)) = res else {
+        let Ok((_, branch_info)) = try_get_local_branches().await.result else {
             return Ok(noop());
         };
 
@@ -154,7 +152,7 @@ mod user_interaction {
         };
 
         let mut default_io_devices = DefaultIoDevices::default();
-        let maybe_user_choice = choose(
+        let maybe_user_choice = try_choose(
             header_with_instructions,
             branch_info.other_branches,
             Some(vp_height(20)),
@@ -163,8 +161,9 @@ mod user_interaction {
             StyleSheet::default(),
             default_io_devices.as_mut_tuple(),
         )
-        .get_first_result()
-        .await?;
+        .try_get_first_choice()
+        .await
+        .map_err(GitiBranchError::Choose)?;
 
         // Early return if the user did not select a branch.
         let Some(user_choice) = maybe_user_choice else {
@@ -172,11 +171,14 @@ mod user_interaction {
         };
 
         // Actually checkout the user selected branch.
-        command_execute::checkout_branch(&user_choice, &branch_info.current_branch).await
+        Ok(
+            command_execute::checkout_branch(&user_choice, &branch_info.current_branch)
+                .await,
+        )
     }
 
-    fn noop() -> CommandRunResult<CommandRunDetails> {
-        CommandRunResult::Noop(
+    fn noop() -> CommandRunReport<CommandRunDetails> {
+        CommandRunReport::Noop(
             ui_str::branch_checkout_display::no_suitable_branch_available_msg(),
             details::empty(),
         )

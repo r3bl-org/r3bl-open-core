@@ -175,7 +175,7 @@ function run_check_with_recovery
         #
         # TODO: This pattern is hardcoded to "r3bl_tui" because our test binaries
         # typically contain this name. Making this dynamic based on $WORKSPACE_NAME is deferred
-        # to the Rust-based cargo-monitor tool (see task/pending/build_infra_cargo_monitor.md).
+        # to the Rust-based cargo-monitor tool (see task/task_build_infra_cargo_monitor.md).
         pkill -f "r3bl_tui" 2>/dev/null
         purge_zombie_processes
         sleep 1

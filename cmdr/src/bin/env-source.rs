@@ -15,26 +15,26 @@
 //!
 //! ```bash
 //! # Source a script into Fish shell:
-//! env-source -i ~/.profile -o fish | source
+//! env-source --input-file ~/.profile --output-format fish | source
 //!
 //! # Emit JSON:
-//! env-source -i ~/.profile -o json
+//! env-source --input-file ~/.profile --output-format json
 //!
 //! # Emit Dotenv:
-//! env-source -i ~/.profile -o dotenv > .env
+//! env-source --input-file ~/.profile --output-format dotenv > .env
 //! ```
 //!
 //! ## Windows
 //!
 //! ```powershell
 //! # Source a batch file into PowerShell:
-//! env-source -i setenv.bat -o powershell | Invoke-Expression
+//! env-source --input-file setenv.bat --output-format powershell | Invoke-Expression
 //!
 //! # Emit JSON:
-//! env-source -i setenv.bat -o json
+//! env-source --input-file setenv.bat --output-format json
 //!
 //! # Emit Dotenv:
-//! env-source -i setenv.bat -o dotenv > .env
+//! env-source --input-file setenv.bat --output-format dotenv > .env
 //! ```
 //!
 //! [`stdout`]: std::io::stdout
@@ -42,20 +42,55 @@
 
 use clap::Parser;
 use miette::IntoDiagnostic;
-use r3bl_cmdr::env_source::CLIArg;
-use r3bl_tui::{BaseEnv, CommonResult, ok, run_with_safe_stack, set_mimalloc_in_main,
-               try_env_source};
-use std::io::{Write, stdout};
+use r3bl_cmdr::{R3BL_OPEN_CORE_ISSUES_URL, env_source::CLIArg, report_analytics};
+use r3bl_tui::{BaseEnv, OutputFormat, log::try_initialize_logging_global, ok,
+               report_unrecoverable_error, run_in_main_with_safe_stack, try_env_source};
+use std::{io::{Write, stdout},
+          path::PathBuf,
+          process::ExitCode};
 
-fn main() -> CommonResult { run_with_safe_stack!(main_impl()) }
+fn main() -> ExitCode { run_in_main_with_safe_stack!(sync => main_impl()) }
 
-fn main_impl() -> CommonResult {
-    set_mimalloc_in_main!();
-
+fn main_impl() -> ExitCode {
     let cli_arg = CLIArg::parse();
 
-    let output =
-        try_env_source(cli_arg.input_file, cli_arg.output_format, BaseEnv::Inherit)?;
+    // Start logging.
+    let res_log_guard =
+        try_initialize_logging_global(cli_arg.logging_args.to_tracing_config());
+    let _log_guard = match res_log_guard {
+        Ok(guard) => guard,
+        Err(error) => {
+            return report_unrecoverable_error(
+                env!("CARGO_BIN_NAME"),
+                Some(R3BL_OPEN_CORE_ISSUES_URL),
+                error,
+            );
+        }
+    };
+    // % is Display, ? is Debug.
+    tracing::debug!(message = "Start logging...", cli_arg = ?cli_arg);
+
+    // Check analytics reporting.
+    if cli_arg.analytics_args.no_analytics {
+        report_analytics::disable();
+    }
+
+    let exit_code = match try_run(cli_arg.input_file, cli_arg.output_format.into()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => report_unrecoverable_error(
+            env!("CARGO_BIN_NAME"),
+            Some(R3BL_OPEN_CORE_ISSUES_URL),
+            error,
+        ),
+    };
+
+    tracing::debug!(message = "Stop logging...");
+
+    exit_code
+}
+
+fn try_run(input_file: PathBuf, output_format: OutputFormat) -> miette::Result<()> {
+    let output = try_env_source(input_file, output_format, BaseEnv::Inherit)?;
 
     stdout()
         .lock()

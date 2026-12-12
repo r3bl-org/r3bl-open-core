@@ -1,11 +1,7 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use crate::{assert_eq2,
-            core::script::env_source::{BaseEnv, OutputFormat,
-                                       conformance_tests::{test_data::*,
-                                                           test_fixtures::*},
-                                       try_env_source},
-            try_create_temp_dir};
+use super::super::{test_data::*, test_fixtures::*};
+use crate::{BaseEnv, OutputFormat, try_create_temp_dir, try_env_source};
 use std::io::Write;
 
 #[test]
@@ -77,7 +73,7 @@ fn test_subshell_edge_cases() -> miette::Result<()> {
 #[test]
 fn test_subshell_from_real_file() -> miette::Result<()> {
     let temp_dir = try_create_temp_dir()?;
-    let script_path = temp_dir.join("test_profile.sh");
+    let script_path = temp_dir.try_join("test_profile.sh")?;
     let mut file = std::fs::File::create(&script_path).unwrap();
     file.write_all(INPUT_SANITIZED_USER_PROFILE_SH.as_bytes())
         .unwrap();
@@ -94,9 +90,8 @@ fn test_subshell_from_real_file() -> miette::Result<()> {
 #[test]
 fn test_subshell_path_with_spaces() -> miette::Result<()> {
     let temp_dir = try_create_temp_dir()?;
-    let folder_with_spaces = temp_dir.join("folder with spaces");
-    std::fs::create_dir_all(&folder_with_spaces).unwrap();
-    let script_path = folder_with_spaces.join("my script.sh");
+    let folder_with_spaces = temp_dir.try_create_subdir("folder with spaces")?;
+    let script_path = folder_with_spaces.try_join("my script.sh")?;
     let mut file = std::fs::File::create(&script_path).unwrap();
     file.write_all(b"export SPACE_TEST_VAR=passed\n").unwrap();
     file.flush().unwrap();

@@ -5,31 +5,22 @@ use crate::{PtyInputEvent, PtyOutputEvent};
 use std::time::Duration;
 
 #[tokio::test]
-async fn test_async_session_with_cat() {
-    let mut session = cross_platform_commands::cat()
-        .start_async()
+async fn test_async_session_with_shell() {
+    let mut session = cross_platform_commands::sh()
+        .try_start_async()
         .expect("Failed to spawn async session");
 
-    // 1. Send input.
-    #[cfg(unix)]
-    let test_data = b"hello async cat\n";
-    #[cfg(windows)]
-    let test_data = b"hello async cat\r\n";
-
+    // 1. Send arithmetic probe chained with `exit`. The orchestrator tears down the
+    //    writer thread automatically once the shell exits.
     session
         .tx_input_event
-        .send(PtyInputEvent::Write(test_data.to_vec()))
+        .send(PtyInputEvent::Write(
+            cross_platform_commands::arithmetic_probe_and_exit_bytes(),
+        ))
         .await
         .expect("Failed to send input");
 
-    // 2. Send close.
-    session
-        .tx_input_event
-        .send(PtyInputEvent::Close)
-        .await
-        .expect("Failed to send close");
-
-    // 3. Drive session with tokio::select! until orchestrator completes.
+    // 2. Drive session with tokio::select! until orchestrator completes.
     let mut captured_output = Vec::new();
     let mut completed = false;
 
@@ -50,24 +41,32 @@ async fn test_async_session_with_cat() {
         }
     }
 
-    // 4. Drain any remaining output from the channel.
-    while let Ok(event) = session.rx_output_event.try_recv() {
-        if let PtyOutputEvent::Output(bytes) = event {
-            captured_output.extend_from_slice(&bytes);
+    // 3. Drain any remaining output from the channel until closed.
+    let drain_result = tokio::time::timeout(Duration::from_secs(5), async {
+        while let Some(event) = session.rx_output_event.recv().await {
+            if let PtyOutputEvent::Output(bytes) = event {
+                captured_output.extend_from_slice(&bytes);
+            }
         }
-    }
+    })
+    .await;
+    assert!(
+        drain_result.is_ok(),
+        "Timed out waiting for output channel to drain and close"
+    );
 
     let output_str = String::from_utf8_lossy(&captured_output);
     assert!(
-        output_str.contains("hello async cat"),
-        "Output did not contain 'hello async cat'. Actual output: {output_str}",
+        output_str.contains(cross_platform_commands::ARITHMETIC_PROBE_EXPECTED),
+        "Output did not contain '{}'. Actual output: {output_str}",
+        cross_platform_commands::ARITHMETIC_PROBE_EXPECTED,
     );
 }
 
 #[tokio::test]
 async fn test_async_session_kill_reporting() {
     let mut session = cross_platform_commands::sleep(10)
-        .start_async()
+        .try_start_async()
         .expect("Failed to spawn async session");
 
     // Terminate the child process externally via the termination handle.
@@ -86,36 +85,40 @@ async fn test_async_session_kill_reporting() {
 
     // Verify that the output channel receives an Exit event and closes.
     let mut exit_reported = false;
-    while let Some(event) = session.rx_output_event.recv().await {
-        match event {
-            PtyOutputEvent::Exit(s) => {
-                assert!(!s.success());
-                exit_reported = true;
+    let drain_result = tokio::time::timeout(Duration::from_secs(5), async {
+        while let Some(event) = session.rx_output_event.recv().await {
+            match event {
+                PtyOutputEvent::Exit(s) => {
+                    assert!(!s.success());
+                    exit_reported = true;
+                }
+                PtyOutputEvent::UnexpectedExit(_) => {
+                    exit_reported = true;
+                }
+                _ => {}
             }
-            PtyOutputEvent::UnexpectedExit(_) => {
-                exit_reported = true;
-            }
-            _ => {}
         }
-    }
+    })
+    .await;
+    assert!(
+        drain_result.is_ok(),
+        "Timed out waiting for output channel to drain and close"
+    );
     assert!(exit_reported);
 }
 
 #[tokio::test]
 async fn test_async_session_early_channel_drop() {
-    let mut session = cross_platform_commands::cat()
-        .start_async()
+    let mut session = cross_platform_commands::sh()
+        .try_start_async()
         .expect("Failed to spawn async session");
-
-    #[cfg(unix)]
-    let test_data = b"hello\n";
-    #[cfg(windows)]
-    let test_data = b"hello\r\n";
 
     // Send initial write to confirm process is active.
     session
         .tx_input_event
-        .send(PtyInputEvent::Write(test_data.to_vec()))
+        .send(PtyInputEvent::Write(
+            cross_platform_commands::arithmetic_probe_bytes(),
+        ))
         .await
         .expect("Failed to send input");
 

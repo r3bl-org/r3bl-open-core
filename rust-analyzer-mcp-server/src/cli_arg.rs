@@ -2,15 +2,14 @@
 
 //! Command-line argument parsing and configuration for the [`rust-analyzer`] MCP server.
 //!
-//! Provides the [`CLIArg`] structure and [`LogLevel`] enumeration for configuring the
-//! server workspace, tracing output destinations, and verbosity filters.
+//! Provides the [`CLIArg`] structure for configuring the server workspace alongside the
+//! shared [`LoggingCLIArgs`] and [`AnalyticsCLIArgs`] flags.
 //!
 //! [`rust-analyzer`]: https://rust-analyzer.github.io/
 
-use clap::{Parser, ValueEnum};
-use r3bl_tui::log::{DisplayPreference, TracingConfig, WriterConfig};
+use clap::Parser;
+use r3bl_cmdr::{AnalyticsCLIArgs, LoggingCLIArgs};
 use std::path::PathBuf;
-use tracing::level_filters::LevelFilter;
 
 /// Model Context Protocol (MCP) server for [`rust-analyzer`].
 ///
@@ -32,31 +31,21 @@ pub struct CLIArg {
     pub positional_workspace: Option<PathBuf>,
 
     /// Explicit workspace root directory path.
-    #[arg(short = 'w', long = "workspace", value_name = "PATH")]
+    #[arg(long = "workspace", value_name = "PATH")]
     pub workspace: Option<PathBuf>,
 
-    /// Log level filter for [`stderr`] or log file.
-    ///
-    /// [`stderr`]: std::io::stderr
-    #[arg(
-        short = 'l',
-        long = "log-level",
-        value_enum,
-        default_value_t = LogLevel::Info,
-        value_name = "LEVEL"
-    )]
-    pub log_level: LogLevel,
+    #[command(flatten)]
+    pub logging_args: LoggingCLIArgs,
 
-    /// Optional path prefix to write rolling log files to.
-    #[arg(long = "log-file", value_name = "PATH")]
-    pub log_file: Option<String>,
+    #[command(flatten)]
+    pub analytics_args: AnalyticsCLIArgs,
 }
 
 impl CLIArg {
     /// Resolves the effective workspace root path.
     ///
     /// Priority order:
-    /// 1. Explicit `--workspace` / `-w` flag.
+    /// 1. Explicit `--workspace` flag.
     /// 2. Positional `[WORKSPACE_PATH]` argument.
     /// 3. Current working directory fallback (`.`).
     #[must_use]
@@ -69,80 +58,35 @@ impl CLIArg {
         }
         std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
     }
-
-    /// Converts CLI arguments into a [`TracingConfig`].
-    #[must_use]
-    pub fn to_tracing_config(&self) -> TracingConfig {
-        let level_filter: LevelFilter = self.log_level.into();
-
-        let writer_config = match (&self.log_file, self.log_level) {
-            (_, LogLevel::Off) => WriterConfig::None,
-            (Some(file_path), _) => {
-                WriterConfig::DisplayAndFile(DisplayPreference::Stderr, file_path.clone())
-            }
-            (None, _) => WriterConfig::Display(DisplayPreference::Stderr),
-        };
-
-        TracingConfig {
-            writer_config,
-            level_filter,
-        }
-    }
-}
-
-/// Supported log levels for structured tracing output.
-#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum LogLevel {
-    /// Disables all logging output.
-    Off,
-    /// Critical errors only.
-    Error,
-    /// Warnings and errors.
-    Warn,
-    /// Informational notices, warnings, and errors.
-    #[default]
-    Info,
-    /// Verbose debug details, LSP frames, and tool call traces.
-    Debug,
-    /// Deep tracing of every event.
-    Trace,
-}
-
-impl From<LogLevel> for LevelFilter {
-    fn from(level: LogLevel) -> Self {
-        match level {
-            LogLevel::Off => LevelFilter::OFF,
-            LogLevel::Error => LevelFilter::ERROR,
-            LogLevel::Warn => LevelFilter::WARN,
-            LogLevel::Info => LevelFilter::INFO,
-            LogLevel::Debug => LevelFilter::DEBUG,
-            LogLevel::Trace => LevelFilter::TRACE,
-        }
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use clap::CommandFactory;
+    use r3bl_cmdr::assert_no_custom_short_flags;
+    use r3bl_tui::log::WriterConfig;
+    use tracing::level_filters::LevelFilter;
 
     #[test]
-    fn verify_cli_schema() { CLIArg::command().debug_assert(); }
+    fn verify_cli_schema() {
+        let cmd = CLIArg::command();
+        assert_no_custom_short_flags(&cmd);
+        cmd.debug_assert();
+    }
 
     #[test]
     fn test_default_cli_args() {
         let cli_arg = CLIArg::parse_from(["rust-analyzer-mcp-server"]);
         assert_eq!(cli_arg.positional_workspace, None);
         assert_eq!(cli_arg.workspace, None);
-        assert_eq!(cli_arg.log_level, LogLevel::Info);
-        assert_eq!(cli_arg.log_file, None);
+        assert!(!cli_arg.logging_args.enable_logging);
+        assert_eq!(cli_arg.logging_args.maybe_log_file, None);
+        assert!(!cli_arg.analytics_args.no_analytics);
 
-        let config = cli_arg.to_tracing_config();
-        assert_eq!(config.level_filter, LevelFilter::INFO);
-        assert_eq!(
-            config.writer_config,
-            WriterConfig::Display(DisplayPreference::Stderr)
-        );
+        let config = cli_arg.logging_args.to_tracing_config();
+        assert_eq!(config.get_level_filter(), LevelFilter::OFF);
+        assert_eq!(config.get_writer_config(), WriterConfig::None);
     }
 
     #[test]
@@ -174,68 +118,39 @@ mod tests {
             cli_arg.resolve_workspace_path(),
             PathBuf::from("/explicit/workspace")
         );
-
-        let cli_arg_short =
-            CLIArg::parse_from(["rust-analyzer-mcp-server", "-w", "/short/workspace"]);
-        assert_eq!(
-            cli_arg_short.workspace,
-            Some(PathBuf::from("/short/workspace"))
-        );
-        assert_eq!(
-            cli_arg_short.resolve_workspace_path(),
-            PathBuf::from("/short/workspace")
-        );
     }
 
     #[test]
-    fn test_log_level_flags() {
-        let test_cases = [
-            ("off", LogLevel::Off, LevelFilter::OFF),
-            ("error", LogLevel::Error, LevelFilter::ERROR),
-            ("warn", LogLevel::Warn, LevelFilter::WARN),
-            ("info", LogLevel::Info, LevelFilter::INFO),
-            ("debug", LogLevel::Debug, LevelFilter::DEBUG),
-            ("trace", LogLevel::Trace, LevelFilter::TRACE),
-        ];
-
-        for (arg_str, expected_level, expected_filter) in test_cases {
-            let cli_arg =
-                CLIArg::parse_from(["rust-analyzer-mcp-server", "--log-level", arg_str]);
-            assert_eq!(cli_arg.log_level, expected_level);
-            let config = cli_arg.to_tracing_config();
-            assert_eq!(config.level_filter, expected_filter);
-        }
-    }
-
-    #[test]
-    fn test_log_level_off_writer_config() {
-        let cli_arg =
-            CLIArg::parse_from(["rust-analyzer-mcp-server", "--log-level", "off"]);
-        let config = cli_arg.to_tracing_config();
-        assert_eq!(config.level_filter, LevelFilter::OFF);
-        assert_eq!(config.writer_config, WriterConfig::None);
-    }
-
-    #[test]
-    fn test_log_file_flag() {
-        let cli_arg = CLIArg::parse_from([
+    fn test_logging_and_analytics_flags() {
+        let res_without_enable_logging = CLIArg::try_parse_from([
             "rust-analyzer-mcp-server",
             "--log-file",
             "/tmp/custom_mcp_log",
-            "--log-level",
-            "debug",
         ]);
-        assert_eq!(cli_arg.log_file, Some("/tmp/custom_mcp_log".to_string()));
-        assert_eq!(cli_arg.log_level, LogLevel::Debug);
+        assert!(
+            res_without_enable_logging.is_err(),
+            "`--log-file` without `--enable-logging` must fail in clap"
+        );
 
-        let config = cli_arg.to_tracing_config();
-        assert_eq!(config.level_filter, LevelFilter::DEBUG);
+        let cli_arg = CLIArg::parse_from([
+            "rust-analyzer-mcp-server",
+            "--enable-logging",
+            "--log-file",
+            "/tmp/custom_mcp_log",
+            "--no-analytics",
+        ]);
+        assert!(cli_arg.logging_args.enable_logging);
         assert_eq!(
-            config.writer_config,
-            WriterConfig::DisplayAndFile(
-                DisplayPreference::Stderr,
-                "/tmp/custom_mcp_log".to_string()
-            )
+            cli_arg.logging_args.maybe_log_file.as_deref(),
+            Some("/tmp/custom_mcp_log")
+        );
+        assert!(cli_arg.analytics_args.no_analytics);
+
+        let config = cli_arg.logging_args.to_tracing_config();
+        assert_eq!(config.get_level_filter(), LevelFilter::DEBUG);
+        assert_eq!(
+            config.get_writer_config(),
+            WriterConfig::File("/tmp/custom_mcp_log".to_string())
         );
     }
 }

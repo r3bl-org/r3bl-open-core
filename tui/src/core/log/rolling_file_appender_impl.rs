@@ -1,9 +1,53 @@
 // Copyright (c) 2024-2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use crate::{DeadlockPreventionPolicy::PanicOnAnyLockNesting, MkdirOptions, ScopedMutex,
-            scoped_mutex, try_mkdir};
-use std::{path::PathBuf, sync::LazyLock};
-use tracing_appender::non_blocking::{NonBlocking, WorkerGuard};
+use crate::{DeadlockPreventionPolicy::PanicOnAnyLockNesting, FsOpError, MkdirOptions,
+            ScopedMutex, try_mkdir};
+use std::{path::{Component, Path, PathBuf},
+          sync::LazyLock};
+use tracing_appender::{non_blocking::{NonBlocking, WorkerGuard},
+                       rolling::{InitError, RollingFileAppender, Rotation}};
+
+/// Error returned when initializing the tracing subscriber or rolling log file appender
+/// fails.
+#[derive(Debug, thiserror::Error, miette::Diagnostic)]
+pub enum TracingInitError {
+    /// Rolling log file writer was already created in this process.
+    #[error("Rolling log file writer has already been initialized")]
+    LogFileWriterAlreadyInitialized,
+
+    /// Configured log file path has no parent directory component.
+    #[error("Log file path '{}' has no parent directory", path.display())]
+    MissingParentDirectory {
+        /// Path passed to [`try_create`].
+        path: PathBuf,
+    },
+
+    /// Configured log file path has no file name component.
+    #[error("Log file path '{}' has no file name", path.display())]
+    MissingFileName {
+        /// Path passed to [`try_create`].
+        path: PathBuf,
+    },
+
+    /// Creating intermediate log parent directories failed.
+    #[error("Failed to create log directory")]
+    CreateLogDirectoryFailed(#[source] FsOpError),
+
+    /// Opening or creating the rolling log file appender failed.
+    #[error("Failed to open log file '{}'", path.display())]
+    OpenLogFileFailed {
+        /// Path passed to [`try_create`].
+        path: PathBuf,
+
+        /// Underlying initialization error from [`tracing_appender`].
+        #[source]
+        source: InitError,
+    },
+
+    /// A global tracing subscriber has already been installed in this process.
+    #[error("Global tracing subscriber has already been set")]
+    GlobalSubscriberAlreadySet(#[source] tracing_subscriber::util::TryInitError),
+}
 
 /// Keeps the background writer thread alive for the lifetime of the process. If this
 /// guard is dropped, the background thread exits and buffered logs are flushed.
@@ -62,33 +106,40 @@ pub static ROLLING_LOG_FILE_WRITER_GUARD: LazyLock<
 /// [`Mutex<Option>`]: std::sync::Mutex
 /// [`Mutex`]: std::sync::Mutex
 #[allow(clippy::unwrap_in_result, clippy::redundant_closure_for_method_calls)]
-pub fn try_create(path_str: &str) -> miette::Result<NonBlocking> {
+pub fn try_create(path_str: &str) -> Result<NonBlocking, TracingInitError> {
     // Can only init this once per process.
     if ROLLING_LOG_FILE_WRITER_GUARD.read(Option::is_some) {
-        return Err(miette::miette!("Rolling file appender already created"));
+        return Err(TracingInitError::LogFileWriterAlreadyInitialized);
     }
 
     let path = PathBuf::from(&path_str);
 
-    let parent = path.parent().ok_or_else(|| {
-        miette::miette!(
-            format!("Can't access current folder {}. It might not exist, or don't have required permissions.",
-            path.display())
-        )
-    })?;
+    let parent = path
+        .parent()
+        .ok_or_else(|| TracingInitError::MissingParentDirectory { path: path.clone() })?;
 
     if !parent.as_os_str().is_empty() {
-        try_mkdir(parent, MkdirOptions::CreateIntermediateDirectories)?;
+        try_mkdir(parent, MkdirOptions::CreateIntermediateDirectories)
+            .map_err(TracingInitError::CreateLogDirectoryFailed)?;
     }
 
-    let file_stem = path.file_name().ok_or_else(|| {
-        miette::miette!(format!(
-        "Can't access file name {}. It might not exist, or don't have required permissions.",
-        path.display()
-    ))
-    })?;
+    // Bare filenames (e.g. `app.log`) yield an empty `parent` (`""`), which
+    // `RollingFileAppender::builder().build()` rejects; resolve them to `.`.
+    let dir = if parent.as_os_str().is_empty() {
+        Path::new(Component::CurDir.as_os_str())
+    } else {
+        parent
+    };
 
-    let rolling_file_appender = tracing_appender::rolling::never(parent, file_stem);
+    let file_name = path
+        .file_name()
+        .ok_or_else(|| TracingInitError::MissingFileName { path: path.clone() })?;
+
+    let rolling_file_appender = RollingFileAppender::builder()
+        .rotation(Rotation::NEVER)
+        .filename_prefix(file_name.to_string_lossy().into_owned())
+        .build(dir)
+        .map_err(|source| TracingInitError::OpenLogFileFailed { path, source })?;
     let (non_blocking_rolling_file_appender, guard) =
         tracing_appender::non_blocking(rolling_file_appender);
 
@@ -98,7 +149,7 @@ pub fn try_create(path_str: &str) -> miette::Result<NonBlocking> {
     Ok(non_blocking_rolling_file_appender)
 }
 
-/// [`RAII`] sentinel that flushes the non-blocking log file writer on drop.
+/// [RAII] sentinel that flushes the non-blocking log file writer on drop.
 ///
 /// This struct is a zero-cost sentinel — constructing it does nothing, and its [`Drop`]
 /// just reaches into the static. If no file appender was created (e.g.,
@@ -110,15 +161,40 @@ pub fn try_create(path_str: &str) -> miette::Result<NonBlocking> {
 /// flush and exit.
 ///
 /// Returned by [`try_initialize_logging_global`] and
-/// [`try_initialize_logging_thread_local`].
+/// [`try_initialize_logging_thread_local`][1].
 ///
+/// [1]: crate::log::try_initialize_logging_thread_local
 /// [`DisplayPreference::Stdout`]: crate::log::DisplayPreference::Stdout
-/// [`RAII`]: https://en.wikipedia.org/wiki/Resource_acquisition_is_initialization
 /// [`try_initialize_logging_global`]: crate::log::try_initialize_logging_global
-/// [`try_initialize_logging_thread_local`]:
-///     crate::log::try_initialize_logging_thread_local
+/// [RAII]: https://en.wikipedia.org/wiki/Resource_acquisition_is_initialization
 #[derive(Debug)]
-pub struct GlobalLogFileGuard;
+pub struct GlobalLogFileGuard {
+    /// Zero-sized witness enforcing construction inside [`crate::core::log`].
+    _witness: Witness,
+}
+
+// XMARK: Witness token to prevent direct creation of struct bypassing the constructor.
+
+/// Zero-sized private token preventing construction of [`GlobalLogFileGuard`] outside
+/// [`crate::core::log`].
+#[derive(Debug)]
+struct Witness;
+
+impl GlobalLogFileGuard {
+    /// Creates a [`GlobalLogFileGuard`], restricted to [`crate::core::log`].
+    ///
+    /// Dropping a [`GlobalLogFileGuard`] takes the [`WorkerGuard`] from
+    /// [`ROLLING_LOG_FILE_WRITER_GUARD`] and drops it, flushing buffered logs and
+    /// permanently shutting down the background log writer thread. Restricting creation
+    /// to the `log` module prevents external code from accidentally triggering this
+    /// teardown; typically `main()` (via the guard returned by
+    /// [`try_initialize_logging_global`]) controls when the log file is flushed and
+    /// closed.
+    ///
+    /// [`try_initialize_logging_global`]: crate::log::try_initialize_logging_global
+    #[must_use]
+    pub(in crate::core::log) const fn new() -> Self { Self { _witness: Witness } }
+}
 
 impl Drop for GlobalLogFileGuard {
     fn drop(&mut self) {
@@ -126,5 +202,109 @@ impl Drop for GlobalLogFileGuard {
             // WorkerGuard::drop() flushes the buffer.
             drop(slot.take());
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::try_create_temp_dir;
+    use serial_test::serial;
+
+    #[test]
+    #[serial]
+    fn test_try_create_missing_parent_directory() {
+        drop(GlobalLogFileGuard::new());
+        let _guard = GlobalLogFileGuard::new();
+
+        let res_empty = try_create("");
+        assert!(matches!(
+            res_empty,
+            Err(TracingInitError::MissingParentDirectory { .. })
+        ));
+
+        let res_root = try_create("/");
+        assert!(matches!(
+            res_root,
+            Err(TracingInitError::MissingParentDirectory { .. })
+        ));
+    }
+
+    #[test]
+    #[serial]
+    fn test_try_create_missing_file_name() {
+        drop(GlobalLogFileGuard::new());
+        let _guard = GlobalLogFileGuard::new();
+
+        let res_dot = try_create(".");
+        assert!(matches!(
+            res_dot,
+            Err(TracingInitError::MissingFileName { .. })
+        ));
+    }
+
+    #[test]
+    #[serial]
+    fn test_try_create_existing_directory_returns_err_instead_of_panicking() {
+        drop(GlobalLogFileGuard::new());
+        let _guard = GlobalLogFileGuard::new();
+
+        let dir = try_create_temp_dir().expect("temp dir should be created");
+        let dir_path_str = dir
+            .as_path()
+            .to_str()
+            .expect("temp dir path should be valid UTF-8");
+
+        let res_open = try_create(dir_path_str);
+        assert!(matches!(
+            res_open,
+            Err(TracingInitError::OpenLogFileFailed { .. })
+        ));
+        assert!(
+            ROLLING_LOG_FILE_WRITER_GUARD.read(Option::is_none),
+            "Failed open must leave global guard unset"
+        );
+    }
+
+    #[test]
+    #[serial]
+    fn test_try_create_directory_blocked_by_file_returns_err() {
+        drop(GlobalLogFileGuard::new());
+        let _guard = GlobalLogFileGuard::new();
+
+        let dir = try_create_temp_dir().expect("temp dir should be created");
+        let blocker_file = dir.try_join("not_a_dir").expect("valid child");
+        std::fs::write(&blocker_file, b"x").expect("blocker file should be created");
+        let invalid_log_path = blocker_file.try_join("app.log").expect("valid child");
+        let invalid_log_path_str = invalid_log_path
+            .as_path()
+            .to_str()
+            .expect("path should be valid UTF-8");
+
+        let res_create = try_create(invalid_log_path_str);
+        assert!(matches!(
+            res_create,
+            Err(TracingInitError::CreateLogDirectoryFailed(_))
+        ));
+    }
+
+    #[test]
+    #[serial]
+    fn test_try_create_twice_returns_already_initialized() {
+        drop(GlobalLogFileGuard::new());
+        let _guard = GlobalLogFileGuard::new();
+
+        let dir = try_create_temp_dir().expect("temp dir should be created");
+        let log_path = dir.try_join("app.log").expect("valid child");
+        let log_path_str = log_path
+            .as_path()
+            .to_str()
+            .expect("path should be valid UTF-8");
+
+        assert!(try_create(log_path_str).is_ok());
+        assert!(matches!(
+            try_create(log_path_str),
+            Err(TracingInitError::LogFileWriterAlreadyInitialized)
+        ));
     }
 }

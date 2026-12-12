@@ -1,28 +1,51 @@
 // Copyright (c) 2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-//! [`RAII`] thread-exit guard that transitions the dedicated thread's state to
+//! [RAII] thread-exit guard that transitions the dedicated thread's state to
 //! [`Stopped`] when the work loop exits. See [`TerminationGuard`] for details.
 //!
-//! [`RAII`]: https://en.wikipedia.org/wiki/Resource_acquisition_is_initialization
 //! [`Stopped`]: super::ThreadState::Stopped
+//! [RAII]: https://en.wikipedia.org/wiki/Resource_acquisition_is_initialization
 
 use super::{RRTWorker, ThreadLifecycleMonitor, ThreadState};
-use crate::DEBUG_TUI_SHOW_RESILIENT_REACTOR_THREAD;
+use crate::DEBUG_RESILIENT_REACTOR_THREAD;
 use std::sync::Arc;
 
-/// [`RAII`] guard that transitions the dedicated thread to [`ThreadState::Stopped`] and
+/// [RAII] guard that transitions the dedicated thread to [`ThreadState::Stopped`] and
 /// wakes any blocked subscribers when the work loop exits.
 ///
-/// [`RAII`]: https://en.wikipedia.org/wiki/Resource_acquisition_is_initialization
 /// [`ThreadState::Stopped`]: super::ThreadState::Stopped
+/// [RAII]: https://en.wikipedia.org/wiki/Resource_acquisition_is_initialization
 #[allow(missing_debug_implementations)]
 pub struct TerminationGuard<W: RRTWorker> {
     pub shared_state: Arc<ThreadLifecycleMonitor<W>>,
+
+    /// Zero-sized witness enforcing construction via [`Self::new`].
+    _witness: Witness,
 }
 
-impl<W: RRTWorker> From<Arc<ThreadLifecycleMonitor<W>>> for TerminationGuard<W> {
-    fn from(shared_state: Arc<ThreadLifecycleMonitor<W>>) -> TerminationGuard<W> {
-        TerminationGuard { shared_state }
+// XMARK: Witness token to prevent direct creation of struct bypassing the constructor.
+
+/// Zero-sized private token preventing direct construction of [`TerminationGuard`]
+/// outside [`TerminationGuard::new`].
+struct Witness;
+
+impl<W: RRTWorker> TerminationGuard<W> {
+    /// Creates a [`TerminationGuard`], restricted to
+    /// [`crate::core::resilient_reactor_thread`].
+    ///
+    /// Dropping a [`TerminationGuard`] transitions the dedicated worker thread's state to
+    /// [`ThreadState::Stopped`] and wakes any subscribers waiting on the monitor.
+    /// Restricting creation to the `resilient_reactor_thread` module prevents external
+    /// code from prematurely marking a live worker as stopped; only the RRT worker loop
+    /// itself should hold this guard and drop it when exiting.
+    #[must_use]
+    pub(in crate::core::resilient_reactor_thread) fn new(
+        shared_state: Arc<ThreadLifecycleMonitor<W>>,
+    ) -> Self {
+        Self {
+            shared_state,
+            _witness: Witness,
+        }
     }
 }
 
@@ -44,7 +67,7 @@ impl<W: RRTWorker> Drop for TerminationGuard<W> {
     /// [Terminal Restoration: Panic, Drop, and Mutex Poison-Safety]:
     ///     crate#terminal-restoration-panic-drop-and-mutex-poison-safety
     fn drop(&mut self) {
-        DEBUG_TUI_SHOW_RESILIENT_REACTOR_THREAD.then(|| {
+        DEBUG_RESILIENT_REACTOR_THREAD.then(|| {
             tracing::info!(
                 message =
                     "RRT: TerminationGuard dropping, transitioning state to Stopped."

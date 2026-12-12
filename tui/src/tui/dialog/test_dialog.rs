@@ -1,12 +1,12 @@
 // Copyright (c) 2022-2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
 #[cfg(test)]
-pub mod mock_real_objects_for_dialog {
-    use crate::{DefaultSize, DialogBuffer, DialogEngine, FlexBoxId, GlobalData,
-                HasDialogBuffers, HudData, OfsBufPool, OutputDevice, OutputDeviceExt,
-                RenderPipeline, VPSize, core::test_fixtures::StdoutMock,
+pub(super) mod mock_real_objects_for_dialog {
+    use crate::{DefaultSize, DialogBuffer, DialogEngine, DialogEngineConfig,
+                EditorEngineConfig, FlexBoxId, GlobalData, HasDialogBuffers, HashMap,
+                HudData, OfsBufPool, OutputDevice, OutputDeviceExt, RenderPipeline,
+                StdoutMock, VPSize,
                 editor::test_fixtures_editor::mock_real_objects_for_editor};
-    use rustc_hash::FxHashMap;
     use std::fmt::Debug;
     use tokio::sync::mpsc;
 
@@ -31,7 +31,7 @@ pub mod mock_real_objects_for_dialog {
             output_device,
             ofs_buf_pool,
             hud_data: HudData::default(),
-            memoized_text_widths: FxHashMap::default(),
+            memoized_text_widths: HashMap::default(),
         };
 
         (global_data, stdout_mock)
@@ -39,7 +39,7 @@ pub mod mock_real_objects_for_dialog {
 
     #[derive(Clone, PartialEq, Default, Debug)]
     pub struct State {
-        pub dialog_buffers: FxHashMap<FlexBoxId, DialogBuffer>,
+        pub dialog_buffers: HashMap<FlexBoxId, DialogBuffer>,
     }
 
     impl HasDialogBuffers for State {
@@ -51,7 +51,7 @@ pub mod mock_real_objects_for_dialog {
     #[must_use]
     pub fn create_state() -> State {
         let dialog_buffers = {
-            let mut it = FxHashMap::default();
+            let mut it = HashMap::default();
             it.insert(FlexBoxId::from(0), DialogBuffer::new_empty());
             it
         };
@@ -60,9 +60,11 @@ pub mod mock_real_objects_for_dialog {
 
     #[must_use]
     pub fn make_dialog_engine() -> DialogEngine {
-        DialogEngine {
-            editor_engine: mock_real_objects_for_editor::make_editor_engine(),
-            ..Default::default()
-        }
+        let mut engine = DialogEngine::new(
+            DialogEngineConfig::default(),
+            EditorEngineConfig::default(),
+        );
+        engine.editor_engine = mock_real_objects_for_editor::make_editor_engine();
+        engine
     }
 }

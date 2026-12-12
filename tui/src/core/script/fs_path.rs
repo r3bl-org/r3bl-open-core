@@ -6,7 +6,6 @@
 //!
 //! [here]: https://rust-lang.github.io/rust-clippy/master/index.html#ptr_arg
 
-use crate::ok;
 use miette::Diagnostic;
 use std::{env, fs,
           fs::File,
@@ -116,10 +115,10 @@ pub enum FsOpError {
     InvalidName(String),
 
     #[error("Failed to perform fs operation directory: {0}")]
-    IoError(#[from] std::io::Error),
+    IoError(#[source] std::io::Error),
 }
 
-pub type FsOpResult<T> = miette::Result<T, FsOpError>;
+pub type FsOpResult<T> = Result<T, FsOpError>;
 
 /// Checks whether the directory exist. If won't provide any errors if there are
 /// permissions issues or the directory is invalid. Use [`try_directory_exists`] if you
@@ -262,7 +261,7 @@ pub fn try_write_file(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{try_create_temp_dir, with_saved_pwd};
+    use crate::try_create_temp_dir;
     #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
 
@@ -285,7 +284,9 @@ mod tests {
             // Create the root temp dir.
             let root = try_create_temp_dir().expect("conversion error");
 
-            let new_dir = root.join("test_dir_exists_not_found_error");
+            let new_dir = root
+                .try_join("test_dir_exists_not_found_error")
+                .expect("valid child");
 
             // Try to check if the directory exists. It should return an error.
             let result = try_directory_exists(&new_dir);
@@ -301,8 +302,9 @@ mod tests {
             let root = try_create_temp_dir().expect("conversion error");
 
             // Create a directory, change to it, remove all permissions for user.
-            let no_permissions_dir = root.join("no_permissions_dir");
-            fs::create_dir_all(&no_permissions_dir).expect("conversion error");
+            let no_permissions_dir = root
+                .try_create_subdir("no_permissions_dir")
+                .expect("create subdir");
             let mut permissions = fs::metadata(&no_permissions_dir)
                 .expect("conversion error")
                 .permissions();
@@ -331,10 +333,13 @@ mod tests {
             // Create the root temp dir.
             let root = try_create_temp_dir().expect("conversion error");
 
-            let new_dir = root.join("test_file_exists_dir");
-            fs::create_dir_all(&new_dir).expect("conversion error");
+            let new_dir = root
+                .try_create_subdir("test_file_exists_dir")
+                .expect("create subdir");
 
-            let new_file = new_dir.join("test_file_exists_file.txt");
+            let new_file = new_dir
+                .try_join("test_file_exists_file.txt")
+                .expect("valid child");
             fs::write(&new_file, "test").expect("conversion error");
 
             assert!(try_file_exists(&new_file).expect("conversion error"));
@@ -358,7 +363,9 @@ mod tests {
             // Create the root temp dir.
             let root = try_create_temp_dir().expect("conversion error");
 
-            let new_dir = root.join("test_file_exists_invalid_name_error\0");
+            let new_dir = root
+                .try_join("test_file_exists_invalid_name_error\0")
+                .expect("valid child");
 
             // Try to check if the file exists. It should return an error.
             let result = try_file_exists(&new_dir);
@@ -374,8 +381,9 @@ mod tests {
             let root = try_create_temp_dir().expect("conversion error");
 
             // Create a directory, change to it, remove all permissions for user.
-            let no_permissions_dir = root.join("no_permissions_dir");
-            fs::create_dir_all(&no_permissions_dir).expect("conversion error");
+            let no_permissions_dir = root
+                .try_create_subdir("no_permissions_dir")
+                .expect("create subdir");
             let mut permissions = fs::metadata(&no_permissions_dir)
                 .expect("conversion error")
                 .permissions();
@@ -404,8 +412,7 @@ mod tests {
             // Create the root temp dir.
             let root = try_create_temp_dir().expect("conversion error");
 
-            let new_dir = root.join("test_pwd");
-            fs::create_dir_all(&new_dir).expect("conversion error");
+            let new_dir = root.try_create_subdir("test_pwd").expect("create subdir");
             env::set_current_dir(&new_dir).expect("conversion error");
 
             let pwd = try_pwd().expect("conversion error");
@@ -416,7 +423,7 @@ mod tests {
             // /private/var/...
             // On Windows, strip the `\\?\` extended-length path prefix.
             let new_dir_canonical = strip_extended_length_prefix(
-                new_dir.canonicalize().expect("conversion error"),
+                fs::canonicalize(&new_dir).expect("conversion error"),
             );
             assert_eq!(pwd, new_dir_canonical);
         });
@@ -429,8 +436,9 @@ mod tests {
             let root = try_create_temp_dir().expect("conversion error");
 
             // Create a directory, change to it, remove all permissions for user.
-            let no_permissions_dir = root.join("no_permissions_dir");
-            fs::create_dir_all(&no_permissions_dir).expect("conversion error");
+            let no_permissions_dir = root
+                .try_create_subdir("no_permissions_dir")
+                .expect("create subdir");
             env::set_current_dir(&no_permissions_dir).expect("conversion error");
             let mut permissions = fs::metadata(&no_permissions_dir)
                 .expect("conversion error")
@@ -475,7 +483,7 @@ mod tests {
             let content = "Hello, world!";
             let file_name = "test_file.txt";
             try_write_file(&root, file_name, content).expect("conversion error");
-            let file_path = root.join(file_name);
+            let file_path = root.try_join(file_name).expect("valid child");
 
             // Check if the file exists and has the correct content.
             assert!(file_path.exists());
@@ -495,12 +503,14 @@ mod tests {
             let root = try_create_temp_dir().expect("conversion error");
 
             // Create a temporary directory.
-            let tmp_root_dir = fs_paths!(with_root: root => "test_create_clean_new_dir");
+            let tmp_root_dir = root
+                .try_join("test_create_clean_new_dir")
+                .expect("valid child");
             try_mkdir(&tmp_root_dir, CreateIntermediateDirectories)
                 .expect("conversion error");
 
             // Create a new directory inside the temporary directory.
-            let new_dir = fs_paths!(with_root: tmp_root_dir => "new_dir");
+            let new_dir = tmp_root_dir.try_join("new_dir").expect("valid child");
             try_mkdir(&new_dir, CreateIntermediateDirectories).expect("conversion error");
             assert!(new_dir.exists());
 
@@ -511,7 +521,7 @@ mod tests {
             assert!(matches!(result, Err(FsOpError::DirectoryAlreadyExists(_))));
 
             // Create a file inside the new directory.
-            let file_path = new_dir.join("test_file.txt");
+            let file_path = new_dir.try_join("test_file.txt").expect("valid child");
             fs::write(&file_path, "test").expect("conversion error");
             assert!(file_path.exists());
 
@@ -535,14 +545,15 @@ mod tests {
             let root = try_create_temp_dir().expect("conversion error");
 
             // Create a new temporary directory.
-            let new_tmp_dir =
-                fs_paths!(with_root: root => "test_change_dir_permissions_errors");
-            fs::create_dir_all(&new_tmp_dir).expect("conversion error");
+            let new_tmp_dir = root
+                .try_create_subdir("test_change_dir_permissions_errors")
+                .expect("create subdir");
             assert!(new_tmp_dir.exists());
 
             // Create a directory with no permissions for user.
-            let no_permissions_dir =
-                fs_paths!(with_root: new_tmp_dir => "no_permissions_dir");
+            let no_permissions_dir = new_tmp_dir
+                .try_join("no_permissions_dir")
+                .expect("valid child");
             fs::create_dir_all(&no_permissions_dir).expect("conversion error");
             let mut permissions = fs::metadata(&no_permissions_dir)
                 .expect("conversion error")
@@ -574,8 +585,9 @@ mod tests {
             let root = try_create_temp_dir().expect("conversion error");
 
             // Create a new temporary directory.
-            let new_tmp_dir = fs_paths!(with_root: root => "test_change_dir_happy_path");
-            fs::create_dir_all(&new_tmp_dir).expect("conversion error");
+            let new_tmp_dir = root
+                .try_create_subdir("test_change_dir_happy_path")
+                .expect("create subdir");
             assert!(new_tmp_dir.exists());
 
             // Change to the temporary directory.
@@ -586,7 +598,7 @@ mod tests {
             assert_eq!(
                 env::current_dir().expect("conversion error"),
                 strip_extended_length_prefix(
-                    new_tmp_dir.canonicalize().expect("conversion error")
+                    fs::canonicalize(&new_tmp_dir).expect("conversion error")
                 )
             );
 
@@ -595,7 +607,7 @@ mod tests {
             assert_eq!(
                 env::current_dir().expect("conversion error"),
                 strip_extended_length_prefix(
-                    root.canonicalize().expect("conversion error")
+                    fs::canonicalize(&root).expect("conversion error")
                 )
             );
         });
@@ -609,14 +621,15 @@ mod tests {
             let root = try_create_temp_dir().expect("conversion error");
 
             // Create a new temporary directory.
-            let new_tmp_dir =
-                fs_paths!(with_root: root => "test_change_dir_non_existent");
-            fs::create_dir_all(&new_tmp_dir).expect("conversion error");
+            let new_tmp_dir = root
+                .try_create_subdir("test_change_dir_non_existent")
+                .expect("create subdir");
             assert!(new_tmp_dir.exists());
 
             // Try to change to a non-existent directory.
-            let non_existent_dir =
-                fs_paths!(with_root: new_tmp_dir => "non_existent_dir");
+            let non_existent_dir = new_tmp_dir
+                .try_join("non_existent_dir")
+                .expect("valid child");
             let result = try_cd(&non_existent_dir);
             assert!(result.is_err());
             assert!(matches!(result, Err(FsOpError::DirectoryDoesNotExist(_))));
@@ -628,7 +641,7 @@ mod tests {
             assert_eq!(
                 env::current_dir().expect("conversion error"),
                 strip_extended_length_prefix(
-                    root.canonicalize().expect("conversion error")
+                    fs::canonicalize(&root).expect("conversion error")
                 )
             );
         });
@@ -646,14 +659,15 @@ mod tests {
             let root = try_create_temp_dir().expect("conversion error");
 
             // Create a new temporary directory.
-            let new_tmp_dir =
-                fs_paths!(with_root: root => "test_change_dir_invalid_name");
-            fs::create_dir_all(&new_tmp_dir).expect("conversion error");
+            let new_tmp_dir = root
+                .try_create_subdir("test_change_dir_invalid_name")
+                .expect("create subdir");
             assert!(new_tmp_dir.exists());
 
             // Try to change to a directory with an invalid name.
-            let invalid_name_dir =
-                fs_paths!(with_root: new_tmp_dir => "invalid_name_dir\0");
+            let invalid_name_dir = new_tmp_dir
+                .try_join("invalid_name_dir\0")
+                .expect("valid child");
             let result = try_cd(&invalid_name_dir);
             assert!(result.is_err());
             assert!(matches!(result, Err(FsOpError::InvalidName(_))));
@@ -665,7 +679,7 @@ mod tests {
             assert_eq!(
                 env::current_dir().expect("conversion error"),
                 strip_extended_length_prefix(
-                    root.canonicalize().expect("conversion error")
+                    fs::canonicalize(&root).expect("conversion error")
                 )
             );
         });
@@ -702,8 +716,6 @@ mod tests {
         #[cfg(unix)]
         test_try_change_directory_invalid_name();
     }
-
-    use crate::generate_isolated_process_test;
 
     generate_isolated_process_test!(
         /// This test function runs all the tests that change the current working

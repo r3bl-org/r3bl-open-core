@@ -1,15 +1,15 @@
 // Copyright (c) 2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 #![allow(unused_imports)]
 use miette::{IntoDiagnostic, miette};
-use r3bl_tui::{ChannelCapacity, InlineVec, IntoErr, LineStateControlSignal, OsStringExt,
+use r3bl_tui::{ChannelCapacity, InlineVec, LineStateControlSignal, OsStringExt,
                OutputDevice, SendRawTerminal, SharedWriter, SpinnerStyle,
-               TuiAvailability, assert_terminal_is_interactive, bold, fg_color, fg_red,
-               fg_slate_gray, inline_string,
+               assert_terminal_is_interactive, bold, fg_color, fg_red, fg_slate_gray,
+               inline_string,
                log::{DisplayPreference, try_initialize_logging_global},
                ok,
                readline_async::{PrintLineOnControlC, PrintLineOnEnter, Readline,
                                 ReadlineAsyncContext, ReadlineEvent, Spinner},
-               rla_println, set_mimalloc_in_main, tui_color};
+               rla_println, run_in_main_with_safe_stack, tui_color};
 use smallvec::smallvec;
 use std::{fs,
           io::Write,
@@ -138,10 +138,10 @@ impl Default for State {
     }
 }
 
-#[tokio::main]
+fn main() -> miette::Result<()> { run_in_main_with_safe_stack!(async => try_main_impl()) }
+
 #[allow(clippy::needless_return)]
-async fn main() -> miette::Result<()> {
-    set_mimalloc_in_main!();
+async fn try_main_impl() -> miette::Result<()> {
     assert_terminal_is_interactive();
 
     let prompt = {
@@ -150,10 +150,7 @@ async fn main() -> miette::Result<()> {
         format!("{prompt_seg_1}{prompt_seg_2}")
     };
 
-    let mut rl_ctx = match ReadlineAsyncContext::try_new(Some(prompt), None).await {
-        TuiAvailability::Available(rl_ctx) => rl_ctx,
-        it => return it.into_err(),
-    };
+    let mut rl_ctx = ReadlineAsyncContext::try_new(Some(prompt), None).await?;
 
     // Pre-populate the readline's history with some entries.
     for command in Command::iter() {
@@ -180,7 +177,7 @@ async fn main() -> miette::Result<()> {
             _ = interval_2_task.tick() => {
                 task_2::tick(&mut state, &mut rl_ctx.clone_shared_writer());
             },
-            result_readline_event = rl_ctx.read_line() => {
+            result_readline_event = rl_ctx.try_read_line() => {
                 match result_readline_event {
                     Ok(readline_event) => {
                         match readline_event {
@@ -192,7 +189,7 @@ async fn main() -> miette::Result<()> {
                                 let control_flow = process_input_event::process(
                                     user_input, mut_state, shared_writer, readline)?;
                                 if let ControlFlow::Break(()) = control_flow {
-                                    rl_ctx.request_shutdown(Some("❪◕‿◕❫ Goodbye")).await?;
+                                    rl_ctx.try_request_shutdown(Some("❪◕‿◕❫ Goodbye")).await?;
                                     rl_ctx.await_shutdown().await;
                                     break;
                                 }
@@ -209,7 +206,7 @@ async fn main() -> miette::Result<()> {
                             }
                             // Ctrl+D, Ctrl+C.
                             ReadlineEvent::Eof | ReadlineEvent::Interrupted => {
-                                rl_ctx.request_shutdown(Some("❪◕‿◕❫ Goodbye")).await?;
+                                rl_ctx.try_request_shutdown(Some("❪◕‿◕❫ Goodbye")).await?;
                                 rl_ctx.await_shutdown().await;
                                 break;
                             }
@@ -422,22 +419,18 @@ mod long_running_task {
             let mut shared_writer_clone_2 = shared_writer.clone();
             async move {
                 // Try to create and start a spinner.
-                let res_spinner = Spinner::try_start(
-                format!("{task_name} - This is a sample indeterminate progress message"),
-                format!(
-                    "{task_name} - Task ended. Resuming terminal and showing any output that was generated while spinner was active."
-                ),
-                Duration::from_millis(100),
-                SpinnerStyle::default(),
-                OutputDevice::default(),
-                Some(shared_writer_clone_1),
-            )
-            .await;
-
-                let mut maybe_spinner = match res_spinner {
-                    TuiAvailability::Available(spinner) => Some(spinner),
-                    _ => None,
-                };
+                let mut maybe_spinner = Spinner::try_start(
+                    format!("{task_name} - This is a sample indeterminate progress message"),
+                    format!(
+                        "{task_name} - Task ended. Resuming terminal and showing any output that was generated while spinner was active."
+                    ),
+                    Duration::from_millis(100),
+                    SpinnerStyle::default(),
+                    OutputDevice::default(),
+                    Some(shared_writer_clone_1),
+                )
+                .await
+                .ok();
 
                 loop {
                     // Check for spinner shutdown (via interruption).
