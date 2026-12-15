@@ -8,8 +8,8 @@ use thiserror::Error;
 /// Strongly-typed error enum for MCP server operations.
 #[derive(Debug, Error, Diagnostic)]
 pub enum McpServerError {
-    /// Failed to spawn rust-analyzer process.
-    #[error("Failed to spawn rust-analyzer process: {0}")]
+    /// Failed to spawn the language server.
+    #[error("Failed to spawn language server: {0}")]
     ProcessSpawn(String),
 
     /// Failed to capture [`stdin`], [`stdout`], or [`stderr`].
@@ -17,15 +17,15 @@ pub enum McpServerError {
     /// [`stderr`]: std::io::stderr
     /// [`stdin`]: std::io::stdin
     /// [`stdout`]: std::io::stdout
-    #[error("Failed to capture I/O pipe for rust-analyzer: {0}")]
+    #[error("Failed to capture I/O pipe for language server: {0}")]
     ProcessPipe(String),
 
-    /// Request timed out waiting for rust-analyzer response.
-    #[error("rust-analyzer request timed out after {0}s")]
+    /// Request timed out waiting for a language server response.
+    #[error("Language server request timed out after {0}s")]
     RequestTimeout(u64),
 
     /// Request was cancelled.
-    #[error("rust-analyzer request was cancelled")]
+    #[error("Language server request was cancelled")]
     RequestCancelled,
 
     /// Language server client is not available or not running.
@@ -77,7 +77,7 @@ mod tests {
         let err = McpServerError::ProcessSpawn("ra not found".to_string());
         assert_eq!(
             err.to_string(),
-            "Failed to spawn rust-analyzer process: ra not found"
+            "Failed to spawn language server: ra not found"
         );
 
         let err2 = McpServerError::UnknownTool("invalid_tool".to_string());

@@ -160,6 +160,12 @@ pub mod lsp_methods {
     /// LSP document opened notification method.
     pub const DID_OPEN: &str = "textDocument/didOpen";
 
+    /// LSP document content change notification method.
+    pub const DID_CHANGE: &str = "textDocument/didChange";
+
+    /// LSP document closed notification method.
+    pub const DID_CLOSE: &str = "textDocument/didClose";
+
     /// LSP document saved notification method.
     pub const DID_SAVE: &str = "textDocument/didSave";
 

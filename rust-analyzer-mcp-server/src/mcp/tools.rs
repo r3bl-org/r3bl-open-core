@@ -30,7 +30,7 @@ pub fn format_indexing_in_progress_message(status: &ServerReadiness) -> String {
         _ => format!(" (health: \"{}\")", status.health),
     };
     format!(
-        "rust-analyzer is currently indexing the workspace{progress_desc}. \
+        "The language server is currently indexing the workspace{progress_desc}. \
          No symbols or type definitions could be resolved yet. \
          Please retry this query in a few seconds once indexing completes."
     )
@@ -617,6 +617,12 @@ pub fn handle_workspace_diagnostics(
     client: &mut RustAnalyzerClient,
     workspace_root: &Path,
 ) -> Result<ToolResult, McpServerError> {
+    if client.refresh_open_documents()? {
+        // As for file diagnostics, give the server time to publish after a save.
+        std::thread::sleep(Duration::from_secs(
+            timing::DIAGNOSTICS_CLEAN_FILE_DELAY_SECS,
+        ));
+    }
     let result = client.workspace_diagnostics()?;
     let formatted = format_workspace_diagnostics(workspace_root, &result);
     let tool_result = ToolResult::json_pretty(&formatted)?;
@@ -821,7 +827,7 @@ mod tests {
         let msg = format_indexing_in_progress_message(&status_with_msg);
         assert!(msg.contains("Fetching 12 crates..."));
         assert!(msg.contains("health: \"ok\""));
-        assert!(msg.contains("rust-analyzer is currently indexing the workspace"));
+        assert!(msg.contains("language server is currently indexing the workspace"));
 
         let status_without_msg = ServerReadiness {
             status: IndexingStatus::InProgress,

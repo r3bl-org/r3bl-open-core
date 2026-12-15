@@ -40,7 +40,7 @@ This installs the binary `rust-analyzer-mcp-server` into `~/.cargo/bin`.
 
 ## Prerequisites
 
-Ensure [`rust-analyzer`][ra] is installed and accessible in your shell:
+By default the server looks for [`rust-analyzer`][ra] on your PATH:
 
 ```bash
 rustup component add rust-analyzer
@@ -50,6 +50,19 @@ Node.js and `npx` are only required if running integration tests with
 `@modelcontextprotocol/inspector`.
 
 ## Configuration Examples
+
+To use a different Rust language server over stdio, pass its executable with
+`--lsp-server` and repeat `--lsp-arg` for each argument. For example, with
+[Rust Intelligence](https://github.com/alex09x/rust-intelligence#install) 0.3.28 or
+later and its matching driver installed:
+
+```bash
+rust-analyzer-mcp-server --lsp-server ridx --lsp-arg lsp /path/to/project
+```
+
+The MCP tool names stay the same. Switching workspaces keeps the selected server.
+The bridge waits for indexing notifications from rust-analyzer and ridx. Other
+servers can answer queries after initialization without sending this extension.
 
 This server implements standard Model Context Protocol stdio transport and has been
 verified for live pair-programming workflows with **Google Antigravity (`agy` CLI &

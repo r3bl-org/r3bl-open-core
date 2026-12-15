@@ -25,7 +25,9 @@ fn main() -> Result<()> {
     let workspace_path = cli_arg.resolve_workspace_path();
 
     // Create and run the MCP server over stdio.
-    RustAnalyzerMCPServer::start(workspace_path)?;
+    let mut server = RustAnalyzerMCPServer::new(workspace_path);
+    server.lsp = cli_arg.lsp;
+    server.enter_main_event_loop()?;
 
     ok!()
 }
