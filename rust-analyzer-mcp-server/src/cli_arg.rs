@@ -9,8 +9,25 @@
 
 use clap::{Parser, ValueEnum};
 use r3bl_tui::log::{DisplayPreference, TracingConfig, WriterConfig};
-use std::path::PathBuf;
+use std::{ffi::OsString, path::PathBuf};
 use tracing::level_filters::LevelFilter;
+
+/// The MCP host chooses the program. Tool requests cannot change it.
+#[derive(clap::Args, Debug, Default, Clone, PartialEq, Eq)]
+pub struct LspCommand {
+    /// Rust language server executable. Defaults to rust-analyzer on PATH.
+    #[arg(long, value_name = "PATH")]
+    pub lsp_server: Option<PathBuf>,
+
+    /// One argument for the language server. Repeat for additional arguments.
+    #[arg(
+        long,
+        value_name = "ARG",
+        requires = "lsp_server",
+        allow_hyphen_values = true
+    )]
+    pub lsp_arg: Vec<OsString>,
+}
 
 /// Model Context Protocol (MCP) server for [`rust-analyzer`].
 ///
@@ -27,6 +44,9 @@ use tracing::level_filters::LevelFilter;
     long_about = None
 )]
 pub struct CLIArg {
+    #[command(flatten)]
+    pub lsp: LspCommand,
+
     /// Workspace root directory path. Defaults to current directory if omitted.
     #[arg(value_name = "WORKSPACE_PATH", index = 1)]
     pub positional_workspace: Option<PathBuf>,
@@ -130,8 +150,29 @@ mod tests {
     fn verify_cli_schema() { CLIArg::command().debug_assert(); }
 
     #[test]
+    fn alternate_server_accepts_separate_arguments() {
+        let parsed = CLIArg::try_parse_from([
+            "mcp",
+            "--lsp-server",
+            "other",
+            "--lsp-arg",
+            "lsp",
+            "--lsp-arg=--stdio",
+            "--lsp-arg",
+            "a b",
+            "project",
+        ]);
+        let parsed = parsed.unwrap();
+        assert_eq!(parsed.lsp.lsp_server, Some(PathBuf::from("other")));
+        assert_eq!(parsed.lsp.lsp_arg, ["lsp", "--stdio", "a b"]);
+        assert_eq!(parsed.positional_workspace, Some(PathBuf::from("project")));
+        assert!(CLIArg::try_parse_from(["mcp", "--lsp-arg", "lsp"]).is_err());
+    }
+
+    #[test]
     fn test_default_cli_args() {
         let cli_arg = CLIArg::parse_from(["rust-analyzer-mcp-server"]);
+        assert_eq!(cli_arg.lsp, LspCommand::default());
         assert_eq!(cli_arg.positional_workspace, None);
         assert_eq!(cli_arg.workspace, None);
         assert_eq!(cli_arg.log_level, LogLevel::Info);

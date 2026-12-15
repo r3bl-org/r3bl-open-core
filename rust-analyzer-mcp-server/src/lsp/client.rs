@@ -2,16 +2,17 @@
 
 //! Core client structure and lifecycle state machine for `rust-analyzer`.
 
-use crate::{constants::lsp_methods,
+use crate::{constants::{lsp_framing, lsp_methods},
             error::McpServerError,
             lsp::{protocol::{primitive_types::{JsonRpcRequestId, LspWriter},
-                             readiness_types::ServerReadiness,
+                             readiness_types::{IndexingStatus, ServerReadiness},
                              table_types::{DocumentUri, SafeDiagnosticsTable,
                                            SafePendingRequestsTable}},
                   readiness_monitor::ServerReadinessMonitor}};
 use r3bl_tui::ok;
 use serde_json::json;
-use std::{fmt::{self, Debug},
+use std::{collections::BTreeMap,
+          fmt::{self, Debug},
           path::{Path, PathBuf},
           process::Child,
           sync::Arc};
@@ -20,6 +21,18 @@ use std::{fmt::{self, Debug},
 /// `rust-analyzer` child process.
 #[derive(Default)]
 pub struct RustAnalyzerClient {
+    /// Executable and arguments supplied at MCP startup.
+    pub lsp: crate::LspCommand,
+
+    /// Optional identifier advertised by the server for pull diagnostics.
+    pub diagnostic_identifier: Option<String>,
+
+    /// Whether pull diagnostics cover a workspace or only individual files.
+    pub supports_workspace_diagnostics: bool,
+
+    /// Whether the server requests save notifications and their text.
+    pub save_include_text: Option<bool>,
+
     /// Canonical workspace root directory.
     pub workspace_root: PathBuf,
 
@@ -41,8 +54,8 @@ pub struct RustAnalyzerClient {
     /// Current handshake state with the language server.
     pub handshake_status: HandshakeStatus,
 
-    /// Set of document URIs currently opened via `textDocument/didOpen`.
-    pub open_documents: Vec<DocumentUri>,
+    /// Last sent document version and content fingerprint, keyed by URI.
+    pub open_documents: BTreeMap<DocumentUri, (i32, u64)>,
 
     /// Cache of compiler diagnostics received via `textDocument/publishDiagnostics`
     /// notifications, keyed by document URI.
@@ -152,7 +165,12 @@ impl RustAnalyzerClient {
             return ok!();
         }
 
-        let ra_path = Self::locate_rust_analyzer_binary()?;
+        let ra_path = match &self.lsp.lsp_server {
+            Some(program) => which::which(program).map_err(|err| {
+                McpServerError::ProcessSpawn(format!("{}: {err}", program.display()))
+            })?,
+            None => Self::locate_rust_analyzer_binary()?,
+        };
         let mut child = self.spawn_rust_analyzer_child_process(&ra_path)?;
 
         let lsp_stdin = child.stdin.take().ok_or_else(|| {
@@ -271,14 +289,40 @@ impl RustAnalyzerClient {
             }
         });
 
-        self.send_request(lsp_methods::INITIALIZE, Some(init_params))?;
+        let info = self.send_request(lsp_methods::INITIALIZE, Some(init_params))?;
+        if !info["capabilities"].is_object() {
+            return Err(McpServerError::Custom(
+                "Language server initialization returned no capabilities".into(),
+            ));
+        }
+        self.configure_server(&info);
         self.send_notification(lsp_methods::INITIALIZED, Some(json!({})))?;
-
-        // Request workspace reload to trigger initial check.
-        let _ignored = self.send_request("rust-analyzer/reloadWorkspace", None);
-
         self.handshake_status = HandshakeStatus::Initialized;
         ok!()
+    }
+
+    fn configure_server(&mut self, info: &serde_json::Value) {
+        let caps = &info["capabilities"];
+        self.supports_workspace_diagnostics =
+            caps["diagnosticProvider"]["workspaceDiagnostics"] == true;
+        self.diagnostic_identifier = caps["diagnosticProvider"]["identifier"]
+            .as_str()
+            .map(str::to_owned);
+        self.save_include_text = match &caps["textDocumentSync"]["save"] {
+            serde_json::Value::Bool(true) => Some(false),
+            opts if opts.is_object() => Some(opts["includeText"] == true),
+            _ => None,
+        };
+
+        // Only wait for servers known to emit the optional status notification.
+        // Set the fallback before initialized so a later busy event wins.
+        let name = info["serverInfo"]["name"].as_str();
+        if !matches!(name, Some(lsp_framing::RUST_ANALYZER_BINARY | "ridx")) {
+            self.readiness_monitor.update(ServerReadiness {
+                status: IndexingStatus::Complete,
+                ..ServerReadiness::default()
+            });
+        }
     }
 
     /// Waits until `rust-analyzer` finishes indexing (`is_indexed == true`) or until the
@@ -331,7 +375,6 @@ impl Drop for RustAnalyzerClient {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lsp::readiness_types::IndexingStatus;
 
     #[test]
     fn test_canonicalize_path_relative_and_absolute() {
@@ -350,6 +393,31 @@ mod tests {
         assert_eq!(client.handshake_status, HandshakeStatus::Uninitialized);
         assert!(!client.is_running());
         assert!(client.open_documents.is_empty());
+    }
+
+    #[test]
+    fn server_status_is_optional_and_diagnostics_use_the_advertised_id() {
+        for name in ["rust-analyzer", "ridx"] {
+            let mut client = RustAnalyzerClient::default();
+            client.configure_server(&json!({"serverInfo":{"name":name}}));
+            assert_eq!(
+                client.readiness_monitor.get_snapshot().status,
+                IndexingStatus::InProgress
+            );
+            assert!(client.diagnostic_identifier.is_none());
+        }
+        let mut client = RustAnalyzerClient::default();
+        client.configure_server(&json!({"capabilities":{
+            "diagnosticProvider":{"identifier":"custom","workspaceDiagnostics":true},
+            "textDocumentSync":{"save":{"includeText":true}}
+        }}));
+        assert_eq!(
+            client.readiness_monitor.get_snapshot().status,
+            IndexingStatus::Complete
+        );
+        assert_eq!(client.diagnostic_identifier.as_deref(), Some("custom"));
+        assert!(client.supports_workspace_diagnostics);
+        assert_eq!(client.save_include_text, Some(true));
     }
 
     #[test]

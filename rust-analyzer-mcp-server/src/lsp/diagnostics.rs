@@ -2,7 +2,7 @@
 
 //! Diagnostics retrieval, cache aggregation, and LSP report classification.
 
-use crate::{constants::{debug_flags::DEBUG_LSP_CLIENT, lsp_framing, lsp_methods},
+use crate::{constants::{debug_flags::DEBUG_LSP_CLIENT, lsp_methods},
             error::McpServerError,
             lsp::{client::RustAnalyzerClient,
                   table_types::{DiagnosticsTable, DocumentUriRef}}};
@@ -33,10 +33,10 @@ impl RustAnalyzerClient {
             return Ok(json!(diags));
         }
 
-        let params = json!({
-            "textDocument": { "uri": uri },
-            "identifier": lsp_framing::RUST_ANALYZER_BINARY
-        });
+        let mut params = json!({ "textDocument": { "uri": uri } });
+        if let Some(id) = &self.diagnostic_identifier {
+            params["identifier"] = json!(id);
+        }
 
         let response = self.send_request(lsp_methods::DIAGNOSTIC, Some(params))?;
 
@@ -63,7 +63,7 @@ impl RustAnalyzerClient {
         }
 
         // 2. Query open documents not yet present in the aggregated cache.
-        let open_docs = self.open_documents.clone();
+        let open_docs: Vec<_> = self.open_documents.keys().cloned().collect();
         for doc_uri in &open_docs {
             if aggregated.contains_key(doc_uri) {
                 continue;
@@ -85,10 +85,13 @@ impl RustAnalyzerClient {
     ///
     /// Returns an error if diagnostics collection fails.
     pub fn workspace_diagnostics(&mut self) -> Result<Value, McpServerError> {
-        let params = json!({
-            "identifier": lsp_framing::RUST_ANALYZER_BINARY,
-            "previousResultId": null
-        });
+        if !self.supports_workspace_diagnostics {
+            return Ok(json!(self.collect_cached_workspace_diagnostics()));
+        }
+        let mut params = json!({ "previousResultIds": [] });
+        if let Some(id) = &self.diagnostic_identifier {
+            params["identifier"] = json!(id);
+        }
 
         let pull_response = self.send_request("workspace/diagnostic", Some(params));
 
@@ -148,6 +151,15 @@ impl RawWorkspaceDiagnosticsResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn workspace_fallback_skips_unsupported_requests() {
+        let mut client = RustAnalyzerClient::default();
+        let next = client.request_id;
+        let report = client.workspace_diagnostics().unwrap();
+        assert_eq!(report, json!({}));
+        assert_eq!(client.request_id, next);
+    }
 
     #[test]
     fn test_classify_valid_workspace_report() {

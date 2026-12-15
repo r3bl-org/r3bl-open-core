@@ -35,6 +35,9 @@ use std::{io::{BufRead, Write},
 /// [Threading Model]: mod@crate#threading-model
 #[derive(Debug)]
 pub struct RustAnalyzerMCPServer {
+    /// Reuse the selected command when switching workspaces.
+    pub lsp: crate::LspCommand,
+
     /// Active language server client process handle.
     pub client: Option<RustAnalyzerClient>,
 
@@ -62,6 +65,7 @@ impl RustAnalyzerMCPServer {
 
         Self {
             client: None,
+            lsp: crate::LspCommand::default(),
             workspace_root,
         }
     }
@@ -74,6 +78,7 @@ impl RustAnalyzerMCPServer {
     pub fn ensure_client_started(&mut self) -> Result<(), McpServerError> {
         if self.client.is_none() {
             let mut client = RustAnalyzerClient::new(self.workspace_root.clone());
+            client.lsp.clone_from(&self.lsp);
             client.start()?;
             self.client = Some(client);
         }
@@ -81,7 +86,7 @@ impl RustAnalyzerMCPServer {
     }
 
     /// Reads a file from disk and synchronizes it with the LSP server via
-    /// `didOpen`/`didSave`.
+    /// `didOpen` and subsequent `didChange` notifications.
     ///
     /// # Errors
     ///

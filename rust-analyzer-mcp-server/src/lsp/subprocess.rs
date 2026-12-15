@@ -84,6 +84,7 @@ impl RustAnalyzerClient {
         ra_path: &Path,
     ) -> Result<Child, McpServerError> {
         let child = Command::new(ra_path)
+            .args(&self.lsp.lsp_arg)
             .current_dir(&self.workspace_root)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -92,22 +93,18 @@ impl RustAnalyzerClient {
             .map_err(|e| {
                 DEBUG_LSP_CLIENT.then(|| {
                     tracing::error! {
-                        message = "Failed to spawn rust-analyzer",
+                        message = "Failed to spawn language server",
                         error = %e,
                         path = %ra_path.display(),
                         workspace = %self.workspace_root.display(),
                     };
                 });
-                McpServerError::ProcessSpawn(format!(
-                    "Failed to spawn rust-analyzer at {}: {}",
-                    ra_path.display(),
-                    e
-                ))
+                McpServerError::ProcessSpawn(format!("{}: {}", ra_path.display(), e))
             })?;
 
         DEBUG_LSP_CLIENT.then(|| {
             tracing::info! {
-                message = "Spawned rust-analyzer child process",
+                message = "Spawned language server",
                 pid = child.id(),
                 workspace = %self.workspace_root.display(),
             };

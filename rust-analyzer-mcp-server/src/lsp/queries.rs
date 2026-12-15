@@ -9,12 +9,40 @@ use crate::{constants::{lsp_framing, lsp_methods, timing},
                   table_types::DocumentUriRef}};
 use r3bl_tui::ok;
 use serde_json::{Value, json};
+use std::hash::{DefaultHasher, Hash, Hasher};
 
 impl RustAnalyzerClient {
-    /// Opens a document in the `rust-analyzer` session via `textDocument/didOpen`.
-    ///
-    /// If the file is not currently tracked, reads its content from disk and sends the
-    /// initial open notification.
+    /// A workspace query has no file argument. Refresh just the documents already
+    /// opened by this client, using the file URIs produced by `path_to_file_uri`.
+    pub(crate) fn refresh_open_documents(&mut self) -> Result<bool, McpServerError> {
+        let mut changed = false;
+        for (uri, previous) in self.open_documents.clone() {
+            let Some(path) = uri.strip_prefix("file://") else {
+                continue;
+            };
+            #[cfg(windows)]
+            let path = path.strip_prefix('/').unwrap_or(path);
+            match std::fs::read_to_string(path) {
+                Ok(text) => {
+                    self.open_document(&uri, &text)?;
+                    changed |= self.open_documents[&uri] != previous;
+                }
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                    let params = json!({"textDocument": {"uri": uri}});
+                    self.send_notification(lsp_methods::DID_CLOSE, Some(params))?;
+                    self.open_documents.remove(&uri);
+                    if let Ok(mut cache) = self.diagnostics.lock() {
+                        cache.remove(&uri);
+                    }
+                    changed = true;
+                }
+                Err(err) => return Err(err.into()),
+            }
+        }
+        Ok(changed)
+    }
+
+    /// Open the document once and synchronize subsequent disk edits before querying.
     ///
     /// # Errors
     ///
@@ -25,7 +53,31 @@ impl RustAnalyzerClient {
         uri: DocumentUriRef<'_>,
         content: &str,
     ) -> Result<(), McpServerError> {
-        if self.open_documents.contains(&uri.to_string()) {
+        let mut hasher = DefaultHasher::new();
+        content.hash(&mut hasher);
+        let fingerprint = hasher.finish();
+        if let Some(&(version, previous)) = self.open_documents.get(uri) {
+            if previous == fingerprint {
+                return ok!();
+            }
+            let next = version + 1;
+            let params = json!({
+                "textDocument": { "uri": uri, "version": next },
+                "contentChanges": [{ "text": content }]
+            });
+            if let Ok(mut cache) = self.diagnostics.lock() {
+                cache.remove(uri);
+            }
+            self.send_notification(lsp_methods::DID_CHANGE, Some(params))?;
+            self.open_documents
+                .insert(uri.to_owned(), (next, fingerprint));
+            if let Some(include_text) = self.save_include_text {
+                let mut save = json!({ "textDocument": { "uri": uri } });
+                if include_text {
+                    save["text"] = json!(content);
+                }
+                self.send_notification(lsp_methods::DID_SAVE, Some(save))?;
+            }
             return ok!();
         }
 
@@ -39,7 +91,7 @@ impl RustAnalyzerClient {
         });
 
         self.send_notification(lsp_methods::DID_OPEN, Some(params))?;
-        self.open_documents.push(uri.to_string());
+        self.open_documents.insert(uri.to_owned(), (1, fingerprint));
 
         ok!()
     }
@@ -243,6 +295,62 @@ impl RustAnalyzerClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn disk_edits_update_an_open_document_once() {
+        use std::sync::{Arc, Mutex};
+
+        #[derive(Clone, Default)]
+        struct Output(Arc<Mutex<Vec<u8>>>);
+        impl std::io::Write for Output {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(bytes);
+                Ok(bytes.len())
+            }
+
+            fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
+        }
+
+        let out = Output::default();
+        let mut client = RustAnalyzerClient::default();
+        client.lsp_writer = Some(Box::new(out.clone()));
+        let file =
+            std::env::temp_dir().join(format!("mcp sync {}.rs", std::process::id()));
+        std::fs::write(&file, "one").unwrap();
+        let uri = crate::lsp::path_to_file_uri(&file);
+        client.open_document(&uri, "one").unwrap();
+        client.open_document(&uri, "one").unwrap();
+        client
+            .diagnostics
+            .lock()
+            .unwrap()
+            .insert(uri.clone(), vec![json!({})]);
+        client.open_document(&uri, "two").unwrap();
+        assert!(client.diagnostics.lock().unwrap().is_empty());
+        assert!(client.refresh_open_documents().unwrap());
+        assert!(!client.refresh_open_documents().unwrap());
+        std::fs::remove_file(file).unwrap();
+        assert!(client.refresh_open_documents().unwrap());
+        assert!(client.open_documents.is_empty());
+        let bytes = out.0.lock().unwrap();
+        let frames = String::from_utf8_lossy(&bytes);
+        let messages: Vec<Value> = frames
+            .split("Content-Length: ")
+            .skip(1)
+            .map(|frame| {
+                serde_json::from_str(frame.split_once("\r\n\r\n").unwrap().1).unwrap()
+            })
+            .collect();
+        assert_eq!(messages.len(), 4);
+        assert_eq!(messages[0]["method"], "textDocument/didOpen");
+        assert_eq!(messages[3]["method"], "textDocument/didClose");
+        for (index, text) in [(1, "two"), (2, "one")] {
+            assert_eq!(messages[index]["method"], "textDocument/didChange");
+            let params = &messages[index]["params"];
+            assert_eq!(params["textDocument"]["version"], index + 1);
+            assert_eq!(params["contentChanges"][0]["text"], text);
+        }
+    }
 
     #[test]
     fn test_diagnostic_intersects_line_range_contained() {
