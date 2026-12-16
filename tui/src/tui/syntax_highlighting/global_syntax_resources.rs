@@ -32,7 +32,7 @@
 //! - With caching, access is essentially free (0.19 ns)
 //! - For dialog-heavy apps creating 10 editors, we save ~3.92ms per dialog
 //!
-//! See `docs/task_tui_perf_optimize.md` for more details.
+//! See `task/done/task_tui_perf_optimize.md` for more details.
 
 use crate::{load_default_theme, try_load_r3bl_theme};
 use std::sync::LazyLock;

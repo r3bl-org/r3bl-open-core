@@ -41,34 +41,24 @@ impl<'a> FileProcessor<'a> {
         }
     }
 
-    /// Processes multiple files using the lossless [`SourceFileCst`] pipeline.
+    /// Formats the given Rust `source` string in memory using the lossless
+    /// [`SourceFileCst`] pipeline.
+    ///
+    /// Returns a tuple of:
+    /// - [`FormatStatus::Modified`] and the reconstructed string if changes were made.
+    /// - [`FormatStatus::Unchanged`] and `source.to_owned()` if no formatting was needed
+    ///   or the file was skipped via `// rustdoc-fmt: skip`.
     #[must_use]
-    pub fn process_files(&self, paths: &[PathBuf]) -> Vec<ProcessingResult> {
-        paths.iter().map(|path| self.process_file(path)).collect()
-    }
-
-    /// Processes a single file using the lossless [`SourceFileCst`] pipeline.
-    fn process_file(&self, path: &Path) -> ProcessingResult {
-        let mut result = ProcessingResult::new(path.to_path_buf());
-
-        // Read file.
-        let source = match std::fs::read_to_string(path) {
-            Ok(content) => content,
-            Err(err) => {
-                result.add_error(format!("Failed to read file: {err}"));
-                return result;
-            }
-        };
-
+    pub fn process_source(&self, source: &str) -> (FormatStatus, String) {
         // Skip entire file if it contains `// rustdoc-fmt: skip`, UNLESS
         // line_range is specified (e.g. `--lines-force`). Explicit line range
         // overrides file-level skip directive for our binary.
         let range = self.options.line_range.as_ref();
-        if range.is_none() && has_rustdoc_fmt_skip(&source) {
-            return result;
+        if range.is_none() && has_rustdoc_fmt_skip(source) {
+            return (FormatStatus::Unchanged, source.to_owned());
         }
 
-        let mut cst = SourceFileCst::parse(&source);
+        let mut cst = SourceFileCst::parse(source);
         let mut modified = false;
 
         for chunk in &mut cst.chunks {
@@ -113,13 +103,41 @@ impl<'a> FileProcessor<'a> {
         if modified {
             let new_source = cst.reconstruct();
             if new_source != source {
-                if self.options.mode == ExecutionMode::CheckOnly {
-                    result.mark_modified();
-                } else if let Err(err) = std::fs::write(path, new_source) {
-                    result.add_error(format!("Failed to write file: {err}"));
-                } else {
-                    result.mark_modified();
-                }
+                return (FormatStatus::Modified, new_source);
+            }
+        }
+
+        (FormatStatus::Unchanged, source.to_owned())
+    }
+
+    /// Processes multiple files using the lossless [`SourceFileCst`] pipeline.
+    #[must_use]
+    pub fn process_files(&self, paths: &[PathBuf]) -> Vec<ProcessingResult> {
+        paths.iter().map(|path| self.process_file(path)).collect()
+    }
+
+    /// Processes a single file using the lossless [`SourceFileCst`] pipeline.
+    fn process_file(&self, path: &Path) -> ProcessingResult {
+        let mut result = ProcessingResult::new(path.to_path_buf());
+
+        // Read file.
+        let source = match std::fs::read_to_string(path) {
+            Ok(content) => content,
+            Err(err) => {
+                result.add_error(format!("Failed to read file: {err}"));
+                return result;
+            }
+        };
+
+        let (status, new_source) = self.process_source(&source);
+
+        if status == FormatStatus::Modified {
+            if self.options.mode == ExecutionMode::CheckOnly {
+                result.mark_modified();
+            } else if let Err(err) = std::fs::write(path, new_source) {
+                result.add_error(format!("Failed to write file: {err}"));
+            } else {
+                result.mark_modified();
             }
         }
 
@@ -167,9 +185,9 @@ impl ProcessingResult {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cargo_rustdoc_fmt::types::{EditorLineNum, Verbosity, editor_line_num};
+    use crate::cargo_rustdoc_fmt::types::{EditorLineNum, editor_line_num};
+    use r3bl_tui::TempDir;
     use std::fs;
-    use tempfile::TempDir;
 
     #[test]
     fn test_process_nonexistent_file() {
@@ -177,6 +195,34 @@ mod tests {
         let processor = FileProcessor::new(options, None);
         let result = processor.process_file(Path::new("/nonexistent/file.rs"));
         assert!(!result.errors.is_empty());
+    }
+
+    #[test]
+    fn test_process_source_in_memory() {
+        let options = FormatOptions {
+            format_tables: PassPolicy::Skipped,
+            convert_links: PassPolicy::Enabled,
+            link_terms: PassPolicy::Skipped,
+            normalize_fences: PassPolicy::Skipped,
+            line_range: None,
+            mode: ExecutionMode::ApplyChanges,
+        };
+        let processor = FileProcessor::new(options, None);
+        let input = "//! [example](https://example.com)\nfn main() {}\n";
+        let (status, formatted) = processor.process_source(input);
+        assert_eq!(status, FormatStatus::Modified);
+        assert!(formatted.contains("//! [example]: https://example.com"));
+    }
+
+    #[test]
+    fn test_process_source_skip_directive() {
+        let options = FormatOptions::default();
+        let processor = FileProcessor::new(options, None);
+        let input =
+            "// rustdoc-fmt: skip\n\n//! [example](https://example.com)\nfn main() {}\n";
+        let (status, formatted) = processor.process_source(input);
+        assert_eq!(status, FormatStatus::Unchanged);
+        assert_eq!(formatted, input);
     }
 
     #[test]
@@ -192,8 +238,8 @@ mod tests {
 
     #[test]
     fn test_file_processor_check_mode_does_not_write() {
-        let temp_dir = TempDir::new().unwrap();
-        let test_file = temp_dir.path().join("test.rs");
+        let temp_dir = TempDir::try_new().unwrap();
+        let test_file = temp_dir.try_join("test.rs").unwrap();
 
         let content = "//! Test with link [docs](https://example.com)\n\nfn main() {}\n";
         fs::write(&test_file, content).unwrap();
@@ -205,11 +251,10 @@ mod tests {
             normalize_fences: PassPolicy::Skipped,
             line_range: None,
             mode: ExecutionMode::CheckOnly,
-            verbosity: Verbosity::Quiet,
         };
 
         let processor = FileProcessor::new(options, None);
-        let result = processor.process_file(&test_file);
+        let result = processor.process_file(test_file.as_ref());
 
         assert!(result.errors.is_empty());
         assert_eq!(result.status, FormatStatus::Modified);
@@ -219,8 +264,8 @@ mod tests {
 
     #[test]
     fn test_lines_range_formatting_single_table() {
-        let temp_dir = TempDir::new().unwrap();
-        let test_file = temp_dir.path().join("test_range.rs");
+        let temp_dir = TempDir::try_new().unwrap();
+        let test_file = temp_dir.try_join("test_range.rs").unwrap();
 
         let input = "fn header() {}\n/// | A | B |\n/// |---|---|\n/// | 1 | 2 |\nfn footer() {}\n";
         fs::write(&test_file, input).unwrap();
@@ -235,11 +280,10 @@ mod tests {
                 editor_line_num(4),
             )),
             mode: ExecutionMode::ApplyChanges,
-            verbosity: Verbosity::Quiet,
         };
 
         let proc = FileProcessor::new(options, None);
-        let result = proc.process_file(&test_file);
+        let result = proc.process_file(test_file.as_ref());
         assert_eq!(result.status, FormatStatus::Modified);
 
         let output = fs::read_to_string(&test_file).unwrap();
@@ -250,8 +294,8 @@ mod tests {
 
     #[test]
     fn test_lines_range_formatting_selective_multi_table() {
-        let temp_dir = TempDir::new().unwrap();
-        let test_file = temp_dir.path().join("test_multi.rs");
+        let temp_dir = TempDir::try_new().unwrap();
+        let test_file = temp_dir.try_join("test_multi.rs").unwrap();
 
         let input = "/// | T1 | Col |\n/// |---|---|\n/// | 1 | 2 |\n///\n/// | T2 | Col |\n/// |---|---|\n/// | 3 | 4 |\nfn main() {}\n";
         fs::write(&test_file, input).unwrap();
@@ -267,11 +311,10 @@ mod tests {
                 editor_line_num(7),
             )),
             mode: ExecutionMode::ApplyChanges,
-            verbosity: Verbosity::Quiet,
         };
 
         let proc = FileProcessor::new(options, None);
-        let result = proc.process_file(&test_file);
+        let result = proc.process_file(test_file.as_ref());
         assert_eq!(result.status, FormatStatus::Modified);
 
         let output = fs::read_to_string(&test_file).unwrap();
@@ -285,8 +328,8 @@ mod tests {
 
     #[test]
     fn test_lines_range_formatting_non_overlapping_unmodified() {
-        let temp_dir = TempDir::new().unwrap();
-        let test_file = temp_dir.path().join("test_non_overlap.rs");
+        let temp_dir = TempDir::try_new().unwrap();
+        let test_file = temp_dir.try_join("test_non_overlap.rs").unwrap();
 
         let input = "fn line_1() {}\n/// | A | B |\n/// |---|---|\n/// | 1 | 2 |\nfn line_5() {}\n";
         fs::write(&test_file, input).unwrap();
@@ -302,11 +345,10 @@ mod tests {
                 editor_line_num(1),
             )),
             mode: ExecutionMode::ApplyChanges,
-            verbosity: Verbosity::Quiet,
         };
 
         let proc = FileProcessor::new(options, None);
-        let result = proc.process_file(&test_file);
+        let result = proc.process_file(test_file.as_ref());
         assert_eq!(result.status, FormatStatus::Unchanged);
 
         let output = fs::read_to_string(&test_file).unwrap();
@@ -315,8 +357,8 @@ mod tests {
 
     #[test]
     fn test_lines_force_bypasses_rustdoc_fmt_skip() {
-        let temp_dir = TempDir::new().unwrap();
-        let test_file = temp_dir.path().join("test_skip_bypass.rs");
+        let temp_dir = TempDir::try_new().unwrap();
+        let test_file = temp_dir.try_join("test_skip_bypass.rs").unwrap();
 
         let input = "// rustdoc-fmt: skip\n\n/// | A | B |\n/// |---|---|\n/// | 1 | 2 |\nfn main() {}\n";
         fs::write(&test_file, input).unwrap();
@@ -329,10 +371,9 @@ mod tests {
             normalize_fences: PassPolicy::Skipped,
             line_range: None,
             mode: ExecutionMode::ApplyChanges,
-            verbosity: Verbosity::Quiet,
         };
         let proc = FileProcessor::new(options_normal, None);
-        let res1 = proc.process_file(&test_file);
+        let res1 = proc.process_file(test_file.as_ref());
         assert_eq!(res1.status, FormatStatus::Unchanged);
         assert_eq!(fs::read_to_string(&test_file).unwrap(), input);
 
@@ -347,10 +388,9 @@ mod tests {
                 editor_line_num(5),
             )),
             mode: ExecutionMode::ApplyChanges,
-            verbosity: Verbosity::Quiet,
         };
         let proc_force = FileProcessor::new(options_force, None);
-        let res2 = proc_force.process_file(&test_file);
+        let res2 = proc_force.process_file(test_file.as_ref());
         assert_eq!(res2.status, FormatStatus::Modified);
 
         let output = fs::read_to_string(&test_file).unwrap();
@@ -362,8 +402,8 @@ mod tests {
 
     #[test]
     fn test_lines_force_converts_inline_links_and_aggregates() {
-        let temp_dir = TempDir::new().unwrap();
-        let test_file = temp_dir.path().join("test_links_range.rs");
+        let temp_dir = TempDir::try_new().unwrap();
+        let test_file = temp_dir.try_join("test_links_range.rs").unwrap();
 
         let input = "/// Line 1 [first](https://example.com/first)\n///\n/// Line 3 [second](https://example.com/second)\nfn main() {}\n";
         fs::write(&test_file, input).unwrap();
@@ -379,11 +419,10 @@ mod tests {
                 editor_line_num(1),
             )),
             mode: ExecutionMode::ApplyChanges,
-            verbosity: Verbosity::Quiet,
         };
 
         let proc = FileProcessor::new(options, None);
-        let res = proc.process_file(&test_file);
+        let res = proc.process_file(test_file.as_ref());
         assert_eq!(res.status, FormatStatus::Modified);
 
         let output = fs::read_to_string(&test_file).unwrap();

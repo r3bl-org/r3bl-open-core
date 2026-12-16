@@ -100,21 +100,17 @@
 //! # Usage Example
 //!
 //! ```no_run
-//! use r3bl_tui::{TuiAvailability, IntoErr, core::pty_mux::PTYMux, ok};
+//! use r3bl_tui::{PTYMux, ok};
 //!
 //! #[tokio::main]
 //! async fn main() -> miette::Result<()> {
-//!     let multiplexer = match PTYMux::builder()
+//!     let multiplexer = PTYMux::builder()
 //!         .add_process("bash", "bash", vec![])
 //!         .add_process("editor", "nvim", vec![])
 //!         .add_process("monitor", "htop", vec![])
-//!         .build()
-//!     {
-//!         TuiAvailability::Available(mux) => mux,
-//!         it => return it.into_err(),
-//!     };
+//!         .try_build()?;
 //!
-//!     multiplexer.run().await?;  // F1/F2/F3 to switch, Ctrl+Q to quit
+//!     multiplexer.try_run().await?;  // F1/F2/F3 to switch, Ctrl+Q to quit
 //!     ok!()
 //! }
 //! ```
@@ -133,17 +129,17 @@
 //! [`core::ansi`]: mod@crate::core::ansi
 //! [`growable_buffer.rs`]: crate::tui::GrowableBuffer
 //! [`GrowableBuffer`]: crate::tui::GrowableBuffer
-//! [`mod.rs`]: mod@crate::pty_mux
+//! [`mod.rs`]: mod@crate::core::pty::pty_mux
 //! [`OfsBuf`]: crate::tui::OfsBuf
 //! [`OfsBufVT100::apply_ansi_bytes`]: crate::core::ansi::OfsBufVT100::apply_ansi_bytes
 //! [`OfsBufVT100`]: crate::core::ansi::OfsBufVT100
-//! [`OSC`]: crate::osc_codes::OscSequence
+//! [`OSC`]: crate::OscSequence
 //! [`PTY Session`]: crate::PtySession
-//! [`pty_mux`]: mod@crate::pty_mux
+//! [`pty_mux`]: mod@crate::core::pty::pty_mux
 //! [`PTY`]: https://en.wikipedia.org/wiki/Pseudoterminal
 //! [`readline_async`]: crate::readline_async::ReadlineAsyncContext::try_new
 //! [`truecolor`]: https://en.wikipedia.org/wiki/Color_depth#True_color_(24-bit)
-//! [`TUI`]: crate::tui::TerminalWindow::main_event_loop
+//! [`TUI`]: crate::tui::TerminalWindow::try_main_event_loop
 //! [`types.rs`]: crate::CanvasStorage
 //! [`VecDeque`]: std::collections::VecDeque
 //! [`VT-100`]: https://vt100.net/docs/vt100-ug/chapter3.html
@@ -151,19 +147,16 @@
 //! [`WezTerm`]: https://wezfurlong.org/wezterm/
 //! [Canvas and Viewport concept]: mod@crate::core::coordinates::canvas#canvas-and-viewport-concept
 
-// Attach.
+// Private modules (hide internal structure).
 mod adaptive_render_budget;
 mod constants;
-#[cfg(any(test, doc))]
-pub mod input_router;
-#[cfg(not(any(test, doc)))]
 mod input_router;
 mod mux;
 mod output_renderer;
 mod process_manager;
 mod scrollback_amount;
 
-// Public re-exports (flat API)
+// Public re-exports (flat API).
 pub use adaptive_render_budget::*;
 pub use constants::*;
 pub use input_router::*;

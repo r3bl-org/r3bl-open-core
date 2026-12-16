@@ -35,12 +35,26 @@ pub struct PtyTestWatchdog {
     ///
     /// [struct docs]: Self
     pub cancelled: Arc<AtomicBool>,
+
+    /// Zero-sized witness enforcing construction via [`Self::new`].
+    _witness: Witness,
 }
 
+// XMARK: Witness token to prevent direct creation of struct bypassing the constructor.
+
+/// Zero-sized private token preventing direct construction of [`PtyTestWatchdog`] outside
+/// [`PtyTestWatchdog::new`].
+struct Witness;
+
 impl PtyTestWatchdog {
-    /// See the [struct docs] for details.
+    /// Spawns the 30s timeout killer thread and returns a [`PtyTestWatchdog`] guard.
     ///
-    /// [struct docs]: Self
+    /// Dropping a [`PtyTestWatchdog`] cancels the timer by setting `cancelled` to `true`
+    /// so the background thread exits without killing the child process. Requiring
+    /// construction through [`Self::new`] prevents callers from creating an inert guard
+    /// without starting the watchdog thread. See the [struct docs] for details.
+    ///
+    /// [struct docs]: PtyTestWatchdog
     #[must_use]
     pub fn new(mut termination_handle: ControlledChildTerminationHandle) -> Self {
         let timeout = PTY_TEST_WATCHDOG_TIMEOUT;
@@ -57,7 +71,10 @@ impl PtyTestWatchdog {
             }
         });
 
-        Self { cancelled }
+        Self {
+            cancelled,
+            _witness: Witness,
+        }
     }
 }
 

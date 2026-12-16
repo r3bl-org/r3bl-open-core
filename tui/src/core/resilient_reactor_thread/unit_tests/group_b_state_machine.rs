@@ -1,7 +1,7 @@
 // Copyright (c) 2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
 use crate::{Continuation, InterruptHandle, RRTEvent, RRTSoftwareInterrupt, RRTWorker,
-            StopReason, ThreadLifecycleMonitor, ThreadState,
+            RRTWorkerAndInterrupt, StopReason, ThreadLifecycleMonitor, ThreadState,
             resilient_reactor_thread::TerminationGuard};
 use std::sync::{Arc,
                 atomic::{AtomicBool, Ordering}};
@@ -16,14 +16,19 @@ impl RRTSoftwareInterrupt for TestInterrupt {
     }
 }
 
+#[derive(Debug, thiserror::Error, miette::Diagnostic)]
+#[error("test worker error")]
+struct TestCreateError;
+
 #[derive(Debug)]
 struct TestWorker;
 impl RRTWorker for TestWorker {
     type Interrupt = TestInterrupt;
+    type CreateError = TestCreateError;
     fn create_and_register_os_sources(
         _config: Self::Config,
         _receiver: tokio::sync::broadcast::Receiver<Self::Input>,
-    ) -> miette::Result<(Self, Self::Interrupt)> {
+    ) -> Result<RRTWorkerAndInterrupt<Self>, Self::CreateError> {
         unimplemented!()
     }
     fn block_until_ready_then_dispatch(
@@ -109,7 +114,7 @@ fn test_termination_guard_drop() {
 
     // Case 1: Drop from Starting
     {
-        let _guard: TerminationGuard<TestWorker> = monitor.clone().into();
+        let _guard: TerminationGuard<TestWorker> = TerminationGuard::new(monitor.clone());
     }
     assert!(matches!(*monitor.lock(), ThreadState::Stopped));
 
@@ -119,7 +124,7 @@ fn test_termination_guard_drop() {
             let mut state = monitor.lock();
             *state = ThreadState::Restarting;
         }
-        let _guard: TerminationGuard<TestWorker> = monitor.clone().into();
+        let _guard: TerminationGuard<TestWorker> = TerminationGuard::new(monitor.clone());
     }
     assert!(matches!(*monitor.lock(), ThreadState::Stopped));
 
@@ -129,7 +134,7 @@ fn test_termination_guard_drop() {
             let mut state = monitor.lock();
             *state = ThreadState::Stopping(StopReason::ZeroReceivers);
         }
-        let _guard: TerminationGuard<TestWorker> = monitor.clone().into();
+        let _guard: TerminationGuard<TestWorker> = TerminationGuard::new(monitor.clone());
     }
     assert!(matches!(*monitor.lock(), ThreadState::Stopped));
 }

@@ -96,12 +96,13 @@ claude mcp add rust-analyzer -- rust-analyzer-mcp-server
 ## CLI Options
 
 ```text
-Usage: rust-analyzer-mcp-server [OPTIONS]
+Usage: rust-analyzer-mcp-server [OPTIONS] [WORKSPACE_PATH]
 
 Options:
-  -w, --workspace <PATH>   Root directory of the Rust workspace [default: current directory]
-  -l, --log-level <LEVEL>  Logging verbosity (off, error, warn, info, debug, trace) [default: off]
-  -f, --log-file <PATH>    File path for structured log output [default: stderr]
+      --workspace <PATH>   Root directory of the Rust workspace [default: current directory]
+      --enable-logging     Log app output to a file (defaults to `/tmp/r3bl_tui/log.txt`) for debugging.
+      --log-file <PATH>    Override the log file path (requires `--enable-logging`; defaults to `/tmp/r3bl_tui/log.txt`).
+      --no-analytics       Disable anonymous data collection for analytics to improve the product
   -h, --help               Print help
   -V, --version            Print version
 ```

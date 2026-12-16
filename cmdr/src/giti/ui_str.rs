@@ -6,16 +6,6 @@ use std::process::Output;
 pub const CURRENT_BRANCH_PREFIX: &str = "(◕‿◕)";
 
 #[must_use]
-pub fn unrecoverable_error_msg(report: miette::Report) -> InlineString {
-    inline_string!(
-        "{a}{b}\n{c}",
-        a = fmt::error("Could not run giti due to the following problem"),
-        b = fmt::colon(),
-        c = fmt::error(report)
-    )
-}
-
-#[must_use]
 pub fn noop_msg() -> InlineString { fmt::normal("Nothing was selected to run.") }
 
 #[must_use]
@@ -126,7 +116,7 @@ pub mod branch_create_display {
         )
     }
 
-    /// This is the [`r3bl_tui::CommandRunResult::Noop`] message.
+    /// This is the [`r3bl_tui::CommandRunReport::Noop`] message.
     #[must_use]
     pub fn info_no_branch_created() -> InlineString {
         fmt::normal("No new branch was created.")

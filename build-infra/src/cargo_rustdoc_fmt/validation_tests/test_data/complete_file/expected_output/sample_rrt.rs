@@ -97,8 +97,8 @@ use tokio::sync::broadcast;
 ///      `== 0`, and exits if it is. If new subscribers have appeared between the wake and
 ///      the check (the [inherent race condition]), the thread continues running instead.
 ///    - On exit, [`run_worker_loop(worker, ...)`] returns, and the [worker] goes out of
-///      scope, triggering [`RAII`] cleanup via [`Drop`] on the OS resources it owns (like
-///      [`fd`]s).
+///      scope, releasing the OS resources it owns (like [`fd`]s) when dropped via the
+///      [`RAII`] pattern.
 ///    - [`TerminationGuard::drop()`] (also a local [`RAII`] guard in
 ///      [`run_worker_loop(worker, ...)`]) then clears the [waker] to [`None`], leaving
 ///      liveness in the [terminated or not started] state.
@@ -596,7 +596,8 @@ impl<W: RRTWorker> RRT<W> {
 /// When [`block_until_ready_then_dispatch()`] returns [`Continuation::Restart`], the
 /// framework executes the following sequence:
 ///
-/// 1. The current [`RRTWorker`] is dropped and [`RAII`] cleanup releases OS resources.
+/// 1. The current [`RRTWorker`] is dropped, releasing OS resources via the [`RAII`]
+///    pattern.
 /// 2. The framework sleeps for the configured delay (see [`RestartPolicy`]).
 /// 3. [`W::create_and_register_os_sources()`] is called to create a fresh [`RRTWorker`]
 ///    + [`RRTWaker`] pair. The new [`RRTWorker`] instance allocates new OS resources, and

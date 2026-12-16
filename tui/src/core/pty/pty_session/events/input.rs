@@ -18,7 +18,20 @@ pub enum PtyInputEvent {
     /// [`stdin`]: std::io::stdin
     Write(Vec<u8>),
 
-    /// Send text with an automatic newline.
+    /// Send text with an automatic platform newline (`\n` on Unix, `\r\n` on Windows
+    /// [`ConPTY`]).
+    ///
+    /// On Windows [`ConPTY`], carriage return (`\r`) translates to `VK_RETURN` (Enter)
+    /// so cooked-mode console programs like `cmd.exe` submit the line; bare `\n` is not
+    /// treated as Enter.
+    ///
+    /// Note that interactive [`PTY`] sessions typically echo written input back onto the
+    /// output stream before the child executes it. Callers waiting for command execution
+    /// should match an output token that does not appear verbatim in the sent command
+    /// (for example, an evaluated expression rather than `echo READY`).
+    ///
+    /// [`ConPTY`]: https://learn.microsoft.com/en-us/windows/console/creating-a-pseudoconsole-session
+    /// [`PTY`]: https://en.wikipedia.org/wiki/Pseudoterminal
     WriteLine(String),
 
     /// Send a terminal control sequence (Ctrl-C, Arrow keys, Function keys, etc.).

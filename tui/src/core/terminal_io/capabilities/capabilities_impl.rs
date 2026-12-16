@@ -30,10 +30,6 @@ pub enum TtyStatus {
 
 #[must_use]
 pub fn is_tty_stdin() -> TtyStatus {
-    if is_cargo_run() {
-        return TtyStatus::IsTty;
-    }
-
     #[cfg(unix)]
     {
         let result = match TERMINAL_LIB_BACKEND {
@@ -58,10 +54,6 @@ pub fn is_tty_stdin() -> TtyStatus {
 
 #[must_use]
 pub fn is_tty_stdout() -> TtyStatus {
-    if is_cargo_run() {
-        return TtyStatus::IsTty;
-    }
-
     #[cfg(unix)]
     {
         let result = match TERMINAL_LIB_BACKEND {
@@ -88,10 +80,6 @@ pub fn is_tty_stdout() -> TtyStatus {
 
 #[must_use]
 pub fn is_tty_stderr() -> TtyStatus {
-    if is_cargo_run() {
-        return TtyStatus::IsTty;
-    }
-
     #[cfg(unix)]
     {
         let result = match TERMINAL_LIB_BACKEND {
@@ -113,21 +101,5 @@ pub fn is_tty_stderr() -> TtyStatus {
         } else {
             TtyStatus::IsNotTty
         }
-    }
-}
-
-/// Windows workaround: `cargo run` redirects streams, causing false non-TTY detection.
-/// When running via `cargo run`, assume interactive if cargo env vars are present.
-fn is_cargo_run() -> bool {
-    #[cfg(target_os = "windows")]
-    {
-        if cfg!(test) || std::env::var("R3BL_TEST_ISOLATED_PROCESS").is_ok() {
-            return false;
-        }
-        std::env::var("CARGO").is_ok() || std::env::var("CARGO_PKG_NAME").is_ok()
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        false
     }
 }

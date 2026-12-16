@@ -79,14 +79,14 @@ We use `check.fish` and `run.fish` for all development workflows.
 
 | Task                    | Command                          | Description                                          |
 | :---------------------- | :------------------------------- | :--------------------------------------------------- |
-| **Fast Typecheck**      | `./check.fish --check`           | Quick `cargo check` across the workspace             |
+| **Fast Typecheck**      | `./check.fish --quick`           | Quick `cargo check` across the workspace             |
 | **Run Tests**           | `./check.fish --test`            | Run all unit tests, integration tests, and doctests  |
 | **Targeted Coverage**   | `fish run.fish cov <pkg> [test]` | Run `cargo-llvm-cov` with filtered output            |
 | **Linting**             | `./check.fish --clippy`          | Run Clippy across all targets                        |
 | **Code Formatting**     | `./check.fish --fmt`             | Format code and rustdoc comments                     |
 | **Comprehensive Check** | `./check.fish --full`            | Run complete validation suite before submitting a PR |
 
-> [!TIP] Always run `./check.fish --check` frequently while developing, and
+> [!TIP] Always run `./check.fish --quick` frequently while developing, and
 > `./check.fish --full` before submitting your PR.
 
 ## Submitting a Pull Request

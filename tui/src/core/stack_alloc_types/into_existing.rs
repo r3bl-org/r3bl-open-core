@@ -69,14 +69,45 @@
 //! [`fast_stringify`]: mod@crate::core::common::fast_strings#string-allocation-performance-strategy
 //! [`FastStringify`]: crate::FastStringify
 
-use crate::{CommonResult, DEFAULT_READ_BUFFER_SIZE, ok};
-use miette::{Context, IntoDiagnostic};
+use crate::DEFAULT_READ_BUFFER_SIZE;
 use smallstr::SmallString;
 use smallvec::Array;
 use std::{fs::File,
           io::{Read, Write},
-          path::PathBuf,
+          path::{Path, PathBuf},
           str::from_utf8};
+
+/// Error returned by [`read_from_file::try_read_file_path_into_inline_string`] and
+/// [`write_to_file::try_write_str_to_file`] when reading, writing, or [`UTF-8`] decoding
+/// fails.
+///
+/// [`UTF-8`]: https://en.wikipedia.org/wiki/UTF-8
+#[derive(Debug, thiserror::Error, miette::Diagnostic)]
+pub enum InlineStringFileError {
+    /// Opening, creating, reading, or writing `path` failed.
+    #[error("Failed to read or write '{}'", path.display())]
+    Io {
+        /// File path involved in the I/O operation.
+        path: PathBuf,
+        /// Underlying OS I/O error.
+        #[source]
+        src_err: std::io::Error,
+    },
+
+    /// Read bytes from `path` were not valid [`UTF-8`].
+    ///
+    /// [`UTF-8`]: https://en.wikipedia.org/wiki/UTF-8
+    #[error("File '{}' contains invalid UTF-8", path.display())]
+    InvalidUtf8 {
+        /// File path whose contents failed [`UTF-8`] validation.
+        ///
+        /// [`UTF-8`]: https://en.wikipedia.org/wiki/UTF-8
+        path: PathBuf,
+        /// Underlying [`std::str::Utf8Error`].
+        #[source]
+        src_err: std::str::Utf8Error,
+    },
+}
 
 // XMARK: Clever Rust, use of decl macro w/ `tt` to allow any number of arguments.
 
@@ -198,8 +229,6 @@ macro_rules! join_fmt {
 
 #[cfg(test)]
 mod tests_join_fmt {
-    use crate::ok;
-
     struct Foo {
         items: Vec<String>,
     }
@@ -273,8 +302,6 @@ macro_rules! join_with_index_fmt {
 
 #[cfg(test)]
 mod tests_join_with_index_fmt {
-    use crate::ok;
-
     struct Foo {
         items: Vec<String>,
     }
@@ -336,23 +363,36 @@ pub mod read_from_file {
     pub fn try_read_file_path_into_inline_string<A: Array<Item = u8>>(
         acc: &mut SmallString<A>,
         arg_path: impl Into<PathBuf>,
-    ) -> miette::Result<()> {
+    ) -> Result<(), InlineStringFileError> {
         // Open the file.
         let file_path: PathBuf = arg_path.into();
-        let mut file = File::open(&file_path)
-            .into_diagnostic()
-            .with_context(|| format!("Failed to open file {}", file_path.display()))?;
+        let mut file =
+            File::open(&file_path).map_err(|src_err| InlineStringFileError::Io {
+                path: file_path.clone(),
+                src_err,
+            })?;
 
         // Create a buffer to hold the file contents.
         let mut read_buffer = [0u8; DEFAULT_READ_BUFFER_SIZE];
 
         // Read the entire file's content in chunks and append to the SmallString.
         loop {
-            let num_bytes_read = file.read(&mut read_buffer).into_diagnostic()?;
+            let num_bytes_read = file.read(&mut read_buffer).map_err(|src_err| {
+                InlineStringFileError::Io {
+                    path: file_path.clone(),
+                    src_err,
+                }
+            })?;
             if num_bytes_read == 0 {
                 break;
             }
-            acc.push_str(from_utf8(&read_buffer[..num_bytes_read]).into_diagnostic()?);
+            let chunk = from_utf8(&read_buffer[..num_bytes_read]).map_err(|src_err| {
+                InlineStringFileError::InvalidUtf8 {
+                    path: file_path.clone(),
+                    src_err,
+                }
+            })?;
+            acc.push_str(chunk);
         }
 
         ok!()
@@ -363,22 +403,34 @@ pub mod write_to_file {
     #[allow(clippy::wildcard_imports)]
     use super::*;
 
+    /// Writes `contents` to a newly created or truncated file at `path`.
+    ///
     /// # Errors
     ///
-    /// Returns an error if:
-    /// - The file cannot be created (invalid path, permissions)
-    /// - Writing to the file fails
-    pub fn try_write_str_to_file(path: &PathBuf, contents: &str) -> CommonResult {
-        let mut file = File::create(path).into_diagnostic()?;
-        file.write_all(contents.as_bytes()).into_diagnostic()?;
+    /// Returns [`InlineStringFileError::Io`] if creating or writing `path` fails.
+    pub fn try_write_str_to_file(
+        path: impl AsRef<Path>,
+        contents: &str,
+    ) -> Result<(), InlineStringFileError> {
+        let path = path.as_ref();
+        let mut file =
+            File::create(path).map_err(|src_err| InlineStringFileError::Io {
+                path: path.to_path_buf(),
+                src_err,
+            })?;
+        file.write_all(contents.as_bytes()).map_err(|src_err| {
+            InlineStringFileError::Io {
+                path: path.to_path_buf(),
+                src_err,
+            }
+        })?;
         ok!()
     }
 }
 
 #[cfg(test)]
 mod tests_write_to_file {
-    use crate::{into_existing::write_to_file::try_write_str_to_file, ok,
-                try_create_temp_dir};
+    use crate::{TempDir, write_to_file::try_write_str_to_file};
     use miette::IntoDiagnostic;
     use std::fs;
 
@@ -386,17 +438,17 @@ mod tests_write_to_file {
     #[allow(clippy::missing_errors_doc)]
     fn test_try_write_file_contents_success() -> miette::Result<()> {
         // 1. Create a temporary directory.
-        let temp_dir = try_create_temp_dir().expect("Failed to create temp dir");
-        let file_path = temp_dir.as_path().join("test_output.txt");
+        let temp_dir = TempDir::try_new().expect("Failed to create temp dir");
+        let file_path = temp_dir.try_join("test_output.txt")?;
 
         // 2. Define the content to write.
         let content = "Hello, world from test!";
 
         // 3. Call the function under test.
-        let result = try_write_str_to_file(&file_path, content);
+        let res_write = try_write_str_to_file(&file_path, content);
 
         // 4. Assert that the write was successful.
-        assert!(result.is_ok());
+        assert!(res_write.is_ok());
 
         // 5. Verify the file content.
         let read_content = fs::read_to_string(&file_path).into_diagnostic()?;
@@ -409,21 +461,20 @@ mod tests_write_to_file {
     #[test]
     fn test_try_write_file_contents_invalid_path() {
         // 1. Create a temporary directory (we still need it as a base).
-        let temp_dir = try_create_temp_dir().expect("Failed to create temp dir");
+        let temp_dir = TempDir::try_new().expect("Failed to create temp dir");
 
         // 2. Define an invalid path *relative* to the temp dir, pointing to a
         //    subdirectory that won't exist.
         let invalid_path = temp_dir
-            .as_path()
-            .join("non_existent_sub_dir")
-            .join("test_output.txt");
+            .try_join("non_existent_sub_dir/test_output.txt")
+            .unwrap();
         let content = "This won't be written";
 
         // 3. Call the function under test.
-        let result = try_write_str_to_file(&invalid_path, content);
+        let res_write = try_write_str_to_file(&invalid_path, content);
 
         // 4. Assert that the write failed (because the parent directory doesn't exist).
-        assert!(result.is_err());
+        assert!(res_write.is_err());
 
         // 5. Temp dir is automatically cleaned up.
     }
@@ -431,16 +482,17 @@ mod tests_write_to_file {
 
 #[cfg(test)]
 mod tests_read_from_file {
-    use crate::{DEFAULT_DOCUMENT_SIZE, DocumentStorage, InlineString,
-                into_existing::read_from_file::try_read_file_path_into_inline_string,
-                try_create_temp_dir};
+    use crate::{DEFAULT_DOCUMENT_SIZE, DocumentStorage, InlineString, TempDir,
+                read_from_file::try_read_file_path_into_inline_string};
     use std::{fs::File, io::Write};
 
     #[test]
     fn test_read_tiny_file_into_inline_string() {
         // Create a temporary dir.
-        let temp_dir = try_create_temp_dir().expect("Failed to create temp dir");
-        let temp_file_path = temp_dir.join("test_file.txt");
+        let temp_dir = TempDir::try_new().expect("Failed to create temp dir");
+        let temp_file_path = temp_dir
+            .try_join("test_file.txt")
+            .expect("Failed to join temp file path");
 
         // Create a temporary file & write some content into it.
         let content = "Hello, world!";
@@ -452,7 +504,7 @@ mod tests_read_from_file {
 
         // Read the file into InlineString.
         let mut acc = InlineString::new();
-        try_read_file_path_into_inline_string(&mut acc, temp_file_path)
+        try_read_file_path_into_inline_string(&mut acc, &temp_file_path)
             .expect("Failed to read file into InlineString");
 
         // Verify the content.
@@ -462,8 +514,10 @@ mod tests_read_from_file {
     #[test]
     fn test_read_large_file_into_inline_string() {
         // Create a temporary file.
-        let temp_dir = try_create_temp_dir().expect("Failed to create temp dir");
-        let temp_file_path = temp_dir.join("test_file.txt");
+        let temp_dir = TempDir::try_new().expect("Failed to create temp dir");
+        let temp_file_path = temp_dir
+            .try_join("test_file.txt")
+            .expect("Failed to join temp file path");
         let mut temp_file_handle =
             File::create(&temp_file_path).expect("Failed to create temp file");
 
@@ -484,7 +538,7 @@ mod tests_read_from_file {
 
         // Read the file into DocumentStorage.
         let mut acc = DocumentStorage::new();
-        try_read_file_path_into_inline_string(&mut acc, temp_file_path)
+        try_read_file_path_into_inline_string(&mut acc, &temp_file_path)
             .expect("Failed to read file into DocumentStorage");
 
         // Verify the content.
@@ -495,14 +549,16 @@ mod tests_read_from_file {
     #[test]
     fn test_read_empty_file_into_inline_string() {
         // Create a temporary file.
-        let temp_dir = try_create_temp_dir().expect("Failed to create temp dir");
-        let temp_file_path = temp_dir.join("test_file.txt");
+        let temp_dir = TempDir::try_new().expect("Failed to create temp dir");
+        let temp_file_path = temp_dir
+            .try_join("test_file.txt")
+            .expect("Failed to join temp file path");
         let _unused: File =
             File::create(&temp_file_path).expect("Failed to create temp file");
 
         // Read the file into InlineString.
         let mut acc = InlineString::new();
-        try_read_file_path_into_inline_string(&mut acc, temp_file_path)
+        try_read_file_path_into_inline_string(&mut acc, &temp_file_path)
             .expect("Failed to read file into InlineString");
 
         // Verify the content.
@@ -513,9 +569,11 @@ mod tests_read_from_file {
     fn test_read_nonexistent_file_into_inline_string() {
         // Attempt to read a nonexistent file.
         let mut acc = InlineString::new();
-        let temp_dir = try_create_temp_dir().expect("Failed to create temp dir");
-        let temp_file_path = temp_dir.join("nonexistent_file.txt");
-        let result = try_read_file_path_into_inline_string(&mut acc, temp_file_path);
+        let temp_dir = TempDir::try_new().expect("Failed to create temp dir");
+        let temp_file_path = temp_dir
+            .try_join("nonexistent_file.txt")
+            .expect("Failed to join temp file path");
+        let result = try_read_file_path_into_inline_string(&mut acc, &temp_file_path);
 
         // Verify that an error is returned.
         assert!(result.is_err());

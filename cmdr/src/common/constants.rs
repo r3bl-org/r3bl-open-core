@@ -1,5 +1,9 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
+/// Issue tracker URL for all crates in the `r3bl-open-core` repository.
+pub const R3BL_OPEN_CORE_ISSUES_URL: &str =
+    "https://github.com/r3bl-org/r3bl-open-core/issues";
+
 pub mod bin_names {
     pub const GITI: &str = "giti";
     pub const EDI: &str = "edi";

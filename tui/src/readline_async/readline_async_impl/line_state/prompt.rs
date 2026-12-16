@@ -30,10 +30,6 @@ pub struct Prompt {
     width: VPWidth,
 }
 
-impl Default for Prompt {
-    fn default() -> Self { Self::new("") }
-}
-
 impl Prompt {
     /// Creates a new [`Prompt`], computing its display width automatically.
     #[must_use]

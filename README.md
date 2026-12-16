@@ -8,16 +8,9 @@ height="256px">
 
 <!-- R3BL TUI library & suite of apps focused on developer productivity -->
 
-<!-- prettier-ignore-start -->
-```text
-██████╗  ██████╗  ██████╗
-██╔══██╗██╔═══██╗██╔════╝
-██████╔╝██║   ██║██║
-██╔══██╗██║   ██║██║
-██║  ██║╚██████╔╝╚██████╗
-╚═╝  ╚═╝ ╚═════╝  ╚═════╝
-```
-<!-- prettier-ignore-end -->
+<p align="left">
+  <img src="./.github/assets/roc-banner.svg" alt="ROC" width="312px">
+</p>
 
 <p align="left">
   <a href="https://crates.io/crates/r3bl_tui"><img src="https://img.shields.io/badge/crates.io-2.7M%2B%20downloads-orange?logo=rust&style=flat-square" alt="Crates.io Total Downloads"></a>
@@ -333,16 +326,16 @@ Here are some videos that you can watch to get a better understanding of TTY pro
 - [Build with Naz: async readline]
 
 This crate provides five entry points for building interactive terminal applications. Each
-internalizes terminal availability and size checks, and returns a `TuiAvailability<T>`
-enum:
+internalizes terminal availability and size checks, returning a concrete typed `Result`
+(or pinned future resolving to a typed `Result`):
 
-| Entry Point                         | Purpose                | Best For                                                               |
-| :---------------------------------- | :--------------------- | :--------------------------------------------------------------------- |
-| `TerminalWindow::main_event_loop()` | Full TUI framework     | Complex, multi-component apps with layouts, dialogs, and custom logic. |
-| `ReadlineAsyncContext::try_new()`   | Async Readline         | CLI-style line input, REPLs, and background logging.                   |
-| `choose()`                          | Interactive Selection  | Prompting user to select one or more items from a list.                |
-| `PTYMuxBuilder::build()`            | Terminal Multiplexer   | Wrapping existing CLI tools (like `htop`, `bash`) in a multi-pane TUI. |
-| `Spinner::try_start()`              | Indeterminate Progress | Long-running tasks needing visual feedback (standalone or embedded).   |
+| Entry Point                             | Purpose                | Best For                                                               |
+| :-------------------------------------- | :--------------------- | :--------------------------------------------------------------------- |
+| `TerminalWindow::try_main_event_loop()` | Full TUI framework     | Complex, multi-component apps with layouts, dialogs, and custom logic. |
+| `ReadlineAsyncContext::try_new()`       | Async Readline         | CLI-style line input, REPLs, and background logging.                   |
+| `try_choose()`                          | Interactive Selection  | Prompting user to select one or more items from a list.                |
+| `PTYMuxBuilder::try_build()`            | Terminal Multiplexer   | Wrapping existing CLI tools (like `htop`, `bash`) in a multi-pane TUI. |
+| `Spinner::try_start()`                  | Indeterminate Progress | Long-running tasks needing visual feedback (standalone or embedded).   |
 
 ### Full TUI (async, raw mode, full screen) for immersive TUI apps
 
@@ -539,7 +532,7 @@ More detailed steps...
 
 - Steps are numbered (Step 0, Step 1, Step 2, etc.)
 - Substeps use decimal notation (Step 0.0, Step 0.1, etc.)
-- Table of contents automatically generated and maintained using `doctoc`
+- Table of contents automatically generated and maintained using `mktoc`
 - Formatting standardized with `prettier`
 
 **Status markers:**
@@ -648,7 +641,7 @@ The [`docs/`] folder contains comprehensive documentation for this project, incl
 ### Technical Design Documents
 
 - Parser strategy analysis and design decisions
-- Performance optimization guides (`docs/task_tui_perf_optimize.md`)
+- Performance optimization guides (`task/done/task_tui_perf_optimize.md`)
 - Architecture documentation for various components
 - Feature-specific planning and design documents
 
@@ -731,9 +724,9 @@ fish run.fish install-cargo-tools
   `cargo-readme`, `lychee`
 - **Language Server Components**: `rust-analyzer` component, `rust-src`
 
-**From local source (via `cargo install --path`):**
+**From local source (via `cargo install --path` or `fish run.fish install-all`):**
 
-- **cmdr**: `edi`, `giti`, `rc`, `env-source` binaries (calls `run.fish install-cmdr`)
+- **cmdr**: `edi`, `giti`, `env-source` binaries (calls `run.fish install-cmdr`)
 - **build-infra**: `cargo-rustdoc-fmt` (calls `run.fish install-build-infra`)
 - **rust-analyzer-mcp-server**: `rust-analyzer-mcp-server` MCP binary (calls
   `run.fish install-rust-analyzer-mcp-server`)
@@ -904,30 +897,32 @@ fish run.fish
 
 ### Key Commands
 
-| Command                                                    | Description                                                                             |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `fish run.fish all`                                        | Run all major checks (build, test, clippy, docs, audit, format)                         |
-| `fish run.fish build`                                      | Build the entire workspace                                                              |
-| `fish run.fish test`                                       | Run all tests across the workspace                                                      |
-| `fish run.fish cov <pkg> [test] [file] [--html]`           | Run targeted `cargo-llvm-cov` with filtered output (or `--html` in browser)             |
-| `fish run.fish install-cargo-tools`                        | Install all dev tools (`crates.io` + local source packages)                             |
-| `fish run.fish update-cargo-tools`                         | Update all tools (`crates.io` + rebuild local source packages)                          |
-| `fish run.fish install-cmdr`                               | Install `cmdr` binaries (`edi`, `giti`, `rc`, `env-source`) from source                 |
-| `fish run.fish install-build-infra`                        | Install `build-infra` tools (`cargo-rustdoc-fmt`) from source                           |
-| `fish run.fish test-watch [pattern]`                       | Watch for file changes and run specific test                                            |
-| `fish run.fish run-examples`                               | Run TUI examples interactively                                                          |
-| `fish run.fish run-examples-flamegraph-svg`                | Generate SVG flamegraph for performance analysis                                        |
-| `fish run.fish run-examples-flamegraph-fold [--benchmark]` | Generate perf-folded format for analysis (use `--benchmark` for reproducible profiling) |
-| `fish run.fish bench`                                      | Run benchmarks                                                                          |
-| `fish run.fish run-binaries`                               | Run `cmdr` binaries (`edi`, `giti`, `rc`, `env-source`) interactively                   |
-| `fish run.fish dev-dashboard`                              | Start 2-pane `tmux` development dashboard (tests, docs, checks)                         |
-| `fish run.fish check-full`                                 | Run comprehensive checks (tests, doctests, docs, toolchain validation)                  |
-| `fish run.fish check-windows-build`                        | Verify Windows cross-compilation (platform `cfg` gates)                                 |
-| `fish run.fish toolchain-validate`                         | Quick toolchain validation (components only, ~1-2 seconds)                              |
-| `fish run.fish toolchain-validate-complete`                | Complete toolchain validation (full build+test, ~5-10 minutes)                          |
-| `fish run.fish toolchain-update`                           | Update Rust to month-old nightly toolchain with cleanup                                 |
-| `fish run.fish toolchain-sync`                             | Sync Rust environment to match `rust-toolchain.toml`                                    |
-| `fish run.fish toolchain-remove`                           | Remove ALL toolchains (⚠️ destructive testing utility)                                  |
+| Command                                                | Description                                                                             |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `fish run.fish all`                                    | Run all major checks (build, test, clippy, docs, audit, format)                         |
+| `fish run.fish build`                                  | Build the entire workspace                                                              |
+| `fish run.fish test`                                   | Run all tests across the workspace                                                      |
+| `fish run.fish cov <pkg> [test] [file] [--html]`       | Run targeted `cargo-llvm-cov` with filtered output (or `--html` in browser)             |
+| `fish run.fish install-cargo-tools`                    | Install all dev tools (`crates.io` + local source packages)                             |
+| `fish run.fish update-cargo-tools`                     | Update all tools (`crates.io` + rebuild local source packages)                          |
+| `fish run.fish install-all`                            | Install all workspace binaries (`cmdr`, `build-infra`, `rust-analyzer-mcp-server`)      |
+| `fish run.fish install-cmdr`                           | Install `cmdr` binaries (`edi`, `giti`, `env-source`) from source                       |
+| `fish run.fish install-build-infra`                    | Install `build-infra` tools (`cargo-rustdoc-fmt`) from source                           |
+| `fish run.fish install-rust-analyzer-mcp-server`       | Install `rust-analyzer-mcp-server` MCP binary from source                               |
+| `fish run.fish test-watch [pattern]`                   | Watch for file changes and run specific test                                            |
+| `fish run.fish examples`                               | Run TUI examples interactively                                                          |
+| `fish run.fish examples-flamegraph-svg`                | Generate SVG flamegraph for performance analysis                                        |
+| `fish run.fish examples-flamegraph-fold [--benchmark]` | Generate perf-folded format for analysis (use `--benchmark` for reproducible profiling) |
+| `fish run.fish bench`                                  | Run benchmarks                                                                          |
+| `fish run.fish binaries`                               | Run `cmdr` binaries (`edi`, `giti`, `rc`, `env-source`) interactively                   |
+| `fish run.fish dev-dashboard`                          | Start 2-pane `tmux` development dashboard (tests, docs, checks)                         |
+| `fish run.fish check-full`                             | Run comprehensive checks (tests, doctests, docs, toolchain validation)                  |
+| `fish run.fish check-windows-build`                    | Verify Windows cross-compilation (platform `cfg` gates)                                 |
+| `fish run.fish toolchain-validate`                     | Quick toolchain validation (components only, ~1-2 seconds)                              |
+| `fish run.fish toolchain-validate-complete`            | Complete toolchain validation (full build+test, ~5-10 minutes)                          |
+| `fish run.fish toolchain-update`                       | Update Rust to month-old nightly toolchain with cleanup                                 |
+| `fish run.fish toolchain-sync`                         | Sync Rust environment to match `rust-toolchain.toml`                                    |
+| `fish run.fish toolchain-remove`                       | Remove ALL toolchains (⚠️ destructive testing utility)                                  |
 
 > **TUI Testing**: The `r3bl_tui` crate uses PTY-based testing for accurate terminal I/O
 > verification. See the [PTY Testing Infrastructure] section in the TUI README for details
@@ -983,7 +978,7 @@ tmpfs is wiped):
 - The backing store directory is automatically re-created.
 - Broken or misdirected `./target` symlinks are detected and auto-healed whenever
   `check.fish` runs.
-- Simply execute `./check.fish --check` on any new machine or worktree to instantly
+- Simply execute `./check.fish --quick` on any new machine or worktree to instantly
   provision the build cache symlink.
 
 #### 5. Cache Management & Cleaning (`--clean`)
@@ -1172,7 +1167,7 @@ needed.
 
 # Or run checks once (manual mode)
 ./check.fish              # Default: tests + doctests + docs
-./check.fish --check      # Fast typecheck only (cargo check)
+./check.fish --quick      # Fast typecheck only (cargo check)
 ./check.fish --build      # Compile only (cargo build)
 ./check.fish --clippy     # Lint only (cargo clippy --all-targets)
 ./check.fish --fmt        # Format changed files (cargo fmt + cargo-rustdoc-fmt)

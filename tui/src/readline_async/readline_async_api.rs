@@ -1,13 +1,12 @@
 // Copyright (c) 2024-2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use crate::{ChannelCapacity, CommonResult, CursorPositionBoundsStatus, GCStringOwned,
-            InputDevice, LineStateControlSignal, ModalTerminalGuard, OutputDevice,
+use crate::{ChannelCapacity, CursorPositionBoundsStatus, GCStringOwned, InputDevice,
+            LineStateControlSignal, ModalTerminalGuard, OutputDevice,
             READLINE_ASYNC_INITIAL_PROMPT_DISPLAY_CURSOR_SHOW_DELAY, Readline,
-            ReadlineEvent, SegIndex, SharedWriter, TerminalInteractiveStatus,
-            TuiAvailability, check_is_terminal_interactive,
-            emit_stderr_redirection_disclaimer, get_size, inline_string, ok};
+            ReadlineError, ReadlineEvent, SegIndex, SharedWriter,
+            emit_stderr_redirection_disclaimer, try_ensure_terminal_interactive,
+            try_get_size};
 use futures_util::FutureExt;
-use miette::IntoDiagnostic;
 use tokio::sync::broadcast;
 
 /// This is the context for the readline async API. It contains the [`Readline`] instance,
@@ -15,20 +14,20 @@ use tokio::sync::broadcast;
 ///
 /// The mental model for this is that you create a readline async context and then use it
 /// to read lines from the terminal. You can re-use the [`ReadlineAsyncContext`] by
-/// calling [`ReadlineAsyncContext::read_line()`] to read as many lines as you want. The
-/// [`SharedWriter`] is used to write to the terminal. This context can be paused and
+/// calling [`ReadlineAsyncContext::try_read_line()`] to read as many lines as you want.
+/// The [`SharedWriter`] is used to write to the terminal. This context can be paused and
 /// resumed.
 ///
 /// When you are done with the context, you should call
-/// [`ReadlineAsyncContext::request_shutdown()`] to request a shutdown. This will cause
-/// the readline loop to exit. You should also call
+/// [`ReadlineAsyncContext::try_request_shutdown()`] to request a shutdown. This will
+/// cause the readline loop to exit. You should also call
 /// [`ReadlineAsyncContext::await_shutdown()`] to wait for the shutdown to complete and
 /// drop the context. This is important because there is a lot of machinery that needs to
 /// be cleaned up and shutdown asynchronously without blocking the calling thread.
 ///
 /// Finally, another benefit of having a non-blocking readline, is that if you call
-/// [`ReadlineAsyncContext::request_shutdown()`] it will exit a readline loop that might
-/// currently be running!
+/// [`ReadlineAsyncContext::try_request_shutdown()`] it will exit a readline loop that
+/// might currently be running!
 ///
 /// # Pausing vs Modal Terminal Guard
 ///
@@ -62,10 +61,19 @@ pub struct ReadlineAsyncContext {
     /// Shutdown completion channel. Requesting a shutdown is a complex process, and this
     /// channel is used to signal when that process has completed.
     pub shutdown_complete_sender: broadcast::Sender<()>,
+
+    /// Zero-sized witness enforcing construction via [`Self::try_new`].
+    _witness: Witness,
 }
 
+// XMARK: Witness token to prevent direct creation of struct bypassing the constructor.
+
+/// Zero-sized private token preventing direct construction of [`ReadlineAsyncContext`]
+/// outside [`ReadlineAsyncContext::try_new`].
+struct Witness;
+
 /// Don't change the `content`. Print it as is. And it is compatible w/ the
-/// [`ReadlineAsyncContext::read_line`] method.
+/// [`ReadlineAsyncContext::try_read_line`] method.
 #[macro_export]
 macro_rules! rla_println {
     (
@@ -121,19 +129,17 @@ impl ReadlineAsyncContext {
     ///
     /// # Returns
     ///
-    /// Returns a [`TuiAvailability`] containing the [`ReadlineAsyncContext`] if the
-    /// terminal is interactive (checked via [`check_is_terminal_interactive()`]). This
-    /// explicitly represents all possible states:
-    /// - [`Available`]: Terminal is interactive and initialization succeeded.
-    /// - [`NotAvailable`]: Terminal is not interactive (e.g., piped input/output).
-    /// - [`Broken`]: Initialization failed.
+    /// Returns `Ok(ReadlineAsyncContext)` if the terminal is interactive and
+    /// initialization succeeds.
     ///
     /// # Errors
     ///
-    /// Returns a [`Broken`] variant containing a [`miette::Report`] if:
-    /// - Terminal size cannot be determined via [`get_size()`]
-    /// - The terminal cannot be put into [raw mode]
-    /// - The readline instance cannot be created
+    /// Returns [`ReadlineError`] if:
+    /// - Terminal streams are not interactive ([`ReadlineError::NotInteractive`]).
+    /// - Terminal size cannot be determined via [`try_get_size()`]
+    ///   ([`ReadlineError::TerminalSize`]).
+    /// - The terminal cannot be put into [raw mode] ([`ReadlineError::RawMode`]).
+    /// - Terminal control operations fail ([`ReadlineError::TerminalIo`]).
     ///
     /// More info on terminal piping:
     /// - <https://unix.stackexchange.com/questions/597083/how-does-piping-affect-stdin>
@@ -149,73 +155,53 @@ impl ReadlineAsyncContext {
     /// See [interactive terminal application entry points].
     ///
     /// [`ANSI`]: https://en.wikipedia.org/wiki/ANSI_escape_code
-    /// [`Available`]: TuiAvailability::Available
-    /// [`Broken`]: TuiAvailability::Broken
-    /// [`check_is_terminal_interactive()`]: crate::check_is_terminal_interactive
     /// [`emit_stderr_redirection_disclaimer()`]:
     ///     crate::emit_stderr_redirection_disclaimer
-    /// [`get_size()`]: crate::get_size
-    /// [`NotAvailable`]: TuiAvailability::NotAvailable
     /// [`stderr`]: std::io::stderr
+    /// [`try_get_size()`]: crate::try_get_size
     /// [interactive terminal application entry points]: crate#interactive-terminal-application-entry-points
     /// [raw mode]: mod@crate::terminal_raw_mode#raw-mode-vs-cooked-mode
     pub async fn try_new(
         read_line_prompt: Option<impl AsRef<str>>,
         channel_capacity: Option<ChannelCapacity>,
-    ) -> TuiAvailability<ReadlineAsyncContext> {
-        match check_is_terminal_interactive() {
-            TerminalInteractiveStatus::NotAvailable(reason) => {
-                TuiAvailability::NotAvailable(reason)
-            }
+    ) -> Result<ReadlineAsyncContext, ReadlineError> {
+        try_ensure_terminal_interactive().map_err(ReadlineError::NotInteractive)?;
+        emit_stderr_redirection_disclaimer();
 
-            TerminalInteractiveStatus::Available => {
-                let init = async || {
-                    emit_stderr_redirection_disclaimer();
+        let initial_size = try_get_size().map_err(ReadlineError::TerminalSize)?;
+        let output_device = OutputDevice::new_stdout();
+        let input_device = InputDevice::default();
 
-                    let initial_size = get_size()?;
-                    let output_device = OutputDevice::new_stdout();
-                    let input_device = InputDevice::default();
+        let prompt = match read_line_prompt {
+            Some(ref p) => p.as_ref().to_string(),
+            None => "> ".to_owned(),
+        };
 
-                    let prompt = match read_line_prompt {
-                        Some(ref p) => p.as_ref().to_string(),
-                        None => "> ".to_owned(),
-                    };
+        // Use the provided channel capacity or default to VeryLarge.
+        let capacity = channel_capacity.unwrap_or_default();
 
-                    // Use the provided channel capacity or default to VeryLarge.
-                    let capacity = channel_capacity.unwrap_or_default();
+        // Create a channel to signal when shutdown is complete.
+        let shutdown_complete_channel = broadcast::channel::<()>(1);
+        let (shutdown_complete_sender, _) = shutdown_complete_channel;
 
-                    // Create a channel to signal when shutdown is complete.
-                    let shutdown_complete_channel = broadcast::channel::<()>(1);
-                    let (shutdown_complete_sender, _) = shutdown_complete_channel;
+        let (readline, stdout) = Readline::try_new(
+            prompt,
+            output_device,
+            input_device,
+            shutdown_complete_sender.clone(),
+            capacity,
+            initial_size,
+        )?;
 
-                    let (readline, stdout) = Readline::try_new(
-                        prompt.clone(),
-                        output_device,
-                        input_device,
-                        shutdown_complete_sender.clone(),
-                        capacity,
-                        initial_size,
-                    )
-                    .into_diagnostic()?;
+        // Sleep for READLINE_ASYNC_INITIAL_PROMPT_DISPLAY_CURSOR_SHOW_DELAY.
+        tokio::time::sleep(READLINE_ASYNC_INITIAL_PROMPT_DISPLAY_CURSOR_SHOW_DELAY).await;
 
-                    // Sleep for READLINE_ASYNC_INITIAL_PROMPT_DISPLAY_CURSOR_SHOW_DELAY.
-                    tokio::time::sleep(
-                        READLINE_ASYNC_INITIAL_PROMPT_DISPLAY_CURSOR_SHOW_DELAY,
-                    )
-                    .await;
-
-                    Ok(ReadlineAsyncContext {
-                        readline,
-                        shared_writer: stdout,
-                        shutdown_complete_sender,
-                    })
-                };
-                match init().await {
-                    Ok(ctx) => TuiAvailability::Available(ctx),
-                    Err(e) => TuiAvailability::Broken(e),
-                }
-            }
-        }
+        Ok(ReadlineAsyncContext {
+            readline,
+            shared_writer: stdout,
+            shutdown_complete_sender,
+            _witness: Witness,
+        })
     }
 
     #[must_use]
@@ -241,8 +227,8 @@ impl ReadlineAsyncContext {
     /// - The readline loop has been shut down
     ///
     /// [`ReadlineEvent`]: crate::ReadlineEvent
-    pub async fn read_line(&mut self) -> miette::Result<ReadlineEvent> {
-        self.readline.readline().fuse().await.into_diagnostic()
+    pub async fn try_read_line(&mut self) -> Result<ReadlineEvent, ReadlineError> {
+        self.readline.try_readline().fuse().await
     }
 
     /// Simply flush the buffer. If there's a newline in the buffer, it will be printed.
@@ -315,7 +301,7 @@ impl ReadlineAsyncContext {
     ///    (aka "actor"). This makes the task shut itself down,
     /// 2. which then causes a message to be sent to the
     ///    [`ReadlineAsyncContext::shutdown_complete_sender`],
-    /// 3. which also causes the [`Readline::readline()`] method to shutdown (if it is
+    /// 3. which also causes the [`Readline::try_readline()`] method to shutdown (if it is
     ///    currently running). It doesn't block, since it is `readline_async` after all.
     ///    This is a very powerful feature that is not available in synchronous blocking
     ///    `readline`.
@@ -335,10 +321,13 @@ impl ReadlineAsyncContext {
     /// - The final message cannot be written to the terminal
     ///
     /// [`LineStateControlSignal::ExitReadlineLoop`]: crate::LineStateControlSignal::ExitReadlineLoop
-    /// [`Readline::readline()`]: crate::Readline::readline
+    /// [`Readline::try_readline()`]: crate::Readline::try_readline
     /// [`Readline`]: crate::Readline
     /// [`spawn_task_to_monitor_line_control_channel()`]: crate::spawn_task_to_monitor_line_control_channel
-    pub async fn request_shutdown(&self, message: Option<&str>) -> CommonResult {
+    pub async fn try_request_shutdown(
+        &self,
+        message: Option<&str>,
+    ) -> Result<(), ReadlineError> {
         // Process the request_shutdown message (if some).
         if let Some(message) = message {
             // Prefix the message with `\r`.
@@ -348,15 +337,13 @@ impl ReadlineAsyncContext {
                 .line_state_control_channel_sender
                 .send(LineStateControlSignal::Line(message))
                 .await
-                .map_err(std::io::Error::other)
-                .into_diagnostic()?;
+                .map_err(|err| ReadlineError::IO(std::io::Error::other(err)))?;
 
             self.shared_writer
                 .line_state_control_channel_sender
                 .send(LineStateControlSignal::Flush)
                 .await
-                .map_err(std::io::Error::other)
-                .into_diagnostic()?;
+                .map_err(|err| ReadlineError::IO(std::io::Error::other(err)))?;
         }
 
         // Send the `LineStateControlSignal::ExitReadlineLoop` signal, which will cause
@@ -368,16 +355,15 @@ impl ReadlineAsyncContext {
             .line_state_control_channel_sender
             .send(LineStateControlSignal::ExitReadlineLoop)
             .await
-            .map_err(std::io::Error::other)
-            .into_diagnostic()?;
+            .map_err(|err| ReadlineError::IO(std::io::Error::other(err)))?;
 
         ok!()
     }
 
     /// Waits for the tasks to completely shutdown. This can be used after calling
-    /// [`Self::request_shutdown()`] to ensure the task has fully completed. This consumes
-    /// self, and ensures this instance is dropped after the task has completed and
-    /// can't be used again.
+    /// [`Self::try_request_shutdown()`] to ensure the task has fully completed. This
+    /// consumes self, and ensures this instance is dropped after the task has completed
+    /// and can't be used again.
     pub async fn await_shutdown(self) {
         let mut shutdown_complete_receiver = self.shutdown_complete_sender.subscribe();
         // We don't care about the result of this operation.

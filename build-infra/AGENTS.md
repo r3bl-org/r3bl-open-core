@@ -1,4 +1,4 @@
-# Claude Code Instructions for r3bl-build-infra
+# Agent Instructions for r3bl-build-infra
 
 This crate provides CLI tools for the r3bl workspace. After making code changes, you
 **must** reinstall the binary for the changes to take effect.

@@ -1,0 +1,528 @@
+Task: Error Design Pattern Tutorial
+
+<!-- BEGIN mktoc -->
+
+- [Task: Error Design Pattern Tutorial](#task-error-design-pattern-tutorial)
+- [Overview](#overview)
+    - [Main Takeaway (Include Verbatim at Start of Article)](#main-takeaway-include-verbatim-at-start-of-article)
+    - [Narrative Arc](#narrative-arc)
+    - [Tone & Style Rules](#tone--style-rules)
+    - [Workspace Crate Showcase](#workspace-crate-showcase)
+- [Tutorial Blueprint](#tutorial-blueprint)
+    - [Section 1: Real-World Origin](#section-1-real-world-origin)
+    - [Section 2: Problem Domain](#section-2-problem-domain)
+    - [Section 3: Mental Model](#section-3-mental-model)
+    - [Section 4: Solution Patterns](#section-4-solution-patterns)
+    - [Section 5: Decision Reference](#section-5-decision-reference)
+- [Implementation Plan](#implementation-plan)
+    - [Phase 1: Blueprint & Narrative Alignment](#phase-1-blueprint--narrative-alignment)
+    - [Phase 2: Draft & Verify Tutorial](#phase-2-draft--verify-tutorial)
+    - [Phase 3: Community Publicity](#phase-3-community-publicity)
+
+<!-- END mktoc -->
+
+# Overview
+
+This task file contains the blueprint and authoring instructions for generating a
+[developerlife.com](https://developerlife.com) tutorial on designing clear `Error`,
+`Result`, `Outcome`, and `Report` types in multi-crate Rust workspaces.
+
+**Real-World Origin:** Anchor the tutorial in our firsthand experience building and
+evolving [`r3bl-open-core`](https://github.com/r3bl-org/r3bl-open-core). Early on,
+standardizing on `CommonResult<T>` (aliasing `miette::Result<T>`) and a shared
+`CommonError` type let us move fast while prototyping. As `r3bl-open-core` expanded into a
+five-crate workspace spanning reusable async engines, a JSON-RPC Model Context Protocol
+(`MCP`) server, a CST-based Cargo subcommand formatter, shared wire schemas, and async
+developer applications, leaning on a single catch-all `Result` across every layer created
+growing friction. Refactoring all five crates surfaced four distinct semantic roles and
+clear boundary rules that apply to any growing Rust system.
+
+**Target Audience:** Intermediate-to-advanced Rust developers building multi-crate
+workspaces that combine reusable libraries with servers, developer toolchains, shared
+schemas, or applications.
+
+## Main Takeaway (Include Verbatim at Start of Article)
+
+> **Authoring Requirement:** Include the block below **verbatim** near the very start of
+> the published tutorial/article as the opening **Main Takeaway** summary box so readers
+> get the complete mental model upfront before diving into the narrative and production
+> code walkthrough.
+
+<!-- BEGIN VERBATIM MAIN TAKEAWAY -->
+
+Error types (for user vs operator), see more
+[here](https://developerlife.com/2024/06/10/rust-miette-error-handling/#:~:text=The%20Error,user)
+
+- `#[error(...)]` = user / `Display`.
+    - This decorates an error enum variant that has any number of fields.
+- `#[diagnostic(...)]` = operator / `Debug`.
+    - This is fed into `miette::Report`'s `Debug` renderer alongside `#[derive(Debug)]`.
+
+Here are the main patterns of usage for custom errors:
+
+Most cases are:
+
+- `#[error("...")]` -> a way to display the enum variant's data.
+- `#[error("...")] + #[source]` -> a way to add context to a raw upstream error.
+
+Sometimes we have to do the following to get around Rust's type-system limitations which
+doesn't allow a function to return more than one error type:
+
+- `#[error(transparent)] + #[diagnostic(transparent)]` -> Rust lacks anonymous union types
+  (`Result<T, ErrA | ErrB>`). This flattens an already well-formed standalone error into a
+  1-field variant of an outer enum.
+
+How `#[error(...)]` and `#[diagnostic(...)]` connect
+(`miette::Diagnostic: std::error::Error`, where `Error: Display + Debug`):
+
+```text
+std::fmt::Debug   std::fmt::Display  <-- #[error(...)] (thiserror)
+      ▲                  ▲
+      └────────┬─────────┘
+        std::error::Error            <-- #[derive(thiserror::Error)] + #[source]
+               ▲
+        miette::Diagnostic           <-- #[derive(miette::Diagnostic)] + #[diagnostic(...)]
+               │
+               ▼
+         miette::Report
+           ├── Display ({report})  --> top-level #[error(...)] message (user)
+           └── Debug   ({report:?})--> full box: #[error(...)] headline + #[source] chain
+                                       + #[diagnostic(...)] code/help/labels (operator)
+```
+
+Three key takeaways on how they connect:
+
+1. `#[error(...)]` is the required base; `#[diagnostic(...)]` is optional enrichment on
+   normal variants. `thiserror` generates `Display` and `Error::source()`.
+   `#[derive(miette::Diagnostic)]` works with zero `#[diagnostic(...)]` attributes; it
+   renders your `#[error("...")]` headline and `#[source]` chain automatically. Adding
+   `#[diagnostic(code(...), help(...))]` simply enriches that operator report.
+2. They are generated by two separate proc-macro crates (`thiserror` and `miette`) that
+   cannot see each other's attributes.
+3. That's why `transparent` requires BOTH in lockstep: `#[error(transparent)]` alone tells
+   `thiserror` to delegate `Display` + `Error::source()`, while `miette` stays unaware and
+   silently drops the inner error's `Diagnostic` metadata (`code`, `help`, `labels`,
+   `diagnostic_source`). Pairing `#[error(transparent)]` + `#[diagnostic(transparent)]`
+   keeps both layers aligned.
+
+<!-- END VERBATIM MAIN TAKEAWAY -->
+
+## Narrative Arc
+
+Follow a strict five-stage progression where concepts are earned from real codebase
+pressures rather than stated upfront as axioms:
+
+```text
+┌──────────────────────┐    ┌──────────────────────┐    ┌──────────────────────┐
+│ 1. Real-World Origin │───►│  2. Problem Domain   │───►│   3. Mental Model    │
+│ (ROC evolution &     │    │ (4 pressures that    │    │ (Library vs. edge +  │
+│  5-crate ecosystem)  │    │  emerge at scale)    │    │  4 semantic roles)   │
+└──────────────────────┘    └──────────────────────┘    └──────────┬───────────┘
+                                                                   │
+                            ┌──────────────────────┐    ┌──────────▼───────────┐
+                            │ 5. Decision Reference│◄───│ 4. Solution Patterns │
+                            │ (ASCII decision tree │    │ (Production ROC code │
+                            │  & lookup table)     │    │  & #[source] rules)  │
+                            └──────────────────────┘    └──────────────────────┘
+```
+
+## Tone & Style Rules
+
+- **Constructive, grounded engineering voice:** Write from lived experience evolving
+  `r3bl-open-core` ("Early in `r3bl-open-core`, we reached for..."). Avoid aggressive,
+  hyperbolic, or judgmental language ("error handling fails", "sloppiness", "fake",
+  "pointless", "mess", "dead").
+- **Domain-agnostic framing:** Make clear that these patterns apply to any Rust
+  architecture (reusable libraries, HTTP/gRPC/JSON-RPC servers, CLI/build toolchains,
+  shared protocol schemas, and interactive UIs), not solely terminal apps.
+- **Formatting guardrails:**
+    - Use ASCII / Unicode box-drawing diagrams with font-safe glyphs from `docs/boxes.md`
+      (never Mermaid diagrams).
+    - Use ASCII hyphens (`-`) only for list bullets, table borders, code, and compound
+      words (`multi-crate`, `type-erased`, `JSON-RPC`). Never use em-dashes, en-dashes, or
+      hyphens to connect clauses or sentences.
+    - Never use `$` or LaTeX math delimiters.
+
+## Workspace Crate Showcase
+
+Ground every pattern in production code from `r3bl-open-core` and link directly to GitHub
+source files, `crates.io`, and `docs.rs` so readers can inspect real implementations and
+discover all five workspace crates:
+
+- **`r3bl_tui`** (Library):
+    - **Role:** Async TUI/CLI engine, process & `PTY` orchestration, HTTP/git scripting,
+      network I/O, and zero-copy gap buffer.
+    - **Links:** [GitHub](https://github.com/r3bl-org/r3bl-open-core/tree/main/tui) ·
+      [crates.io](https://crates.io/crates/r3bl_tui) · [docs.rs](https://docs.rs/r3bl_tui)
+- **`r3bl-rust-analyzer-mcp-server`** (Library + Binary: `rust-analyzer-mcp-server`):
+    - **Role:** Long-running JSON-RPC `MCP` server wrapping `rust-analyzer` LSP for AI
+      coding agents.
+    - **Links:**
+      [GitHub](https://github.com/r3bl-org/r3bl-open-core/tree/main/rust-analyzer-mcp-server)
+      · [crates.io](https://crates.io/crates/r3bl-rust-analyzer-mcp-server) ·
+      [docs.rs](https://docs.rs/r3bl-rust-analyzer-mcp-server)
+- **`r3bl-build-infra`** (Library + Binary: `cargo-rustdoc-fmt`):
+    - **Role:** Rust workspace developer tooling and lossless CST-based rustdoc formatter
+      subcommand.
+    - **Links:**
+      [GitHub](https://github.com/r3bl-org/r3bl-open-core/tree/main/build-infra) ·
+      [crates.io](https://crates.io/crates/r3bl-build-infra) ·
+      [docs.rs](https://docs.rs/r3bl-build-infra)
+- **`r3bl-cmdr`** (Library + Binaries: `giti`, `edi`, `env-source`):
+    - **Role:** Async developer tools for interactive Git workflows, Markdown editing,
+      shell env loading, and self-upgrade.
+    - **Links:** [GitHub](https://github.com/r3bl-org/r3bl-open-core/tree/main/cmdr) ·
+      [crates.io](https://crates.io/crates/r3bl-cmdr) ·
+      [docs.rs](https://docs.rs/r3bl-cmdr)
+- **`r3bl_analytics_schema`** (Library):
+    - **Role:** Pure wire-protocol schema shared between client binaries (`r3bl-cmdr`) and
+      backend services.
+    - **Links:**
+      [GitHub](https://github.com/r3bl-org/r3bl-open-core/tree/main/analytics_schema) ·
+      [crates.io](https://crates.io/crates/r3bl_analytics_schema) ·
+      [docs.rs](https://docs.rs/r3bl_analytics_schema)
+
+---
+
+# Tutorial Blueprint
+
+## Section 1: Real-World Origin
+
+- **Hook (Anchored in `r3bl-open-core`):** Tell the candid story of how error handling
+  evolved in `r3bl-open-core`:
+    1. Starting with `CommonResult<T> = miette::Result<T>` and `CommonError` was pragmatic
+       and productive when the workspace was small.
+    2. As the monorepo grew into five published crates spanning foundational libraries, a
+       JSON-RPC `MCP` server, a Cargo subcommand formatter, shared telemetry schemas, and
+       user-facing binaries, using one type-erased `Result` convention everywhere began
+       creating friction across crate boundaries.
+- **Introduce the `r3bl-open-core` Crate Map:** Present the five-crate overview from
+  `Workspace Crate Showcase` above so readers see the diversity of targets (libraries,
+  background protocol servers, build tools, schemas, and interactive binaries) and have
+  direct links to explore the repo.
+
+## Section 2: Problem Domain
+
+Consolidate problem space and concrete `r3bl-open-core` scenarios into one unified section
+showing the four organic pressures that emerged as the workspace scaled:
+
+1. **Cross-crate callers need to inspect and compose failures programmatically:**
+    - Returning `miette::Result<T>` from library helpers (`r3bl_tui`, `r3bl-build-infra`,
+      `r3bl-cmdr`) erases concrete failure modes into `miette::Report`.
+    - Callers (whether a JSON-RPC handler, a self-upgrade state machine, or a unit test)
+      lose exhaustive `match` branching and structured `#[source]` chaining, falling back
+      to string checks or formatted string wrappers (`Other(format!("{err:#}"))`).
+2. **Executed operations return domain states and boundary summaries beyond `Result`:**
+    - Subprocess pipelines (`tui/src/core/script/command_impl/`), state-machine steps
+      (`cmdr/src/self_upgrade/`), and protocol/operator summaries represent multi-way
+      outcomes that are not binary `Ok`/`Err` values.
+    - Naming an OS exit classifier `CommandOutputResult`, a tuple alias
+      `ResultAndCommand`, and a formatted summary `CommandRunResult` produced nested
+      signatures like `CommonResult<CommandRunResult<Details>>` where
+      `std::result::Result` wrapped a domain enum.
+3. **Third-party crate errors and implicit `#[from]` conversions create boundary
+   friction:**
+    - Returning raw `reqwest::Error`, `serde_json::Error`, or `std::io::Error` runs into
+      Rust's orphan rule (foreign errors do not implement `miette::Diagnostic`), leaking
+      `.into_diagnostic()` calls and upstream types into public APIs.
+    - Using `#[from]` obscures which variant bare `?` constructs at call sites and hits
+      duplicate `From<Upstream>` compiler limits whenever two steps in one workflow share
+      `std::io::Error` or `reqwest::Error` (e.g., `WorkspaceRootError` in
+      `build-infra/src/common/workspace_utils.rs`).
+4. **Infallible helpers and hot paths pay avoidable ergonomic and allocation costs:**
+    - Wrapping infallible helpers in `CommonResult<()>` forces callers to propagate `?`,
+      call `.ok()`, or handle unreachable `Err` branches.
+    - Constructing `miette!("...")` errors inside tight buffer and coordinate checks
+      (`OfsBuf`, `ZeroCopyGapBuffer`) heap-allocates formatted strings on hot paths.
+
+## Section 3: Mental Model
+
+Derive two domain-agnostic organizing principles directly from the four pressures in
+Section 2:
+
+1. **Principle 1: Reusable Library vs. System-Edge Boundary:**
+    - **Libraries** (`r3bl_tui`, `r3bl_build_infra`, `r3bl_rust_analyzer_mcp_server` lib,
+      internal `r3bl_cmdr` modules) return concrete typed errors deriving
+      `#[derive(Debug, thiserror::Error, miette::Diagnostic)]`, or bare `T` when
+      infallible (such as pure data crates like `r3bl_analytics_schema`).
+    - **System edges** (`main()`, JSON-RPC/HTTP server dispatchers, Cargo subcommands,
+      CLI/app entry points, dyn-compatible plugin/UI traits, `#[test]`) convert typed
+      errors into protocol responses or `miette::Result<T>`. Because `miette::Report`
+      implements `From<E: miette::Diagnostic>`, bare `?` bridges typed library errors into
+      application edges with zero `.into_diagnostic()` boilerplate.
+2. **Principle 2: The 4 Semantic Roles (`*Error`, `*Result`, `*Outcome`, `*Report`):**
+    - Show how each pressure in Section 2 maps to a distinct question and type suffix:
+        - **`*Error`**: _What went wrong when a fallible step failed?_ (Typed struct/enum
+          returned in `Err(...)` for programmatic matching and cause chains).
+            - _Naming callout (trait vs. concrete structs):_ Point out the deliberate
+              trade-off in Rust's standard library where the same name `Error` is used
+              both for the shared trait (`core::error::Error`, re-exported as
+              `std::error::Error`) and for concrete module-scoped structs with different
+              runtime constraints (`core::fmt::Error`, a zero-sized `no_std` unit struct,
+              versus `std::io::Error`, an OS-backed struct that can carry error codes or
+              heap-allocated payloads). Reusing bare `Error` avoids module stuttering
+              (`io::Error`, `fmt::Error`, `serde_json::Error`) when a module has one
+              primary error and callers always qualify it. The trade-off is that traits
+              and structs share one namespace, so bare `Error` creates import collisions
+              and obscures signatures in multi-crate workspaces that use flat barrel
+              re-exports (`pub use submod::*;`). Using domain-prefixed `*Error` names
+              (`HttpClientError`, `TempDirError`, or aliasing `std::io::Error` as
+              `IoError`) keeps imports and function signatures self-describing, matching
+              `std`'s own multi-error modules (`Utf8Error`, `ParseIntError`,
+              `PoisonError`).
+        - **`*Result`**: _Did this fallible call succeed or fail?_ (Reserved exclusively
+          for `std::result::Result<T, E>` or thin aliases like `miette::Result<T>` /
+          `FsOpResult<T>`; omit `Result` altogether when infallible. Pair fallible free
+          functions and inherent methods with a `try_` prefix such as
+          `try_get_workspace_root` or `try_from_seed_file` so fallibility is visible at
+          every call site, reserving unprefixed names for infallible calls, `main`,
+          traits, and unconditional `Err` constructors).
+        - **`*Outcome`**: _What structured domain state did an executed operation produce
+          for downstream code?_ (Unformatted domain enum or struct inspected by callers).
+        - **`*Report`**: _What formatted diagnostic or summary artifact crosses an
+          external boundary?_ (Presentation or boundary payload for human operators,
+          structured logs, or wire/UI edges, never parsed back into domain control flow).
+    - Include a 4-row comparison table (Role, Suffix, Question Answered, Rust Shape &
+      Traits, Production `r3bl-open-core` Examples) and an ASCII data-flow diagram.
+
+## Section 4: Solution Patterns
+
+Walk through four concrete implementation patterns with verified code and direct GitHub
+links into `r3bl-open-core`:
+
+1. **Subsection 4.1: Choosing `*Error` Shapes by Cardinality & Newtype Wrappers**
+    - Derive `#[derive(Debug, thiserror::Error, miette::Diagnostic)]` declaratively.
+    - Match the Rust type shape to failure-mode cardinality (avoiding 1-variant enums):
+        - **Unit struct (1 mode, no payload):** `MdParseError` in
+          `tui/src/tui/syntax_highlighting/md_parser_syn_hi/md_parser_syn_hi_impl.rs`.
+        - **Newtype / field struct (1 mode, with cause or context):** `HttpClientError` in
+          `tui/src/core/script/http_client.rs` and `InvalidHexColorError` in
+          `tui/src/core/ansi/color/rgb_value.rs`. Detail how the newtype wrapper works
+          cleanly with Rust's orphan rule, adds domain context while preserving
+          `Error::source()`, distinguishes failure domains, and insulates public APIs from
+          dependency updates.
+        - **Multi-variant enum (2+ modes):** `DownloadFileError` in
+          `tui/src/core/script/download.rs`, `GetWorkspaceRootError` in
+          `build-infra/src/common/workspace_utils.rs`, and `McpServerError` in
+          `rust-analyzer-mcp-server/src/error.rs` (paired with JSON-RPC error mapping in
+          `rust-analyzer-mcp-server/src/mcp/server.rs`).
+        - **Zero-allocation `Copy` enums for hot paths:** `OfsBufBoundsError` in
+          `tui/src/tui/terminal_lib_backends/ofs_buf/core.rs` and `GapBufferError` in
+          `tui/src/tui/editor/zero_copy_gap_buffer/mod.rs`.
+2. **Subsection 4.2: Explicit `#[source]` and Transparent Delegation Over Implicit
+   `#[from]`**
+    - Present the two-part mechanics:
+        - `#[source]` implements
+          `std::error::Error::source(&self) -> Option<&(dyn std::error::Error + 'static)>`
+          so `miette` renders the full `╰─▶` cause chain and callers can walk `.source()`.
+          Clarify that `Error` here is the `core::error::Error` trait (re-exported as
+          `std::error::Error`), not a concrete struct like `std::io::Error` or
+          `core::fmt::Error`, which is why `source()` returns a trait object
+          (`&dyn Error`) so heterogeneous concrete error types (such as `TempDirError`
+          wrapping `std::io::Error`) can chain through one shared interface.
+        - `#[from]` equals `#[source]` **plus** an implicit `impl From<Inner> for Outer`.
+    - Compare omitting both attributes (cause chain disappears unless a field is named
+      `source`) vs. keeping `#[source]` without `#[from]` (identical diagnostics and cause
+      chains, explicit `.map_err(...)` at call sites).
+    - Clarify what `thiserror` actually generates for `Error::source(&self)` when
+      `#[source]` is absent vs. present (illustrated directly by the three types in
+      `tui/src/core/script/temp_dir/errors.rs`):
+        - **Mixed enum (`TempDirError`):** Because `Io` has `#[source]`, `thiserror`
+          generates `fn source(&self)` matching every variant, returning `None` for
+          data-only variants like `InvalidBaseDir(PathBuf)` and
+          `Some(source.as_dyn_error())` for `Io`.
+        - **No source on any field or variant (`TempDirChildPathError`):** `thiserror`
+          omits `fn source()` altogether and emits an empty
+          `impl Error for TempDirChildPathError {}`, inheriting `Error::source()`'s
+          default `None` return value.
+        - **Transparent variant (`TempDirCreateSubdirError::InvalidChildPath`):**
+          `thiserror` delegates directly to `Error::source(transparent.as_dyn_error())`,
+          exposing the inner error's own source chain.
+    - Clarify the audience split (`Display` vs. `Debug`) alongside the two independent
+      attribute axes: **formatting/flattening** (`#[error(transparent)]` +
+      `#[diagnostic(transparent)]` vs. `#[error("...")]` + `#[source]`) vs. **implicit `?`
+      conversion** (`#[from]` vs. explicit `.map_err`). Lead with the concise mental model
+      (cross-referencing the earlier `developerlife.com` `miette` primer):
+        - `#[error(...)]` is for **user / `Display`** (clean human-facing message).
+        - `#[diagnostic(...)]` is for **operator / `Debug`** (diagnostic metadata and
+          cause chains rendered by `miette::Report`'s `Debug` output, alongside
+          `#[derive(Debug)]`).
+        - Explain the explicit **connection between `#[error(...)]` and
+          `#[diagnostic(...)]`** using an ASCII trait-hierarchy diagram:
+            1. `miette::Diagnostic` is a subtrait of `std::error::Error`, which itself
+               requires `Display + Debug`. `thiserror`'s `#[error(...)]` builds the
+               mandatory `Display` + `Error::source()` base; `miette`'s
+               `#[diagnostic(...)]` layers optional diagnostic metadata (`code`, `help`,
+               `url`, `labels`, `diagnostic_source`) on top.
+            2. On normal variants, `#[error("...")]` is required while
+               `#[diagnostic(...)]` is optional enrichment:
+               `#[derive(miette::Diagnostic)]` works with zero `#[diagnostic(...)]`
+               attributes, rendering your `#[error("...")]` headline and `#[source]` chain
+               automatically.
+            3. On `transparent` variants, both attributes **must be paired in lockstep**
+               because `thiserror` and `miette` are two separate proc-macro crates that
+               cannot inspect each other's attributes. Writing `#[error(transparent)]`
+               without `#[diagnostic(transparent)]` forwards `Display` and
+               `Error::source()` while silently dropping the inner error's `Diagnostic`
+               metadata and chain.
+        - Most situations fall into two everyday patterns:
+            - `#[error("...")]` for a data-only variant (0, 1, or multiple fields, e.g.,
+              `InvalidBaseDir(PathBuf)` or `DisplaySizeTooSmall { min_cols, min_rows }`).
+            - `#[error("...")]` + `#[source]` for adding context to a raw upstream error
+              (or lower-layer error lacking caller context, e.g.,
+              `Io { path, #[source] src_err }`).
+        - `#[error(transparent)]` + `#[diagnostic(transparent)]` exists specifically to
+          overcome a Rust type-system limitation (no anonymous union types): a Rust
+          function can only return one error type `E` (we cannot write
+          `Result<T, ErrA | ErrB>`), so we flatten an already well-formed, standalone
+          `Error + Diagnostic` type into a single-field variant of an outer enum so the
+          wrapper stays invisible at runtime. Note the two compiler constraints:
+          `#[error(transparent)]` does not work if the variant has more than one field,
+          and `#[diagnostic(transparent)]` requires the inner type to implement
+          `miette::Diagnostic` (so foreign errors like `std::io::Error` cannot use it;
+          omitting `#[diagnostic(transparent)]` when `#[error(transparent)]` is present
+          drops the inner diagnostic chain).
+    - Include a concrete **3-case decision table** answering one question: _"Does this
+      variant wrap another `Error` type, and does this layer know something the inner
+      error doesn't?"_
+        - **1. Data-only variant (no inner `Error`):** e.g., `InvalidBaseDir(PathBuf)` ->
+          use `#[error("...")]`. You must format the message yourself because `PathBuf`
+          does not implement `Error` (`transparent` will not compile).
+        - **2. Raw upstream error, or adding new context:** e.g.,
+          `Io { path, #[source] src_err }` or `CreateTempDir(#[source] TempDirError)` ->
+          use `#[error("...")]` + `#[source]`. The inner error lacks context
+          (`std::io::Error` omits the path, cannot be `#[diagnostic(transparent)]`, and
+          multi-field variants cannot be `#[error(transparent)]`). Your message adds the
+          missing context (`path`, `url`, operation) and `#[source]` appends the inner
+          error on the `╰─▶` line below.
+        - **3. Forwarding an already complete standalone domain `Error`:** e.g.,
+          `InvalidChildPath(TempDirChildPathError)` or
+          `NotInteractive(TerminalNotInteractiveReason)` -> use `#[error(transparent)]` +
+          `#[diagnostic(transparent)]`. The inner error already carries the full message
+          and `Diagnostic` metadata; the outer enum only unions it with other failure
+          modes (because Rust has no anonymous `Result<T, A | B>`). Adding
+          `#[error("...")]` here would print two redundant lines.
+        - **Rule of thumb:** Default to `#[error("...")]` (plus `#[source]` if wrapping a
+          cause). Reach for `#[error(transparent)]` + `#[diagnostic(transparent)]` only
+          when forwarding an existing standalone `Error + Diagnostic` type where adding an
+          outer message would be noise.
+    - Pair that table with the three over-nesting pitfalls to avoid (grounded in our own
+      `r3bl-open-core` refactors):
+        1. _Enum-only failure modes:_ Do not extract a `pub struct` leaf error that no
+           public API returns standalone just to wrap it transparently. Keep enum-only
+           variants inline (`TempDirError::InvalidBaseDir(PathBuf)`,
+           `TempDirError::Io { path, #[source] src_err }`, and
+           `TempDirCreateSubdirError::Io { path, #[source] src_err }`) so each enum
+           carries an exact message without double-destructuring.
+        2. _Enum-in-enum nesting:_ Avoid nesting one error enum inside another when it
+           exposes unreachable variants (e.g., nesting `TempDirError` inside
+           `TempDirCreateSubdirError` would expose unreachable `InvalidBaseDir`) or
+           creates two separate match paths for the same underlying failure.
+        3. _Synthetic `io::Error` wrappers:_ Never box a typed domain error inside
+           `std::io::Error::new(ErrorKind::InvalidInput, domain_err)` to force it through
+           an I/O variant; that discards typed matchability and adds an unnecessary
+           nesting layer.
+    - Show `TempDirChildPathError`, `TempDirError`, and `TempDirCreateSubdirError`
+      (`tui/src/core/script/temp_dir/errors.rs`), `SpinnerError`
+      (`tui/src/readline_async/spinner.rs`), and `DialogEngineError`
+      (`tui/src/tui/dialog/dialog_engine/dialog_engine_api.rs`) as clean examples mixing
+      standalone leaf structs (only where returned standalone) with inline `#[source]`
+      variants and transparent delegation (always paired with explicit 1-line
+      `.map_err(...)` and zero `#[from]`).
+    - Show side-by-side code from `GetWorkspaceRootError` (`r3bl-build-infra`) and
+      `DownloadFileError` (`r3bl_tui`) illustrating call-site clarity, zero duplicate
+      `From<std::io::Error>` / `From<reqwest::Error>` collisions, intentional mapping
+      during refactors, and uniform syntax across single-field and context-carrying
+      variants.
+3. **Subsection 4.3: Composing `*Outcome`, `*Error`, `*Result`, and `*Report` Together**
+    - Walk through the end-to-end process execution pipeline in
+      `tui/src/core/script/command_impl/`:
+        - `ProcessExecutionOutcome` (`process_execution_outcome.rs`) classifying
+          `io::Result<Output>` into `Success(Output)`, `NonZeroExit(Output)`, or
+          `SpawnFailed(IoError)`.
+        - `CommandRunError` (`command_run.rs`) for fallible `cmd.run().await` / `try_run`
+          calls.
+        - `CommandRunOutcome<T>` (`command_run.rs`) replacing a positional
+          `(Result<T, E>, Command)` tuple with named `{ result, command }` fields.
+        - `CommandRunReport<T>` (`command_run_report.rs`) formatting `Noop | Run | Fail`
+          for display and `tracing` output
+          (`Result<CommandRunReport<Details>, GitiBranchError>`, converted to
+          `miette::Report` strictly in `cmdr/src/bin/giti.rs`).
+    - Show `StartOutcome` in `cmdr/src/self_upgrade/upgrade_journey/start_outcome.rs` as a
+      domain state-machine `*Outcome`, and show returning bare `T` on infallible helpers.
+4. **Subsection 4.4: System Edges Across Servers, Subcommands, Apps & Dyn Traits**
+    - Compare how typed library errors connect cleanly to four different system edges in
+      `r3bl-open-core`:
+        - **JSON-RPC `MCP` server edge:** `rust-analyzer-mcp-server/src/main.rs` and
+          `rust-analyzer-mcp-server/src/mcp/server.rs`.
+        - **Cargo subcommand edge:** `build-infra/src/bin/cargo-rustdoc-fmt.rs`.
+        - **Async application binaries:** `cmdr/src/bin/giti.rs`, `cmdr/src/bin/edi.rs`,
+          and `cmdr/src/bin/env-source.rs`.
+        - **Dyn-compatible trait boundaries:** `App`, `Component`, and `SurfaceRender` in
+          `tui/src/tui/terminal_window/`.
+
+## Section 5: Decision Reference
+
+- Provide a bookmarkable ASCII decision flowchart and a concise summary table mapping
+  everyday design questions ("Can this function fail?", "Should it carry a `try_`
+  prefix?", "Is this a library or a system edge?", "How many failure modes exist?",
+  "Should this variant wrap an existing error transparently, wrap with new context via
+  `#[source]`, or inline its fields?", "Is the caller branching in code or rendering at a
+  boundary?") to the exact Rust pattern and naming convention.
+
+---
+
+# Implementation Plan
+
+## Phase 1: Blueprint & Narrative Alignment
+
+- [x] Refine constructive tone, consolidate problem domain with real scenarios, generalize
+      beyond CLI/TUI, and anchor the narrative in `r3bl-open-core` across all five crates.
+- [ ] **Mandatory manual review:** Verify the tutorial blueprint and authoring
+      instructions before drafting the article.
+    - [ ] `task/content_error_design_pattern_article.md`
+
+## Phase 2: Draft & Verify Tutorial
+
+- [ ] Confirm target output file path (or `developerlife.com` repo path) for the tutorial
+      markdown draft.
+- [ ] Verify all extracted code snippets, type signatures, and GitHub / `crates.io` /
+      `docs.rs` URLs against `r3bl-open-core` `main`.
+- [ ] Draft Sections 1 through 5 following the `Tutorial Blueprint` and
+      `Tone & Style Rules`.
+- [ ] Format markdown with `prettier --write` and audit for link accuracy, font-safe ASCII
+      diagrams, and prose rules.
+- [ ] **Mandatory manual review:** Verify every file created or modified in this phase.
+    - [ ] `task/content_error_design_pattern_article.md`
+
+## Phase 3: Community Publicity
+
+Once the tutorial is live on `developerlife.com`, draft channel-tailored copy and share
+across developer communities:
+
+- [ ] **This Week in Rust (TWiR):**
+    - Pull latest `main` in `/home/nazmul/github/this-week-in-rust`, create a feature
+      branch, add the `developerlife.com` tutorial entry under
+      `Updates from Rust Community` (`Rust Walkthroughs` or `Observations/Thoughts`) in
+      the upcoming draft issue, and open a PR to `rust-lang/this-week-in-rust`.
+- [ ] **Hacker News (HN):**
+    - Submit the `developerlife.com` URL with a concise, factual title (e.g.,
+      `Designing Error, Outcome, and Report Types in Multi-Crate Rust Workspaces`) and
+      prepare a concise first comment summarizing the `r3bl-open-core` context and GitHub
+      repo links.
+- [ ] **Reddit:**
+    - **`r/rust` (Primary):** Follow Rule 2 (descriptive title, no `[Blog]` tag) and Rule
+      6 (at most 1 self-promotion post per week) with `Article` / `Tutorial` flair; pair
+      the link with a high-signal technical summary covering the 4 semantic roles,
+      `#[source]` vs. `#[from]`, and direct `r3bl-open-core` source links.
+    - **`r/programming` & `r/softwarearchitecture`:** Share the `developerlife.com`
+      article focusing on multi-layer error, domain outcome, and boundary report design in
+      typed systems.
+- [ ] **LinkedIn:**
+    - Draft an engineering post anchored in the `r3bl-open-core` evolution across all five
+      crates (`r3bl_tui`, `r3bl-rust-analyzer-mcp-server`, `r3bl-build-infra`,
+      `r3bl-cmdr`, `r3bl_analytics_schema`), highlighting the 4-role mental model and
+      linking to both the `developerlife.com` tutorial and the GitHub monorepo.
+- [ ] **Mandatory manual review:** Review all drafted submission blurbs and social posts
+      before publishing.
+    - [ ] `task/content_error_design_pattern_article.md`

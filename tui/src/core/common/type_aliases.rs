@@ -1,5 +1,7 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
+#![allow(clippy::disallowed_types)]
+
 pub use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet, FxHasher};
 
 /// High-performance [`HashMap`] utilizing [`FxHasher`] (~1 CPU cycle lookups). Replaces
@@ -14,7 +16,7 @@ pub type HashMap<K, V> = FxHashMap<K, V>;
 /// [`FxHasher`]: rustc_hash::FxHasher
 pub type HashSet<T> = FxHashSet<T>;
 
-/// Type alias for an environment variable map with fast [`FxHasher`].
+/// Type alias for an environment variable table backed by [`FxHasher`].
 ///
 /// [`FxHasher`]: rustc_hash::FxHasher
-pub type EnvMap = HashMap<String, String>;
+pub type EnvVarTable = FxHashMap<String, String>;

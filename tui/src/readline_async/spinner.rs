@@ -2,11 +2,28 @@
 
 use crate::{InlineString, LineStateControlSignal, OutputDevice, SafeBool,
             SafeInlineString, SharedWriter, SpinnerStyle, StdMutex,
-            TerminalInteractiveStatus, TuiAvailability, check_is_terminal_interactive,
-            contains_ansi_escape_sequence, emit_stderr_redirection_disclaimer,
-            get_terminal_width, ok, spinner_print, spinner_render};
-use std::{sync::Arc, time::Duration};
+            TerminalNotInteractiveReason, contains_ansi_escape_sequence,
+            emit_stderr_redirection_disclaimer, get_terminal_width, render_final_tick,
+            render_tick, try_ensure_terminal_interactive, try_print_start_if_standalone,
+            try_print_tick_final_msg, try_print_tick_interval_msg};
+use std::{io, sync::Arc, time::Duration};
 use tokio::{sync::broadcast, time::interval};
+
+/// Errors that can occur when starting a [`Spinner`] via [`Spinner::try_start`].
+#[derive(Debug, thiserror::Error, miette::Diagnostic)]
+pub enum SpinnerError {
+    /// Terminal streams ([`stdin`] / [`stdout`]) are not interactive.
+    ///
+    /// [`stdin`]: std::io::stdin
+    /// [`stdout`]: std::io::stdout
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    NotInteractive(TerminalNotInteractiveReason),
+
+    /// Failed to start the background spinner task or write initial output.
+    #[error("Failed to start spinner task")]
+    Io(#[source] std::io::Error),
+}
 
 /// [`Spinner`] is an [interactive terminal application entry point] that displays an
 /// indeterminate spinner for long-running tasks. It only checks [`stdout`] interactivity
@@ -27,7 +44,7 @@ use tokio::{sync::broadcast, time::interval};
 /// Pass a [`SharedWriter`] to coordinate output, so nothing gets clobbered. While the
 /// spinner is active, async terminal output is paused. Ctrl+C and Ctrl+D cancellation is
 /// supported when **both** the readline and spinner are active:
-/// - The readline is active when [`read_line()`] is called.
+/// - The readline is active when [`try_read_line()`] is called.
 /// - The spinner is active when [`Spinner::try_start()`] is called.
 ///
 /// **Embedded mode internals**
@@ -51,9 +68,9 @@ use tokio::{sync::broadcast, time::interval};
 /// ```no_run
 /// // This example requires terminal output for the spinner animation
 /// use std::time::Duration;
-/// use r3bl_tui::{ok, SpinnerStyle, OutputDevice, Spinner, IntoErr, TuiAvailability};
+/// use r3bl_tui::{ok, SpinnerStyle, OutputDevice, Spinner};
 /// async fn example() -> miette::Result<()> {
-///     let mut spinner = match Spinner::try_start(
+///     let mut spinner = Spinner::try_start(
 ///         "Loading...",
 ///         "Done!",
 ///         Duration::from_millis(100),
@@ -61,10 +78,7 @@ use tokio::{sync::broadcast, time::interval};
 ///         OutputDevice::default(),
 ///         None,
 ///     )
-///     .await {
-///         TuiAvailability::Available(spinner) => spinner,
-///         it => return it.into_err(),
-///     };
+///     .await?;
 ///
 ///     // Some work happens here...
 ///
@@ -87,7 +101,6 @@ use tokio::{sync::broadcast, time::interval};
 ///     crate::apply_event_to_line_state_and_render
 /// [`OutputDevice`]: crate::OutputDevice
 /// [`r3bl-cmdr`]: https://github.com/r3bl-org/r3bl-open-core/tree/main/cmdr
-/// [`read_line()`]: crate::readline_async::ReadlineAsyncContext::read_line()
 /// [`Readline::is_spinner_active()`]: crate::Readline::is_spinner_active
 /// [`ReadlineAsyncContext`]: crate::readline_async::ReadlineAsyncContext
 /// [`ReadlineLockManager`'s lock hierarchy]:
@@ -97,6 +110,7 @@ use tokio::{sync::broadcast, time::interval};
 /// [`stdin`]: std::io::stdin
 /// [`stdout`]: std::io::stdout
 /// [`tokio::sync::broadcast::Sender`]: tokio::sync::broadcast::Sender
+/// [`try_read_line()`]: crate::readline_async::ReadlineAsyncContext::try_read_line()
 /// [interactive terminal application entry point]:
 ///     crate#interactive-terminal-application-entry-points
 /// [raw mode]: mod@crate::terminal_raw_mode#raw-mode-vs-cooked-mode
@@ -148,13 +162,8 @@ impl Spinner {
     ///
     /// # Returns
     ///
-    /// Returns a [`TuiAvailability`] containing the [`Spinner`] if the terminal is
-    /// interactive. This explicitly represents all possible states:
-    /// - [`Available`]: Terminal is interactive and the spinner task started
-    ///   successfully.
-    /// - [`NotAvailable`]: Terminal is not interactive (e.g., piped output), and won't
-    ///   start the task.
-    /// - [`Broken`]: Initialization failed.
+    /// Returns `Ok(Spinner)` if the terminal is interactive and the background spinner
+    /// task started successfully.
     ///
     /// More info on terminal piping:
     /// - <https://unix.stackexchange.com/questions/597083/how-does-piping-affect-stdin>
@@ -167,19 +176,17 @@ impl Spinner {
     ///
     /// # Errors
     ///
-    /// Returns a [`Broken`] variant containing a [`miette::Report`] if:
-    /// - The spinner task cannot be started
-    /// - The communication channels fail to initialize
+    /// Returns [`SpinnerError`] if:
+    /// - Terminal streams are not interactive ([`SpinnerError::NotInteractive`]).
+    /// - Starting the background spinner task or writing initial terminal output fails
+    ///   ([`SpinnerError::Io`]).
     ///
     /// # Other entry points for interactive terminal apps
     ///
     /// See [interactive terminal application entry points].
     ///
     /// [`ANSI`]: https://en.wikipedia.org/wiki/ANSI_escape_code
-    /// [`Available`]: TuiAvailability::Available
-    /// [`Broken`]: TuiAvailability::Broken
     /// [`emit_stderr_redirection_disclaimer()`]: crate::emit_stderr_redirection_disclaimer
-    /// [`NotAvailable`]: TuiAvailability::NotAvailable
     /// [`stderr`]: std::io::stderr
     /// [interactive terminal application entry points]: crate#interactive-terminal-application-entry-points
     pub async fn try_start(
@@ -189,62 +196,50 @@ impl Spinner {
         style: SpinnerStyle,
         output_device: OutputDevice,
         maybe_shared_writer: Option<SharedWriter>,
-    ) -> TuiAvailability<Spinner> {
-        match check_is_terminal_interactive() {
-            TerminalInteractiveStatus::NotAvailable(reason) => {
-                TuiAvailability::NotAvailable(reason)
+    ) -> Result<Spinner, SpinnerError> {
+        try_ensure_terminal_interactive().map_err(SpinnerError::NotInteractive)?;
+        emit_stderr_redirection_disclaimer();
+
+        // Make sure no ANSI escape sequences are in the message.
+        let interval_msg = {
+            let msg = arg_interval_msg.as_ref();
+            if contains_ansi_escape_sequence(msg) {
+                strip_ansi_escapes::strip_str(msg)
+            } else {
+                msg.to_string()
             }
-            TerminalInteractiveStatus::Available => {
-                let init = async || {
-                    emit_stderr_redirection_disclaimer();
+        };
 
-                    // Make sure no ANSI escape sequences are in the message.
-                    let interval_msg = {
-                        let msg = arg_interval_msg.as_ref();
-                        if contains_ansi_escape_sequence(msg) {
-                            strip_ansi_escapes::strip_str(msg)
-                        } else {
-                            msg.to_string()
-                        }
-                    };
-
-                    // Make sure no ANSI escape sequences are in the final_message.
-                    let final_msg = {
-                        let msg = arg_final_msg.as_ref();
-                        if contains_ansi_escape_sequence(msg) {
-                            strip_ansi_escapes::strip_str(msg)
-                        } else {
-                            msg.to_string()
-                        }
-                    };
-
-                    // Shutdown broadcast channel.
-                    let (shutdown_sender, _) = broadcast::channel::<()>(1);
-
-                    // Only start the task if the terminal is fully interactive.
-                    let mut spinner = Spinner {
-                        interval_message: Arc::new(StdMutex::new(interval_msg.into())),
-                        final_message: final_msg.into(),
-                        tick_delay,
-                        style,
-                        output_device,
-                        maybe_shared_writer,
-                        shutdown_sender,
-                        safe_is_shutdown: Arc::new(StdMutex::new(false)),
-                        maybe_shutdown_complete_rx: None,
-                    };
-
-                    // Start task.
-                    spinner.try_start_task().await?;
-
-                    Ok(spinner)
-                };
-                match init().await {
-                    Ok(spinner) => TuiAvailability::Available(spinner),
-                    Err(e) => TuiAvailability::Broken(e),
-                }
+        // Make sure no ANSI escape sequences are in the final_message.
+        let final_msg = {
+            let msg = arg_final_msg.as_ref();
+            if contains_ansi_escape_sequence(msg) {
+                strip_ansi_escapes::strip_str(msg)
+            } else {
+                msg.to_string()
             }
-        }
+        };
+
+        // Shutdown broadcast channel.
+        let (shutdown_sender, _) = broadcast::channel::<()>(1);
+
+        // Only start the task if the terminal is fully interactive.
+        let mut spinner = Spinner {
+            interval_message: Arc::new(StdMutex::new(interval_msg.into())),
+            final_message: final_msg.into(),
+            tick_delay,
+            style,
+            output_device,
+            maybe_shared_writer,
+            shutdown_sender,
+            safe_is_shutdown: Arc::new(StdMutex::new(false)),
+            maybe_shutdown_complete_rx: None,
+        };
+
+        // Start task.
+        spinner.try_start_task().await.map_err(SpinnerError::Io)?;
+
+        Ok(spinner)
     }
 
     /// This is meant for the task that spawned this [Spinner] to check if it should
@@ -295,7 +290,7 @@ impl Spinner {
     /// [`tokio::sync::oneshot::channel`]: tokio::sync::oneshot::channel
     /// [Terminal Restoration: Panic, Drop, and Mutex Poison-Safety]:
     ///     crate#terminal-restoration-panic-drop-and-mutex-poison-safety
-    pub async fn try_start_task(&mut self) -> miette::Result<()> {
+    pub async fn try_start_task(&mut self) -> io::Result<()> {
         // Tell readline that spinner is active & register the spinner shutdown sender.
 
         if let Some(shared_writer) = self.maybe_shared_writer.as_ref() {
@@ -322,7 +317,7 @@ impl Spinner {
         let self_safe_is_shutdown = self.safe_is_shutdown.clone();
 
         // This does nothing if this is used in a `ReadlineAsyncContext` context.
-        spinner_print::print_start_if_standalone(
+        try_print_start_if_standalone(
             self.output_device.clone(),
             &self.maybe_shared_writer,
         )?;
@@ -363,13 +358,13 @@ impl Spinner {
                             }
 
                             // Print the final message.
-                            let final_output = spinner_render::render_final_tick(
+                            let final_output = render_final_tick(
                                 &style_clone,
                                 &final_message_clone,
                                 get_terminal_width(),
                             );
                             // We don't care about the result of this operation.
-                            spinner_print::print_tick_final_msg(
+                            try_print_tick_final_msg(
                                 &style_clone,
                                 &final_output,
                                 output_device_clone.clone(),
@@ -412,14 +407,14 @@ impl Spinner {
                             // Render and print the interval message, based on style.
                             let current_message = interval_message_clone.read(Clone::clone);
 
-                            let output = spinner_render::render_tick(
+                            let output = render_tick(
                                 &mut style_clone,
                                 &current_message,
                                 count,
                                 get_terminal_width(),
                             );
                             // We don't care about the result of this operation.
-                            spinner_print::print_tick_interval_msg(
+                            try_print_tick_interval_msg(
                                 &style_clone,
                                 &output,
                                 output_device_clone.clone()
@@ -623,7 +618,7 @@ mod tests {
         let (output_device, _) = OutputDevice::new_mock();
         // In unit test environment without a real terminal, try_start returns
         // NotAvailable or Available.
-        let availability = Spinner::try_start(
+        let res_spinner = Spinner::try_start(
             "test",
             "done",
             Duration::from_millis(50),
@@ -633,16 +628,16 @@ mod tests {
         )
         .await;
 
-        match availability {
-            TuiAvailability::NotAvailable(reason) => {
+        match res_spinner {
+            Err(SpinnerError::NotInteractive(reason)) => {
                 assert!(!reason.as_err_msg().is_empty());
             }
-            TuiAvailability::Available(mut spinner) => {
+            Ok(mut spinner) => {
                 spinner.request_shutdown();
                 spinner.await_shutdown().await;
             }
-            TuiAvailability::Broken(err) => {
-                panic!("try_start should not fail with Broken error: {err:?}");
+            Err(err @ SpinnerError::Io(_)) => {
+                panic!("try_start should not fail with Io error: {err:?}");
             }
         }
     }

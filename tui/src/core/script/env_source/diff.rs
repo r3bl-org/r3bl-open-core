@@ -1,25 +1,25 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
 use super::{args::OutputFormat,
-            filter::filter_env_map,
+            filter::filter_env_var_table,
             formatters::{format_dotenv, format_fish, format_json, format_powershell}};
-use crate::EnvMap;
+use crate::EnvVarTable;
 
 /// Computes the difference between an initial environment and a mutated environment.
 ///
-/// Pre-filters both `initial` and `mutated` environments using [`filter_env_map`] based
-/// on the target [`OutputFormat`] before diffing.
+/// Pre-filters both `initial` and `mutated` environments using [`filter_env_var_table`]
+/// based on the target [`OutputFormat`] before diffing.
 ///
-/// [`filter_env_map`]: crate::filter_env_map
+/// [`filter_env_var_table`]: crate::filter_env_var_table
 /// [`OutputFormat`]: crate::OutputFormat
 #[must_use]
 pub fn compute_env_diff(
-    mut initial: EnvMap,
-    mut mutated: EnvMap,
+    mut initial: EnvVarTable,
+    mut mutated: EnvVarTable,
     format: OutputFormat,
 ) -> Vec<EnvDiffChunk> {
-    filter_env_map(&mut initial, format);
-    filter_env_map(&mut mutated, format);
+    filter_env_var_table(&mut initial, format);
+    filter_env_var_table(&mut mutated, format);
 
     let mut chunks = Vec::new();
 
@@ -112,8 +112,8 @@ mod tests_diff {
 
     #[test]
     fn test_diff_empty() {
-        let initial = EnvMap::default();
-        let mutated = EnvMap::default();
+        let initial = EnvVarTable::default();
+        let mutated = EnvVarTable::default();
         let diff = compute_env_diff(initial, mutated, OutputFormat::Fish);
 
         assert!(diff.is_empty());
@@ -121,12 +121,12 @@ mod tests_diff {
 
     #[test]
     fn test_diff_added_modified_removed() {
-        let mut initial = EnvMap::default();
+        let mut initial = EnvVarTable::default();
         initial.insert("KEEP_SAME".to_string(), "same_value".to_string());
         initial.insert("WILL_CHANGE".to_string(), "old_value".to_string());
         initial.insert("WILL_DELETE".to_string(), "delete_me".to_string());
 
-        let mut mutated = EnvMap::default();
+        let mut mutated = EnvVarTable::default();
         mutated.insert("KEEP_SAME".to_string(), "same_value".to_string());
         mutated.insert("WILL_CHANGE".to_string(), "new_value".to_string());
         mutated.insert("NEW_VAR".to_string(), "hello".to_string());
@@ -164,12 +164,12 @@ mod tests_diff {
 
     #[test]
     fn test_diff_filters_out_internal_vars() {
-        let mut initial = EnvMap::default();
+        let mut initial = EnvVarTable::default();
         initial.insert("PWD".to_string(), "/home/old".to_string());
         initial.insert("SHLVL".to_string(), "1".to_string());
         initial.insert("VAR".to_string(), "val".to_string());
 
-        let mut mutated = EnvMap::default();
+        let mut mutated = EnvVarTable::default();
         mutated.insert("PWD".to_string(), "/home/new".to_string());
         mutated.insert("SHLVL".to_string(), "2".to_string());
         mutated.insert("PS1".to_string(), "prompt> ".to_string());
@@ -189,8 +189,8 @@ mod tests_diff {
 
     #[test]
     fn test_diff_format_aware_filtering_fish_vs_other_formats() {
-        let initial = EnvMap::default();
-        let mut mutated = EnvMap::default();
+        let initial = EnvVarTable::default();
+        let mut mutated = EnvVarTable::default();
         mutated.insert("version".to_string(), "1.2.3".to_string());
         mutated.insert("status".to_string(), "ready".to_string());
         mutated.insert("PWD".to_string(), "/home".to_string());

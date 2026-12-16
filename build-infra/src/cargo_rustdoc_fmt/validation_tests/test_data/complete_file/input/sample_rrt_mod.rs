@@ -111,8 +111,8 @@
 //!
 //! **Thread cleanup** - After the [thread] self-terminates (step 3 above),
 //! [`run_worker_loop()`] returns, and your [`RRTWorker`] trait implementation goes out of
-//! scope, triggering [RAII] cleanup via [`Drop`] on the OS resources it owns (like
-//! [`fds`]).
+//! scope, releasing the OS resources it owns (like [`fds`]) when dropped via the [RAII]
+//! pattern.
 //!
 //! **Thread relaunch** - When an async consumer calls [`subscribe()`] again on the
 //! singleton, this allocates OS resources and starts a new [thread] (with a new
@@ -134,8 +134,8 @@
 //! When [`poll_once()`] returns [`Continuation::Restart`], the framework executes the
 //! following sequence:
 //!
-//! 1. Your current [`RRTWorker`] trait implementation is dropped and [RAII] cleanup
-//!    releases OS resources.
+//! 1. Your current [`RRTWorker`] trait implementation is dropped, releasing its OS
+//!    resources via the [RAII] pattern.
 //! 2. The framework sleeps for the configured delay (see [`RestartPolicy`]).
 //! 3. [`RRTWorker::create()`] is called to create a fresh [`RRTWorker`] + [`RRTWaker`]
 //!    pair. The new [`RRTWorker`] instance allocates new OS resources, and the
@@ -156,8 +156,8 @@
 //! **When the [restart budget] is exhausted**, the framework sends
 //! [`RRTEvent::Shutdown(RestartPolicyExhausted)`] to all subscribers, then the [poll
 //! loop] exits. [`run_worker_loop()`] creates a [`TerminationGuard`] as a local [RAII]
-//! variable at entry, so when the function returns, [`TerminationGuard`]'s [`Drop`] runs
-//! automatically - clearing the [`RRTWaker`] and marking [`liveness`] as terminated. A
+//! drop guard at entry, so when the function returns, [`TerminationGuard`]'s [`Drop`]
+//! runs automatically - clearing the [`RRTWaker`] and marking [`liveness`] as terminated. A
 //! future [`subscribe()`] call can then relaunch a fresh thread.
 //!
 //! **[`RRTEvent`] - two-tier event model.** The [`broadcast channel`] carries
@@ -200,7 +200,7 @@
 //! | :------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 //! | **Resilient** | [Thread] can stop or crash and be relaunched with [generation] tracking; [`RestartPolicy`] for self-healing restarts; [`broadcast channel`] isolates async consumers from thread lifecycle |
 //! | **Reactor**   | Reacts to I/O readiness on [`fds`] ([`stdin`], [`sockets`], [`signals`]) via any blocking backend (e.g., [`mio`]/[`epoll`]) with a matching [`RRTWaker`]                                   |
-//! | **Thread**    | Dedicated [thread] for [blocking I/O]; cooperative shutdown via [`RRTWaker`] & [RAII] cleanup via [`Drop`] on thread exit                                                                  |
+//! | **Thread**    | Dedicated [thread] for [blocking I/O]; cooperative shutdown via [`RRTWaker`] & the [RAII] pattern via [`Drop`] on thread exit                                                              |`
 //!
 //! ## Mental Model for Web Developers
 //!
@@ -230,7 +230,7 @@
 //!   [`subscribe()`].
 //!
 //! - **Lifecycle**: [Web Workers] require manual cleanup (`terminate()` or
-//!   `self.close()`); RRT uses [RAII] via [`SubscriberGuard`] - the thread
+//!   `self.close()`); RRT uses an [RAII] drop guard ([`SubscriberGuard`]) - the thread
 //!   self-terminates when all guards are dropped.
 //!
 //! - **Communication**: [Web Workers] use serialized `postMessage`; RRT uses a type-safe

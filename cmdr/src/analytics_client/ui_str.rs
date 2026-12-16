@@ -1,10 +1,10 @@
 // Copyright (c) 2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use super::upgrade_check::{get_self_bin_name, get_self_crate_name};
-use crate::{common::fmt, get_self_bin_emoji};
+use super::upgrade_check::{get_self_bin_emoji, get_self_bin_name, get_self_crate_name};
+use crate::common::fmt;
 use r3bl_tui::{ColorWheel, GradientGenerationPolicy, InlineString,
                TextColorizationPolicy, glyphs, inline_string};
-use std::{env::var, fmt::Display, io::Error, process::ExitStatus};
+use std::{env::var, io::Error, process::ExitStatus};
 
 pub mod rustup_progress {
     /// Prefix stripped from rustup [`stdout`] lines to extract progress information.
@@ -68,75 +68,9 @@ pub mod upgrade_install {
         )
     }
 
-    pub fn tokio_blocking_task_failed_msg(err_str_arg: impl Display) -> InlineString {
-        let err_str = inline_string!("{}", err_str_arg);
-        inline_string!(
-            "{a}{b}\n{c}",
-            a = fmt::error("Blocking task for installation failed"),
-            b = fmt::colon(),
-            c = fmt::error(err_str)
-        )
-    }
-
-    #[must_use]
-    pub fn fail_send_sigint_msg(err: Error) -> InlineString {
-        inline_string!(
-            "{a}{b}\n{c}",
-            a = fmt::error("Failed to send kill signal to install process"),
-            b = fmt::colon(),
-            c = fmt::error(err)
-        )
-    }
-
-    #[must_use]
-    pub fn send_sigint_msg() -> InlineString {
-        inline_string!(
-            "{a}{c}",
-            a = fmt::error("Kill signal sent to install process"),
-            c = fmt::period(),
-        )
-    }
-
     #[must_use]
     pub fn stop_msg() -> InlineString {
         inline_string!("{a}", a = fmt::dim("Installation ended."))
-    }
-
-    /// No formatting on this string, since the spinner will apply its own animated lolcat
-    /// formatting.
-    #[must_use]
-    pub fn indeterminate_progress_msg_raw() -> String {
-        format!("Installing {a}... ", a = get_self_crate_name())
-    }
-
-    #[must_use]
-    pub fn readline_async_exit_msg() -> InlineString {
-        inline_string!(
-            "{a} {b} {c}{d} 🎉",
-            a = fmt::normal("Crate"),
-            b = fmt::emphasis(get_self_crate_name()),
-            c = fmt::normal("is installed"),
-            d = fmt::period()
-        )
-    }
-
-    /// No formatting on this string, since the spinner will apply its own animated lolcat
-    /// formatting.
-    #[must_use]
-    pub fn rustup_update_msg_raw() -> String { "Updating Rust toolchain...".to_string() }
-
-    /// No formatting on this string, since the spinner will apply its own animated lolcat
-    /// formatting.
-    #[must_use]
-    pub fn install_with_progress_msg_raw(crate_name: &str, percentage: u8) -> String {
-        format!("Installing {crate_name}... {percentage}%")
-    }
-
-    /// No formatting on this string, since the spinner will apply its own animated lolcat
-    /// formatting.
-    #[must_use]
-    pub fn install_building_msg_raw(crate_name: &str) -> String {
-        format!("Installing {crate_name}... (building)")
     }
 }
 
@@ -189,21 +123,6 @@ pub mod goodbye_greetings {
         let goodbye_msg = common_msg();
 
         InlineString::from(ColorWheel::lolcat_into_string(&goodbye_msg, None))
-    }
-
-    #[must_use]
-    pub fn thanks_msg_with_github() -> InlineString {
-        let goodbye_msg = common_msg();
-
-        let star_us_msg = inline_string!(
-            "{a}\n{b}",
-            a = "Please report issues & star us on GitHub:",
-            b = "https://github.com/r3bl-org/r3bl-open-core/issues/new/choose"
-        );
-
-        let combined = inline_string!("{goodbye_msg}\n{star_us_msg}");
-
-        InlineString::from(ColorWheel::lolcat_into_string(&combined, None))
     }
 
     /// Helper function to generate the goodbye message with optional username.

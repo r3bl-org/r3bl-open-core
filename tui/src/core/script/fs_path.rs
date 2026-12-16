@@ -6,7 +6,6 @@
 //!
 //! [here]: https://rust-lang.github.io/rust-clippy/master/index.html#ptr_arg
 
-use crate::ok;
 use miette::Diagnostic;
 use std::{env, fs,
           fs::File,
@@ -16,7 +15,7 @@ use thiserror::Error;
 
 /// Use this macro to make it more ergonomic to work with [`PathBuf`]s.
 ///
-/// # Example - create a new path
+/// # Example: Create a New Path
 ///
 /// ```no_run
 /// use r3bl_tui::fs_paths;
@@ -29,7 +28,7 @@ use thiserror::Error;
 /// assert_eq!(my_path, PathBuf::from("usr/bin/bash"));
 /// ```
 ///
-/// # Example - join to an existing path
+/// # Example: Join to an Existing Path
 ///
 /// ```no_run
 /// use r3bl_tui::fs_paths;
@@ -73,13 +72,11 @@ macro_rules! fs_paths {
 /// # Example
 ///
 /// ```no_run
-/// use r3bl_tui::fs_paths_exist;
-/// use r3bl_tui::fs_paths;
-/// use r3bl_tui::try_create_temp_dir;
+/// use r3bl_tui::{TempDir, fs_paths_exist};
 ///
-/// let temp_dir = try_create_temp_dir().expect("conversion error");
-/// let path_1 = fs_paths![with_root: temp_dir => "some_dir"];
-/// let path_2 = fs_paths![with_root: temp_dir => "another_dir"];
+/// let temp_dir = TempDir::try_new().expect("create temp dir");
+/// let path_1 = temp_dir.try_join("some_dir").expect("valid child");
+/// let path_2 = temp_dir.try_join("another_dir").expect("valid child");
 ///
 /// assert!(!fs_paths_exist!(path_1, path_2));
 /// ```
@@ -116,10 +113,10 @@ pub enum FsOpError {
     InvalidName(String),
 
     #[error("Failed to perform fs operation directory: {0}")]
-    IoError(#[from] std::io::Error),
+    IoError(#[source] std::io::Error),
 }
 
-pub type FsOpResult<T> = miette::Result<T, FsOpError>;
+pub type FsOpResult<T> = Result<T, FsOpError>;
 
 /// Checks whether the directory exist. If won't provide any errors if there are
 /// permissions issues or the directory is invalid. Use [`try_directory_exists`] if you
@@ -262,9 +259,7 @@ pub fn try_write_file(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{try_create_temp_dir, with_saved_pwd};
-    #[cfg(unix)]
-    use std::os::unix::fs::PermissionsExt;
+    use crate::TempDir;
 
     /// On Windows, `canonicalize()` returns paths with the `\\?\` extended-length
     /// prefix, but `env::current_dir()` does not. Strip the prefix for comparison.
@@ -283,9 +278,11 @@ mod tests {
     fn test_try_directory_exists_not_found_error() {
         with_saved_pwd!({
             // Create the root temp dir.
-            let root = try_create_temp_dir().expect("conversion error");
+            let root = TempDir::try_new().expect("conversion error");
 
-            let new_dir = root.join("test_dir_exists_not_found_error");
+            let new_dir = root
+                .try_join("test_dir_exists_not_found_error")
+                .expect("valid child");
 
             // Try to check if the directory exists. It should return an error.
             let result = try_directory_exists(&new_dir);
@@ -294,47 +291,18 @@ mod tests {
         });
     }
 
-    #[cfg(unix)]
-    fn test_try_directory_exists_permissions_errors() {
-        with_saved_pwd!({
-            // Create the root temp dir.
-            let root = try_create_temp_dir().expect("conversion error");
-
-            // Create a directory, change to it, remove all permissions for user.
-            let no_permissions_dir = root.join("no_permissions_dir");
-            fs::create_dir_all(&no_permissions_dir).expect("conversion error");
-            let mut permissions = fs::metadata(&no_permissions_dir)
-                .expect("conversion error")
-                .permissions();
-            permissions.set_mode(0o000);
-            fs::set_permissions(&no_permissions_dir, permissions)
-                .expect("conversion error");
-            assert!(no_permissions_dir.exists());
-
-            // Try to check if the directory exists with insufficient permissions. It
-            // should work!
-            let result = try_directory_exists(&no_permissions_dir);
-            assert!(result.is_ok());
-
-            // Change the permissions back, so that it can be cleaned up!
-            let mut permissions = fs::metadata(&no_permissions_dir)
-                .expect("conversion error")
-                .permissions();
-            permissions.set_mode(0o777);
-            fs::set_permissions(&no_permissions_dir, permissions)
-                .expect("conversion error");
-        });
-    }
-
     fn test_try_file_exists() {
         with_saved_pwd!({
             // Create the root temp dir.
-            let root = try_create_temp_dir().expect("conversion error");
+            let root = TempDir::try_new().expect("conversion error");
 
-            let new_dir = root.join("test_file_exists_dir");
-            fs::create_dir_all(&new_dir).expect("conversion error");
+            let new_dir = root
+                .try_create_subdir("test_file_exists_dir")
+                .expect("create subdir");
 
-            let new_file = new_dir.join("test_file_exists_file.txt");
+            let new_file = new_dir
+                .try_join("test_file_exists_file.txt")
+                .expect("valid child");
             fs::write(&new_file, "test").expect("conversion error");
 
             assert!(try_file_exists(&new_file).expect("conversion error"));
@@ -349,63 +317,12 @@ mod tests {
         });
     }
 
-    // On Windows, null bytes in paths are handled differently than on Unix.
-    // Windows may truncate the path at the null byte rather than returning
-    // InvalidInput, so this test only applies on Unix.
-    #[cfg(unix)]
-    fn test_try_file_exists_invalid_name_error() {
-        with_saved_pwd!({
-            // Create the root temp dir.
-            let root = try_create_temp_dir().expect("conversion error");
-
-            let new_dir = root.join("test_file_exists_invalid_name_error\0");
-
-            // Try to check if the file exists. It should return an error.
-            let result = try_file_exists(&new_dir);
-            assert!(result.is_err());
-            assert!(matches!(result, Err(FsOpError::InvalidName(_))));
-        });
-    }
-
-    #[cfg(unix)]
-    fn test_try_file_exists_permissions_errors() {
-        with_saved_pwd!({
-            // Create the root temp dir.
-            let root = try_create_temp_dir().expect("conversion error");
-
-            // Create a directory, change to it, remove all permissions for user.
-            let no_permissions_dir = root.join("no_permissions_dir");
-            fs::create_dir_all(&no_permissions_dir).expect("conversion error");
-            let mut permissions = fs::metadata(&no_permissions_dir)
-                .expect("conversion error")
-                .permissions();
-            permissions.set_mode(0o000);
-            fs::set_permissions(&no_permissions_dir, permissions)
-                .expect("conversion error");
-            assert!(no_permissions_dir.exists());
-
-            // Try to check if the file exists with insufficient permissions. It should
-            // work!
-            let result = try_file_exists(&no_permissions_dir);
-            assert!(result.is_ok());
-
-            // Change the permissions back, so that it can be cleaned up!
-            let mut permissions = fs::metadata(&no_permissions_dir)
-                .expect("conversion error")
-                .permissions();
-            permissions.set_mode(0o777);
-            fs::set_permissions(&no_permissions_dir, permissions)
-                .expect("conversion error");
-        });
-    }
-
     fn test_try_pwd() {
         with_saved_pwd!({
             // Create the root temp dir.
-            let root = try_create_temp_dir().expect("conversion error");
+            let root = TempDir::try_new().expect("conversion error");
 
-            let new_dir = root.join("test_pwd");
-            fs::create_dir_all(&new_dir).expect("conversion error");
+            let new_dir = root.try_create_subdir("test_pwd").expect("create subdir");
             env::set_current_dir(&new_dir).expect("conversion error");
 
             let pwd = try_pwd().expect("conversion error");
@@ -416,66 +333,22 @@ mod tests {
             // /private/var/...
             // On Windows, strip the `\\?\` extended-length path prefix.
             let new_dir_canonical = strip_extended_length_prefix(
-                new_dir.canonicalize().expect("conversion error"),
+                fs::canonicalize(&new_dir).expect("conversion error"),
             );
             assert_eq!(pwd, new_dir_canonical);
-        });
-    }
-
-    #[cfg(unix)]
-    fn test_try_pwd_errors() {
-        with_saved_pwd!({
-            // Create the root temp dir.
-            let root = try_create_temp_dir().expect("conversion error");
-
-            // Create a directory, change to it, remove all permissions for user.
-            let no_permissions_dir = root.join("no_permissions_dir");
-            fs::create_dir_all(&no_permissions_dir).expect("conversion error");
-            env::set_current_dir(&no_permissions_dir).expect("conversion error");
-            let mut permissions = fs::metadata(&no_permissions_dir)
-                .expect("conversion error")
-                .permissions();
-            permissions.set_mode(0o000);
-            fs::set_permissions(&no_permissions_dir, permissions)
-                .expect("conversion error");
-            assert!(no_permissions_dir.exists());
-
-            // Try to get the pwd with insufficient permissions.
-            // On Linux, getcwd() succeeds because it uses /proc/self/cwd.
-            // On macOS, getcwd() fails with EACCES because it traverses directory
-            // entries.
-            let result = try_pwd();
-            #[cfg(target_os = "linux")]
-            assert!(result.is_ok());
-            #[cfg(target_os = "macos")]
-            assert!(result.is_err());
-
-            // Change the permissions back, so that it can be cleaned up!
-            let mut permissions = fs::metadata(&no_permissions_dir)
-                .expect("conversion error")
-                .permissions();
-            permissions.set_mode(0o777);
-            fs::set_permissions(&no_permissions_dir, permissions)
-                .expect("conversion error");
-
-            // Delete this directory, and try pwd again. It will not longer exist.
-            fs::remove_dir_all(&no_permissions_dir).expect("conversion error");
-            let result = try_pwd();
-            assert!(result.is_err());
-            assert!(matches!(result, Err(FsOpError::DirectoryDoesNotExist(_))));
         });
     }
 
     fn test_try_write() {
         with_saved_pwd!({
             // Create the root temp dir.
-            let root = try_create_temp_dir().expect("conversion error");
+            let root = TempDir::try_new().expect("conversion error");
 
             // Create a new file.
             let content = "Hello, world!";
             let file_name = "test_file.txt";
             try_write_file(&root, file_name, content).expect("conversion error");
-            let file_path = root.join(file_name);
+            let file_path = root.try_join(file_name).expect("valid child");
 
             // Check if the file exists and has the correct content.
             assert!(file_path.exists());
@@ -492,15 +365,17 @@ mod tests {
             use crate::{MkdirOptions::*, try_mkdir};
 
             // Create the root temp dir.
-            let root = try_create_temp_dir().expect("conversion error");
+            let root = TempDir::try_new().expect("conversion error");
 
             // Create a temporary directory.
-            let tmp_root_dir = fs_paths!(with_root: root => "test_create_clean_new_dir");
+            let tmp_root_dir = root
+                .try_join("test_create_clean_new_dir")
+                .expect("valid child");
             try_mkdir(&tmp_root_dir, CreateIntermediateDirectories)
                 .expect("conversion error");
 
             // Create a new directory inside the temporary directory.
-            let new_dir = fs_paths!(with_root: tmp_root_dir => "new_dir");
+            let new_dir = tmp_root_dir.try_join("new_dir").expect("valid child");
             try_mkdir(&new_dir, CreateIntermediateDirectories).expect("conversion error");
             assert!(new_dir.exists());
 
@@ -511,7 +386,7 @@ mod tests {
             assert!(matches!(result, Err(FsOpError::DirectoryAlreadyExists(_))));
 
             // Create a file inside the new directory.
-            let file_path = new_dir.join("test_file.txt");
+            let file_path = new_dir.try_join("test_file.txt").expect("valid child");
             fs::write(&file_path, "test").expect("conversion error");
             assert!(file_path.exists());
 
@@ -526,56 +401,17 @@ mod tests {
         });
     }
 
-    #[cfg(unix)]
-    fn test_try_change_directory_permissions_errors() {
-        with_saved_pwd!({
-            use crate::try_cd;
-
-            // Create the root temp dir.
-            let root = try_create_temp_dir().expect("conversion error");
-
-            // Create a new temporary directory.
-            let new_tmp_dir =
-                fs_paths!(with_root: root => "test_change_dir_permissions_errors");
-            fs::create_dir_all(&new_tmp_dir).expect("conversion error");
-            assert!(new_tmp_dir.exists());
-
-            // Create a directory with no permissions for user.
-            let no_permissions_dir =
-                fs_paths!(with_root: new_tmp_dir => "no_permissions_dir");
-            fs::create_dir_all(&no_permissions_dir).expect("conversion error");
-            let mut permissions = fs::metadata(&no_permissions_dir)
-                .expect("conversion error")
-                .permissions();
-            permissions.set_mode(0o000);
-            fs::set_permissions(&no_permissions_dir, permissions)
-                .expect("conversion error");
-            assert!(no_permissions_dir.exists());
-            // Try to change to a directory with insufficient permissions.
-            let result = try_cd(&no_permissions_dir);
-            assert!(result.is_err());
-            assert!(matches!(result, Err(FsOpError::PermissionDenied(_))));
-
-            // Change the permissions back, so that it can be cleaned up!
-            let mut permissions = fs::metadata(&no_permissions_dir)
-                .expect("conversion error")
-                .permissions();
-            permissions.set_mode(0o777);
-            fs::set_permissions(&no_permissions_dir, permissions)
-                .expect("conversion error");
-        });
-    }
-
     fn test_try_change_directory_happy_path() {
         with_saved_pwd!({
             use crate::try_cd;
 
             // Create the root temp dir.
-            let root = try_create_temp_dir().expect("conversion error");
+            let root = TempDir::try_new().expect("conversion error");
 
             // Create a new temporary directory.
-            let new_tmp_dir = fs_paths!(with_root: root => "test_change_dir_happy_path");
-            fs::create_dir_all(&new_tmp_dir).expect("conversion error");
+            let new_tmp_dir = root
+                .try_create_subdir("test_change_dir_happy_path")
+                .expect("create subdir");
             assert!(new_tmp_dir.exists());
 
             // Change to the temporary directory.
@@ -586,7 +422,7 @@ mod tests {
             assert_eq!(
                 env::current_dir().expect("conversion error"),
                 strip_extended_length_prefix(
-                    new_tmp_dir.canonicalize().expect("conversion error")
+                    fs::canonicalize(&new_tmp_dir).expect("conversion error")
                 )
             );
 
@@ -595,7 +431,7 @@ mod tests {
             assert_eq!(
                 env::current_dir().expect("conversion error"),
                 strip_extended_length_prefix(
-                    root.canonicalize().expect("conversion error")
+                    fs::canonicalize(&root).expect("conversion error")
                 )
             );
         });
@@ -606,17 +442,18 @@ mod tests {
             use crate::try_cd;
 
             // Create the root temp dir.
-            let root = try_create_temp_dir().expect("conversion error");
+            let root = TempDir::try_new().expect("conversion error");
 
             // Create a new temporary directory.
-            let new_tmp_dir =
-                fs_paths!(with_root: root => "test_change_dir_non_existent");
-            fs::create_dir_all(&new_tmp_dir).expect("conversion error");
+            let new_tmp_dir = root
+                .try_create_subdir("test_change_dir_non_existent")
+                .expect("create subdir");
             assert!(new_tmp_dir.exists());
 
             // Try to change to a non-existent directory.
-            let non_existent_dir =
-                fs_paths!(with_root: new_tmp_dir => "non_existent_dir");
+            let non_existent_dir = new_tmp_dir
+                .try_join("non_existent_dir")
+                .expect("valid child");
             let result = try_cd(&non_existent_dir);
             assert!(result.is_err());
             assert!(matches!(result, Err(FsOpError::DirectoryDoesNotExist(_))));
@@ -628,47 +465,232 @@ mod tests {
             assert_eq!(
                 env::current_dir().expect("conversion error"),
                 strip_extended_length_prefix(
-                    root.canonicalize().expect("conversion error")
+                    fs::canonicalize(&root).expect("conversion error")
                 )
             );
         });
     }
 
-    // On Windows, null bytes in paths are handled differently than on Unix.
-    // Windows may truncate the path at the null byte rather than returning
-    // InvalidInput, so this test only applies on Unix.
     #[cfg(unix)]
-    fn test_try_change_directory_invalid_name() {
-        with_saved_pwd!({
-            use crate::try_cd;
+    mod unix_tests {
+        use super::{super::{FsOpError, env, fs, try_directory_exists, try_file_exists,
+                            try_pwd},
+                    strip_extended_length_prefix};
+        use crate::TempDir;
+        use std::os::unix::fs::PermissionsExt;
 
-            // Create the root temp dir.
-            let root = try_create_temp_dir().expect("conversion error");
+        pub(in crate::core::script::fs_path::tests) fn run_all() {
+            test_try_directory_exists_permissions_errors();
+            test_try_file_exists_invalid_name_error();
+            test_try_file_exists_permissions_errors();
+            test_try_pwd_errors();
+            test_try_change_directory_permissions_errors();
+            test_try_change_directory_invalid_name();
+        }
 
-            // Create a new temporary directory.
-            let new_tmp_dir =
-                fs_paths!(with_root: root => "test_change_dir_invalid_name");
-            fs::create_dir_all(&new_tmp_dir).expect("conversion error");
-            assert!(new_tmp_dir.exists());
+        fn test_try_directory_exists_permissions_errors() {
+            with_saved_pwd!({
+                // Create the root temp dir.
+                let root = TempDir::try_new().expect("conversion error");
 
-            // Try to change to a directory with an invalid name.
-            let invalid_name_dir =
-                fs_paths!(with_root: new_tmp_dir => "invalid_name_dir\0");
-            let result = try_cd(&invalid_name_dir);
-            assert!(result.is_err());
-            assert!(matches!(result, Err(FsOpError::InvalidName(_))));
+                // Create a directory, change to it, remove all permissions for user.
+                let no_permissions_dir = root
+                    .try_create_subdir("no_permissions_dir")
+                    .expect("create subdir");
+                let mut permissions = fs::metadata(&no_permissions_dir)
+                    .expect("conversion error")
+                    .permissions();
+                permissions.set_mode(0o000);
+                fs::set_permissions(&no_permissions_dir, permissions)
+                    .expect("conversion error");
+                assert!(no_permissions_dir.exists());
 
-            // Change back to the original directory.
-            try_cd(&root).expect("conversion error");
-            // Canonicalize for comparison (macOS /var -> /private/var symlink).
-            // On Windows, strip the `\\?\` extended-length path prefix.
-            assert_eq!(
-                env::current_dir().expect("conversion error"),
-                strip_extended_length_prefix(
-                    root.canonicalize().expect("conversion error")
-                )
-            );
-        });
+                // Try to check if the directory exists with insufficient permissions. It
+                // should work!
+                let result = try_directory_exists(&no_permissions_dir);
+                assert!(result.is_ok());
+
+                // Change the permissions back, so that it can be cleaned up!
+                let mut permissions = fs::metadata(&no_permissions_dir)
+                    .expect("conversion error")
+                    .permissions();
+                permissions.set_mode(0o777);
+                fs::set_permissions(&no_permissions_dir, permissions)
+                    .expect("conversion error");
+            });
+        }
+
+        // On Windows, null bytes in paths are handled differently than on Unix.
+        // Windows may truncate the path at the null byte rather than returning
+        // InvalidInput, so this test only applies on Unix.
+        fn test_try_file_exists_invalid_name_error() {
+            with_saved_pwd!({
+                // Create the root temp dir.
+                let root = TempDir::try_new().expect("conversion error");
+
+                let new_dir = root
+                    .try_join("test_file_exists_invalid_name_error\0")
+                    .expect("valid child");
+
+                // Try to check if the file exists. It should return an error.
+                let result = try_file_exists(&new_dir);
+                assert!(result.is_err());
+                assert!(matches!(result, Err(FsOpError::InvalidName(_))));
+            });
+        }
+
+        fn test_try_file_exists_permissions_errors() {
+            with_saved_pwd!({
+                // Create the root temp dir.
+                let root = TempDir::try_new().expect("conversion error");
+
+                // Create a directory, change to it, remove all permissions for user.
+                let no_permissions_dir = root
+                    .try_create_subdir("no_permissions_dir")
+                    .expect("create subdir");
+                let mut permissions = fs::metadata(&no_permissions_dir)
+                    .expect("conversion error")
+                    .permissions();
+                permissions.set_mode(0o000);
+                fs::set_permissions(&no_permissions_dir, permissions)
+                    .expect("conversion error");
+                assert!(no_permissions_dir.exists());
+
+                // Try to check if the file exists with insufficient permissions. It
+                // should work!
+                let result = try_file_exists(&no_permissions_dir);
+                assert!(result.is_ok());
+
+                // Change the permissions back, so that it can be cleaned up!
+                let mut permissions = fs::metadata(&no_permissions_dir)
+                    .expect("conversion error")
+                    .permissions();
+                permissions.set_mode(0o777);
+                fs::set_permissions(&no_permissions_dir, permissions)
+                    .expect("conversion error");
+            });
+        }
+
+        fn test_try_pwd_errors() {
+            with_saved_pwd!({
+                // Create the root temp dir.
+                let root = TempDir::try_new().expect("conversion error");
+
+                // Create a directory, change to it, remove all permissions for user.
+                let no_permissions_dir = root
+                    .try_create_subdir("no_permissions_dir")
+                    .expect("create subdir");
+                env::set_current_dir(&no_permissions_dir).expect("conversion error");
+                let mut permissions = fs::metadata(&no_permissions_dir)
+                    .expect("conversion error")
+                    .permissions();
+                permissions.set_mode(0o000);
+                fs::set_permissions(&no_permissions_dir, permissions)
+                    .expect("conversion error");
+                assert!(no_permissions_dir.exists());
+
+                // Try to get the pwd with insufficient permissions.
+                // On Linux, getcwd() succeeds because it uses /proc/self/cwd.
+                // On macOS, getcwd() fails with EACCES because it traverses directory
+                // entries.
+                let result = try_pwd();
+                #[cfg(target_os = "linux")]
+                assert!(result.is_ok());
+                #[cfg(target_os = "macos")]
+                assert!(result.is_err());
+
+                // Change the permissions back, so that it can be cleaned up!
+                let mut permissions = fs::metadata(&no_permissions_dir)
+                    .expect("conversion error")
+                    .permissions();
+                permissions.set_mode(0o777);
+                fs::set_permissions(&no_permissions_dir, permissions)
+                    .expect("conversion error");
+
+                // Delete this directory, and try pwd again. It will not longer exist.
+                fs::remove_dir_all(&no_permissions_dir).expect("conversion error");
+                let result = try_pwd();
+                assert!(result.is_err());
+                assert!(matches!(result, Err(FsOpError::DirectoryDoesNotExist(_))));
+            });
+        }
+
+        fn test_try_change_directory_permissions_errors() {
+            with_saved_pwd!({
+                use crate::try_cd;
+
+                // Create the root temp dir.
+                let root = TempDir::try_new().expect("conversion error");
+
+                // Create a new temporary directory.
+                let new_tmp_dir = root
+                    .try_create_subdir("test_change_dir_permissions_errors")
+                    .expect("create subdir");
+                assert!(new_tmp_dir.exists());
+
+                // Create a directory with no permissions for user.
+                let no_permissions_dir = new_tmp_dir
+                    .try_join("no_permissions_dir")
+                    .expect("valid child");
+                fs::create_dir_all(&no_permissions_dir).expect("conversion error");
+                let mut permissions = fs::metadata(&no_permissions_dir)
+                    .expect("conversion error")
+                    .permissions();
+                permissions.set_mode(0o000);
+                fs::set_permissions(&no_permissions_dir, permissions)
+                    .expect("conversion error");
+                assert!(no_permissions_dir.exists());
+                // Try to change to a directory with insufficient permissions.
+                let result = try_cd(&no_permissions_dir);
+                assert!(result.is_err());
+                assert!(matches!(result, Err(FsOpError::PermissionDenied(_))));
+
+                // Change the permissions back, so that it can be cleaned up!
+                let mut permissions = fs::metadata(&no_permissions_dir)
+                    .expect("conversion error")
+                    .permissions();
+                permissions.set_mode(0o777);
+                fs::set_permissions(&no_permissions_dir, permissions)
+                    .expect("conversion error");
+            });
+        }
+
+        // On Windows, null bytes in paths are handled differently than on Unix.
+        // Windows may truncate the path at the null byte rather than returning
+        // InvalidInput, so this test only applies on Unix.
+        fn test_try_change_directory_invalid_name() {
+            with_saved_pwd!({
+                use crate::try_cd;
+
+                // Create the root temp dir.
+                let root = TempDir::try_new().expect("conversion error");
+
+                // Create a new temporary directory.
+                let new_tmp_dir = root
+                    .try_create_subdir("test_change_dir_invalid_name")
+                    .expect("create subdir");
+                assert!(new_tmp_dir.exists());
+
+                // Try to change to a directory with an invalid name.
+                let invalid_name_dir = new_tmp_dir
+                    .try_join("invalid_name_dir\0")
+                    .expect("valid child");
+                let result = try_cd(&invalid_name_dir);
+                assert!(result.is_err());
+                assert!(matches!(result, Err(FsOpError::InvalidName(_))));
+
+                // Change back to the original directory.
+                try_cd(&root).expect("conversion error");
+                // Canonicalize for comparison (macOS /var -> /private/var symlink).
+                // On Windows, strip the `\\?\` extended-length path prefix.
+                assert_eq!(
+                    env::current_dir().expect("conversion error"),
+                    strip_extended_length_prefix(
+                        fs::canonicalize(&root).expect("conversion error")
+                    )
+                );
+            });
+        }
     }
 
     /// This function runs all the tests that change the current working directory
@@ -683,27 +705,15 @@ mod tests {
         // Run each test in its own function with with_saved_pwd! to ensure the
         // current working directory is restored after each test.
         test_try_directory_exists_not_found_error();
-        #[cfg(unix)]
-        test_try_directory_exists_permissions_errors();
         test_try_file_exists();
-        #[cfg(unix)]
-        test_try_file_exists_invalid_name_error();
-        #[cfg(unix)]
-        test_try_file_exists_permissions_errors();
         test_try_pwd();
-        #[cfg(unix)]
-        test_try_pwd_errors();
         test_try_write();
         test_try_mkdir();
-        #[cfg(unix)]
-        test_try_change_directory_permissions_errors();
         test_try_change_directory_happy_path();
         test_try_change_directory_non_existent();
         #[cfg(unix)]
-        test_try_change_directory_invalid_name();
+        unix_tests::run_all();
     }
-
-    use crate::generate_isolated_process_test;
 
     generate_isolated_process_test!(
         /// This test function runs all the tests that change the current working
@@ -730,7 +740,7 @@ mod tests {
 
     fn controller_fn(output: std::process::Output) {
         // Check if the child process exited successfully or if there's a panic message in
-        // stderr
+        // stderr.
         let stderr = String::from_utf8_lossy(&output.stderr).to_string();
 
         if !output.status.success()

@@ -1,4 +1,4 @@
-# Claude Code & Antigravity Instructions for r3bl-rust-analyzer-mcp-server
+# Agent Instructions for r3bl-rust-analyzer-mcp-server
 
 This crate provides the `rust-analyzer-mcp-server` MCP binary for the R3BL workspace.
 After making code changes, you **must** reinstall the binary for the changes to take effect in your AI agents / MCP clients.

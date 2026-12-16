@@ -1,6 +1,6 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use crate::core::script::env_source::diff::EnvDiffChunk;
+use super::super::diff::EnvDiffChunk;
 
 /// Formats environment diff chunks into PowerShell commands.
 ///
@@ -16,7 +16,7 @@ use crate::core::script::env_source::diff::EnvDiffChunk;
 /// In [PowerShell], output can be evaluated via `Invoke-Expression`:
 ///
 /// ```powershell
-/// env-source -i script.bat -o powershell | Invoke-Expression
+/// env-source --input-file script.bat --output-format powershell | Invoke-Expression
 /// ```
 ///
 /// [PowerShell]: https://learn.microsoft.com/powershell/

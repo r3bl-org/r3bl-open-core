@@ -1,109 +1,130 @@
 ---
 name: fix-issue
 description:
-  Guidelines for deeply exploring the problem space first and designing the best solution
-  before implementing.
+    Guidelines for deeply exploring the problem space first and writing a lean, high-level
+    directional task plan before implementing.
 ---
 
-# Issue Fix Workflow: Deep Exploration and Design
+<!-- R3BL-MANAGED-SKILL: Canonical source in r3bl-vscode-extensions -->
+
+# Issue Fix Workflow
 
 This skill codifies the "slow and steady" approach to solving non-trivial issues or adding
-features. It enforces exploring the problem space, considering alternative designs, and
-formalizing the design before writing any implementation code.
+features: explore the problem space deeply, align on architectural direction, and write a
+lean directional task plan before touching source code.
 
 ## When to Use
 
 Use this skill whenever you are:
 
 - Creating a new task file for a non-trivial issue or feature.
-- Asked by the user to "explore first", "design first", or "write a design doc".
+- Asked by the user to "explore first", "design first", or "plan a task".
 - Working on complex or architectural changes that span multiple components.
 
-## The Design-First Workflow
+## The Directional Plan Workflow
 
-The workflow consists of four distinct steps:
+The workflow consists of four distinct stages:
 
 ```
 ┌───────────────────┐      ┌───────────────────┐      ┌───────────────────┐      ┌───────────────────┐
-│ 1. Deep Research  │ ───► │  2. Design Doc    │ ───► │  3. User Review   │ ───► │ 4. Implementation │
-│ (No Code Written) │      │  (Task MD File)   │      │   & Approval      │      │ (Iterative Step)  │
+│ 1. Deep Research  │ ───► │ 2. Directional    │ ───► │  3. User Review   │ ───► │ 4. Iterative      │
+│ (No Code Written) │      │    Task Plan      │      │   & Approval      │      │    Implementation │
 └───────────────────┘      └───────────────────┘      └───────────────────┘      └───────────────────┘
 ```
 
-### Step 1: Deep Research (No Code Written)
+### Step 1: Deep Research
 
-Before proposing any changes or writing a task file, gather context on the problem space:
+Before proposing changes or writing a task file, gather grounded context from the real
+codebase:
 
 1. Read the issue description (e.g., via `gh issue view <id>`).
-2. Search the codebase to locate all relevant files, traits, types, and usages.
-3. Understand the control flow, thread boundaries, and lifecycle constraints.
-4. Do NOT write or modify any source code or run `cargo check` during this step.
+2. Search the codebase to locate relevant crates, modules, types, and call paths.
+3. Understand control flow, thread/lock boundaries, and lifecycle constraints.
+4. Evaluate candidate directions. When multiple viable approaches or trade-offs exist,
+   discuss them concisely with the user in chat to align on direction instead of dumping
+   lengthy essays into the task file.
+5. Do NOT write or modify any source code or run `cargo check` during this step.
 
-### Step 2: Design Doc (Task File Creation)
+### Step 2: Directional Task Plan
 
-Create the task file under `task/issue-<id>-fix.md` or `task/<name>.md`. 
-Create a new git branch for this task, push it, and open a Draft PR using `gh pr create --draft --fill` to track the work.
+Create the task file under `task/task_issue_<id>_fix.md` or `task/task_<snake_case>.md`
+(do NOT add a `mktoc` / `doctoc` table of contents; format with
+`prettier --write <file>`). Create a new git branch for this task, push it, and open a
+Draft PR using `gh pr create --draft --fill` to track the work.
 
-> [!TIP]
-> If creating a linked git worktree for the task, always use relative paths (or set `git config --global worktree.useRelativePaths true`) so the worktree remains portable across remote fleet machines (Linux and macOS):
+> [!TIP] If creating a linked git worktree for the task, always use relative paths (or set
+> `git config --global worktree.useRelativePaths true`) so the worktree remains portable
+> across remote fleet machines (Linux and macOS):
+>
 > ```bash
 > git worktree add --relative ../roc-<name> <branch_name>
 > ```
 
-Instead of a simple todo list, format this task file as a **Design Document** with the following sections:
+**Directional Integrity Over Unverified Conjecture:** Because no code has been compiled or
+tested yet, low-level details written upfront are unverified conjecture that quickly
+decays into stale noise. Treat the task file as a **compass, not pre-written code**: lock
+in the destination, architectural boundaries, invariants, and phase sequence, and leave
+exact signatures and code details to be discovered and verified during implementation.
+
+Make the first line plain text (`Task: <Short Name>`, NOT a `#` Heading 1) so `#` (`H1`)
+through `######` (`H6`) remain available for body sections (`# Overview`,
+`# Direction & Guardrails`, `# Implementation Plan`, and `## Phase 1: ...`). Keep all
+headings short and meaningful (2-5 words), placing extra detail into the first sentence
+immediately following the heading:
 
 #### 1. Overview
 
-- Clear statement of the goal.
-- Context and reference to GitHub issues or PRs.
+- Clear statement of the destination (goal and observable success criteria).
+- Context, issue/PR links, and concise root-cause summary when fixing a bug.
 
-#### 2. Problem Space & Constraints
+#### 2. Direction & Guardrails
 
-- Detailed analysis of the current code.
-- Specific limitations of the existing design.
-- Architectural and safety constraints (e.g., thread safety, locks, lifetimes, platform
-  compatibility).
+- Chosen architectural direction and why it fits existing codebase patterns.
+- Ownership boundaries (which crate or module owns which responsibility).
+- Invariants and constraints (e.g., thread/lock safety, bounds safety, zero-allocation hot
+  paths, platform compatibility).
+- Explicit non-goals or rejected traps (1 to 2 lines when non-obvious; avoid multi-page
+  alternative write-ups).
+- Candidate modules or file areas expected to participate.
+- Compact visual diagram only when data flow or ownership is non-obvious (use ASCII or
+  Unicode box-drawing art, never Mermaid).
+- **What to omit**: Do NOT include unverified Rust code blocks, speculative struct/trait
+  definitions, guessed function signatures or trait bounds, or line-by-line edit scripts.
 
-#### 3. Design Alternatives
+#### 3. Implementation Plan
 
-Present at least two (ideally three) alternative approaches. For each alternative, detail:
+Flat `[ ]` checklists grouped under concise `## Phase N: <Short Name>` headers, ordered by
+dependency:
 
-- **How it works**: High-level explanation of the API and structural changes.
-- **Pros**: Benefits of this approach.
-- **Cons**: Drawbacks, complexity, or limitations.
-- **Assessment**: Feasibility, effort, and alignment with the project's design philosophy.
+- Prefer one concise directional line per step describing the milestone outcome.
+- Every phase MUST end with a **Mandatory manual review** checkbox list (populated and
+  updated with actual modified file paths as each phase is implemented).
 
-#### 4. Proposed Design
+### Step 3: Review & Approval
 
-- Which alternative was chosen and why.
-- Exact Rust API signatures, type changes, struct definitions, and target file paths so implementation steps can be executed deterministically.
-- Visual diagram (if applicable, using ASCII or `flowchart LR` Mermaid).
-- Threading, lock, and lifecycle impact analysis.
+Present the newly created task file to the user:
 
-#### 5. Implementation Plan
-
-The very last section containing flat checklists grouped under phase headers.
-
-- Phase 1: Preparation / API Refactoring
-- Phase 2: Core Implementation
-- Phase 3: Integration & Testing
-- Every phase MUST end with a **Mandatory manual review** checkbox list for modified
-  files.
-
-### Step 3: User Review & Approval
-
-Present the newly created task file to the user.
-
-- Highlight the design alternatives and the proposed design.
+- Highlight the chosen direction, key guardrails, and phase milestones.
 - Ask for feedback and wait for explicit approval before proceeding to implementation.
 
 ### Step 4: Iterative Implementation
 
-Only after the design doc is approved, load the task (ideally in a fresh or `/compact`-ed context if Step 1 read many unrelated files) and begin implementation step-by-step:
+Only after the task plan is approved, load the task (ideally in a fresh or `/compact`-ed
+context if Step 1 read many unrelated files) and execute phase-by-phase:
 
-- Verify each step with `./check.fish --check` (which runs `cargo check -q --message-format=short`) and pause for manual reviews frequently.
+- Fill in concrete details progressively as the compiler and codebase prove them out: keep
+  step notes brief, update the phase's **Mandatory manual review** list with exact touched
+  files, and put real code and API docs in `.rs` files and rustdoc rather than bloating
+  `task/*.md`.
+- If implementation uncovers a constraint that changes the agreed direction, pause and
+  realign with the user before pivoting.
+- Verify each step with the workspace's fast check command from `AGENTS.md` (e.g.,
+  `./check.fish --quick` in Rust workspaces or `npm run compile` in TypeScript workspaces)
+  and pause for manual reviews at each milestone.
 
 ### Step 5: Merge & Complete
 
 Once the implementation is fully tested and manually reviewed:
-- Remind the user to run the `/merge-pr` slash command to push the final code and merge the existing Pull Request into `main`.
+
+- Remind the user to run the `/merge-pr` slash command to push the final code and merge
+  the existing Pull Request into `main`.

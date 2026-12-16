@@ -3,19 +3,18 @@
 use super::{EditorBufferConfig, SelectionContainer, history::EditorHistory,
             render_cache::RenderCache};
 use crate::{CCaret, CCol, CHeight, CPos, CRow, CWidth, CursorPositionBoundsStatus,
-            DEBUG_TUI_COPY_PASTE, DEBUG_TUI_MOD, DEFAULT_SYN_HI_FILE_EXT, DocSeg,
+            DEBUG_CLIPBOARD, DEBUG_TUI, DEFAULT_SYN_HI_FILE_EXT, DocSeg,
             EditorBufferMutWithDrop, GapBufferLine, GetMemSize, InlineString,
             MemoizedMemorySize, MemorySize, NumericValue, TinyInlineString, VPCaret,
             VPSize, Viewport, ZeroCopyGapBuffer, format_as_kibibytes_with_commas,
-            glyphs, inline_string, locate_col, ok,
+            glyphs, locate_col,
             validate_buffer_mut::EditorBufferMutNoDrop, vp_caret, vp_col, vp_pos,
-            vp_row, with_mut};
-use std::fmt::{Debug, Display, Formatter};
+            vp_row};
+use std::{fmt::{Debug, Display, Formatter},
+          path::Path};
 
 /// Stores the data for a single editor buffer using [`ZeroCopyGapBuffer`] for efficient
-/// text storage.
-///
-/// Please do not construct this struct directly and use [`new_empty`] instead.
+/// text storage. Construct via [`new_empty`].
 ///
 /// As of 2025, [`EditorBuffer`] uses [`ZeroCopyGapBuffer`] directly as a concrete type
 /// for efficient content storage with zero-copy access. Prior to that it was using an
@@ -258,7 +257,7 @@ pub struct EditorBuffer {
 /// [`CRow`]: crate::CRow
 /// [`find_syntax_by_extension`]: syntect::parsing::SyntaxSet::find_syntax_by_extension
 /// [`FlexBox`]: crate::tui::FlexBox
-/// [`gc_string`]: mod@crate::graphemes::gc_string
+/// [`gc_string`]: mod@crate::core::graphemes::gc_string
 /// [`GCStringOwned`]: crate::graphemes::GCStringOwned
 /// [`grapheme`]: https://unicode.org/reports/tr29/
 /// [`graphemes_module`]: crate::graphemes
@@ -339,7 +338,7 @@ mod construct {
                 ..Default::default()
             };
 
-            DEBUG_TUI_MOD.then(|| {
+            DEBUG_TUI.then(|| {
                 // % is Display, ? is Debug.
                 tracing::info!(
                     message = %inline_string!("Construct EditorBuffer {ch}", ch = glyphs::CONSTRUCT_GLYPH),
@@ -372,7 +371,7 @@ mod versions {
             let content_copy = self.content.clone();
             self.history.add(content_copy);
 
-            DEBUG_TUI_COPY_PASTE.then(|| {
+            DEBUG_CLIPBOARD.then(|| {
                 // % is Display, ? is Debug.
                 tracing::debug!(
                     message = "🍎🍎🍎 add_content_to_undo_stack buffer",
@@ -395,7 +394,7 @@ mod versions {
                 self.content = content;
             }
 
-            DEBUG_TUI_COPY_PASTE.then(|| {
+            DEBUG_CLIPBOARD.then(|| {
                 // % is Display, ? is Debug.
                 tracing::debug!(
                     message = "🍎🍎🍎 undo buffer",
@@ -418,7 +417,7 @@ mod versions {
                 self.content = content;
             }
 
-            DEBUG_TUI_COPY_PASTE.then(|| {
+            DEBUG_CLIPBOARD.then(|| {
                 // % is Display, ? is Debug.
                 tracing::debug!(message = "🍎🍎🍎 redo buffer",
                     buffer = ?self
@@ -941,15 +940,11 @@ mod impl_display {
 
             // Format editor identifier: extract filename from path for named buffers,
             // or use placeholder for new/unnamed buffers.
-            match self.content.maybe_file_path.as_ref() {
-                Some(path) => {
-                    let file_name = path.rsplit('/').next().unwrap_or("<unnamed>");
-                    write!(f, "editor:{file_name}.{ext}:L{line}:C{col}")?;
-                }
-                None => {
-                    write!(f, "editor:<new-buffer>.{ext}:L{line}:C{col}")?;
-                }
-            }
+            let file_name = match self.content.maybe_file_path.as_deref() {
+                Some(path) => path_file_name_str(path).unwrap_or("<unnamed>"),
+                None => "<new-buffer>",
+            };
+            write!(f, "editor:{file_name}.{ext}:L{line}:C{col}")?;
 
             // Add selection info if present.
             if has_selection {
@@ -963,6 +958,8 @@ mod impl_display {
             ok!()
         }
     }
+
+    fn path_file_name_str(path: &str) -> Option<&str> { Path::new(path).file_name()?.to_str() }
 }
 
 mod impl_debug {
@@ -1016,8 +1013,7 @@ mod impl_debug {
 mod tests {
     use super::*;
     use crate::{CPos, EditorEngine, FileExtensionToken, FilePathToken, RingBuffer,
-                assert_eq2, c_caret, c_col, c_height, c_len, c_row, c_width, vp_caret,
-                vp_pos};
+                c_caret, c_col, c_height, c_len, c_row, c_width, vp_caret, vp_pos};
 
     #[test]
     fn test_cache_invalidated_on_get_mut() {
@@ -1377,6 +1373,14 @@ mod tests {
         );
         let display_str = format!("{buffer}");
         assert!(display_str.starts_with("editor:lib.rs.rs:L1:C1[lines=1, size="));
+
+        // Named buffer whose path has no terminal filename falls back to `<unnamed>`.
+        let unnamed_path_buffer =
+            EditorBuffer::new_empty(FileExtensionToken("txt") + FilePathToken(""));
+        let display_str_unnamed = format!("{unnamed_path_buffer}");
+        assert!(
+            display_str_unnamed.starts_with("editor:<unnamed>.txt:L1:C1[lines=1, size=")
+        );
 
         // Display output with selection.
         let engine = EditorEngine::default();

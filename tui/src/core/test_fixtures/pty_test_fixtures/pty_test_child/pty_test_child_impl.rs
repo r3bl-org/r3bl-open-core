@@ -2,7 +2,7 @@
 
 use super::buf_read_ext::BufReadExt;
 use crate::{ControlledChild, ControlledChildTerminationHandle, ControllerWriter, EIO,
-            GLYPH_CONTROLLED, GLYPH_SUCCESS, GLYPH_WARNING, PtyPair, ReadLinesResult, ok};
+            GLYPH_CONTROLLED, GLYPH_SUCCESS, GLYPH_WARNING, PtyPair, ReadLinesResult};
 use std::io::{BufRead, BufReader, Read};
 
 /// Wraps [`ControlledChild`] to prevent the [`PTY`] buffer deadlock that occurs when the
@@ -117,7 +117,7 @@ impl PtyTestChild {
     ///
     /// 1. **Drop `pty_pair`**: closes the parent's controller [`fd`]. The `buf_reader`'s
     ///    cloned controller [`fd`] remains valid. The controlled [`fd`] must already be
-    ///    closed by the caller (via [`PtyPair::open_and_spawn()`]) before the
+    ///    closed by the caller (via [`PtyPair::try_open_and_spawn()`]) before the
     ///    controller's reading phase begins; that ensures [`EIO`] (or [`EOF`] on some
     ///    platforms) arrives when the child process exits rather than only when
     ///    [`Self::drain_and_wait()`] is reached.
@@ -144,26 +144,39 @@ impl PtyTestChild {
     /// loop below). Any code that reads from a [`PTY`] controller must handle both to be
     /// cross-platform correct.
     ///
+    /// # Platform behavior: Windows [`ConPTY`] ordering
+    ///
+    /// On Windows, dropping [`PtyPair`] calls Win32 `ClosePseudoConsole()`, which
+    /// immediately sends `CTRL_CLOSE_EVENT` and forcibly terminates any still-exiting
+    /// child attached to that console with `STATUS_CONTROL_C_EXIT` (`0xC000_013A`).
+    /// Conversely, `conhost.exe` keeps the output pipe open until `ClosePseudoConsole()`
+    /// runs, so draining sequentially before waiting would block. On Windows, this method
+    /// therefore spawns a scoped background thread to drain `buf_reader` concurrently,
+    /// calls [`child.wait()`] **first** to capture the child's real exit code, and only
+    /// **then** drops `pty_pair` so the drain thread receives [`EOF`] and joins cleanly.
+    ///
     /// # Arguments
     ///
     /// - `buf_reader` - The buffered reader wrapping a cloned controller reader. Must be
     ///   the same reader used during the test's reading phase (so buffered data is
     ///   consumed).
     /// - `pty_pair` - The [`PTY`] pair to drop. The controlled side should already have
-    ///   been closed via [`PtyPair::open_and_spawn()`] before the controller's reading
-    ///   phase started.
+    ///   been closed via [`PtyPair::try_open_and_spawn()`] before the controller's
+    ///   reading phase started.
     ///
     /// # Panics
     ///
     /// Panics if [`child.wait()`] fails.
     ///
     /// [`child.wait()`]: portable_pty::Child::wait
+    /// [`ConPTY`]:
+    ///     https://learn.microsoft.com/en-us/windows/console/creating-a-pseudoconsole-session
     /// [`ControlledChild::wait()`]: portable_pty::Child::wait
     /// [`EIO`]: https://manpages.debian.org/errno.3
     /// [`EOF`]: https://en.wikipedia.org/wiki/End-of-file
     /// [`fd`]: https://manpages.debian.org/open.2
-    /// [`PTY`]: crate::core::pty::pty_engine::pty_pair#what-is-a-pty
-    /// [`PtyPair::open_and_spawn()`]: crate::PtyPair::open_and_spawn
+    /// [`PTY`]: crate::PtyPair#pty-primer
+    /// [`PtyPair::try_open_and_spawn()`]: crate::PtyPair::try_open_and_spawn
     /// [`PtyPair`]: crate::PtyPair
     /// [`read()`]: https://manpages.debian.org/read.2
     /// [`std::process::exit(0)`]: std::process::exit
@@ -171,51 +184,60 @@ impl PtyTestChild {
     /// [`stdio`]: std::io
     /// [Two Types of Deadlocks]: crate::PtyPair#two-types-of-pty-deadlocks
     #[allow(clippy::needless_continue)]
-    pub fn drain_and_wait<R: Read>(
+    pub fn drain_and_wait<R: Read + Send>(
         mut self,
-        mut buf_reader: BufReader<R>,
+        buf_reader: BufReader<R>,
         pty_pair: PtyPair,
     ) -> u32 {
-        // Step 1: Drop pty_pair to release the controller side's main handle. The
-        // parent's copy of the controlled fd is already closed (via
-        // PtyPair::open_and_spawn), which is the primary resource leak deadlock
-        // safeguard. Dropping the pair here ensures the parent is in a clean state where
-        // only the buf_reader (a clone) is actively reading.
-        drop(pty_pair);
+        #[cfg(target_os = "windows")]
+        {
+            self.drain_and_wait_windows(buf_reader, pty_pair)
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            let mut buf_reader = buf_reader;
 
-        // Step 2: Drain buf_reader until EIO or EOF. This prevents the termination
-        // deadlock where the child's exit() flush blocks on a full PTY buffer. Once the
-        // child process's own copies of the controlled fd close, the controller receives
-        // EIO on Linux (or EOF on some platforms) here.
-        let mut discard_buf = [0u8; 1024];
-        loop {
-            match buf_reader.read(&mut discard_buf) {
-                Ok(0) => break,    // EOF — some platforms signal closure this way.
-                Ok(_) => continue, // Discard remaining output.
-                Err(e) => {
-                    // EIO (errno 5) is how Linux signals that the controlled side closed.
-                    // See:
-                    // https://unix.stackexchange.com/questions/538198/why-blocking-read-on-a-pty-returns-when-process-on-the-other-end-dies
-                    if e.raw_os_error() == Some(EIO) {
+            // Step 1: Drop pty_pair to release the controller side's main handle. The
+            // parent's copy of the controlled fd is already closed (via
+            // PtyPair::try_open_and_spawn), which is the primary resource leak deadlock
+            // safeguard. Dropping the pair here ensures the parent is in a clean state
+            // where only the buf_reader (a clone) is actively reading.
+            drop(pty_pair);
+
+            // Step 2: Drain buf_reader until EIO or EOF. This prevents the termination
+            // deadlock where the child's exit() flush blocks on a full PTY buffer. Once
+            // the child process's own copies of the controlled fd close, the controller
+            // receives EIO on Linux (or EOF on some platforms) here.
+            let mut discard_buf = [0u8; 1024];
+            loop {
+                match buf_reader.read(&mut discard_buf) {
+                    Ok(0) => break,    // EOF — some platforms signal closure this way.
+                    Ok(_) => continue, // Discard remaining output.
+                    Err(e) => {
+                        // EIO (errno 5) is how Linux signals that the controlled side
+                        // closed. See:
+                        // https://unix.stackexchange.com/questions/538198/why-blocking-read-on-a-pty-returns-when-process-on-the-other-end-dies
+                        if e.raw_os_error() == Some(EIO) {
+                            break;
+                        }
+                        // Other errors are unexpected but not fatal — the child may have
+                        // already exited.
+                        eprintln!("drain_and_wait: read error during drain: {e}");
                         break;
                     }
-                    // Other errors are unexpected but not fatal — the child may have
-                    // already exited.
-                    eprintln!("drain_and_wait: read error during drain: {e}");
-                    break;
                 }
             }
-        }
 
-        // Step 3: Reap the child process. It has already exited, so this returns
-        // immediately.
-        match self.child.wait() {
-            Ok(status) => {
-                eprintln!("{GLYPH_SUCCESS} drain_and_wait: child exited: {status:?}");
-                status.exit_code()
-            }
-            Err(e) => {
-                panic!("drain_and_wait: failed to wait for child: {e}");
+            // Step 3: Reap the child process. It has already exited, so this returns
+            // immediately.
+            match self.child.wait() {
+                Ok(status) => {
+                    eprintln!("{GLYPH_SUCCESS} drain_and_wait: child exited: {status:?}");
+                    status.exit_code()
+                }
+                Err(e) => {
+                    panic!("drain_and_wait: failed to wait for child: {e}");
+                }
             }
         }
     }
@@ -237,7 +259,7 @@ impl PtyTestChild {
     ///
     /// [`EIO`]: https://manpages.debian.org/errno.3
     /// [`EOF`]: https://en.wikipedia.org/wiki/End-of-file
-    /// [`PTY`]: crate::core::pty::pty_engine::pty_pair#what-is-a-pty
+    /// [`PTY`]: crate::PtyPair#pty-primer
     pub fn wait_for_ready<R: BufRead>(
         &self,
         reader: &mut R,
@@ -310,7 +332,7 @@ impl PtyTestChild {
     /// Panics on [`EOF`] or I/O read errors.
     ///
     /// [`EOF`]: https://en.wikipedia.org/wiki/End-of-file
-    /// [`PTY`]: crate::core::pty::pty_engine::pty_pair#what-is-a-pty
+    /// [`PTY`]: crate::PtyPair#pty-primer
     /// [`stderr`]: std::io::stderr
     /// [`stdout`]: std::io::stdout
     pub fn read_line_state<R: BufRead>(
@@ -518,6 +540,7 @@ impl PtyTestChild {
     /// [`portable_pty`]: portable_pty
     /// [`PTY`]: https://en.wikipedia.org/wiki/Pseudoterminal
     /// [`PtyTestWatchdog`]: crate::PtyTestWatchdog
+    // XMARK: BUG workaround for upstream portable-pty (wezterm) crate problems.
     #[cfg(target_os = "windows")]
     fn get_writer_windows<R: Read>(
         &self,
@@ -574,6 +597,65 @@ impl PtyTestChild {
         }
 
         Box::new(writer)
+    }
+
+    /// Windows [`ConPTY`] implementation of [`Self::drain_and_wait()`].
+    ///
+    /// Spawns a scoped drain thread so a full [`ConPTY`] output pipe cannot block the
+    /// child's exit flush, waits for the child process to finish exiting **before**
+    /// dropping `pty_pair` (so Win32 `ClosePseudoConsole()` never kills a still-exiting
+    /// child with `STATUS_CONTROL_C_EXIT` / `0xC000_013A`), and then drops `pty_pair` so
+    /// `conhost.exe` closes the output pipe and the drain thread exits on [`EOF`].
+    ///
+    /// [`ConPTY`]:
+    ///     https://learn.microsoft.com/en-us/windows/console/creating-a-pseudoconsole-session
+    /// [`EOF`]: https://en.wikipedia.org/wiki/End-of-file
+    #[cfg(target_os = "windows")]
+    #[allow(clippy::needless_continue)]
+    fn drain_and_wait_windows<R: Read + Send>(
+        mut self,
+        mut buf_reader: BufReader<R>,
+        pty_pair: PtyPair,
+    ) -> u32 {
+        std::thread::scope(|scope| {
+            let _drain_handle = scope.spawn(move || {
+                let mut discard_buf = [0u8; 1024];
+                loop {
+                    match buf_reader.read(&mut discard_buf) {
+                        Ok(0) => break,
+                        Ok(_) => continue,
+                        Err(e) => {
+                            if e.raw_os_error() == Some(EIO)
+                                || e.kind() == std::io::ErrorKind::BrokenPipe
+                            {
+                                break;
+                            }
+                            eprintln!("drain_and_wait: read error during drain: {e}");
+                            break;
+                        }
+                    }
+                }
+            });
+
+            // Wait for the child to exit cleanly before closing the pseudo-console.
+            // If wait() panics, `pty_pair` is still dropped during unwind before
+            // `std::thread::scope` joins the drain thread, preventing deadlocks.
+            let exit_code = match self.child.wait() {
+                Ok(status) => {
+                    eprintln!("{GLYPH_SUCCESS} drain_and_wait: child exited: {status:?}");
+                    status.exit_code()
+                }
+                Err(e) => {
+                    panic!("drain_and_wait: failed to wait for child: {e}");
+                }
+            };
+
+            // Closing the pseudo-console now signals conhost to close the output pipe
+            // write end, unblocking the drain thread so the scope joins cleanly.
+            drop(pty_pair);
+
+            exit_code
+        })
     }
 
     /// Polls the child process handle without blocking to check if it has exited.

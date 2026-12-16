@@ -253,7 +253,7 @@ mod tests {
         }
     }
 
-    // RAII guard for test cleanup
+    // An RAII drop guard for test cleanup.
     impl Drop for ColorSupportOverride {
         fn drop(&mut self) {
             global_color_support::clear_override();

@@ -20,20 +20,16 @@ use std::collections::VecDeque;
 /// # Example Usage
 ///
 /// ```no_run
-/// use r3bl_tui::{readline_async::ReadlineAsyncContext, IntoErr, ReadlineEvent,
-///     TuiAvailability, ok};
+/// use r3bl_tui::{readline_async::ReadlineAsyncContext, ReadlineEvent, ok};
 ///
 /// #[tokio::main]
 /// async fn main() -> miette::Result<()> {
 ///     // 1. Initialize the async readline context.
-///     let mut ctx = match ReadlineAsyncContext::try_new(Some("> "), None).await {
-///         TuiAvailability::Available(ctx) => ctx,
-///         it => return it.into_err(),
-///     };
+///     let mut ctx = ReadlineAsyncContext::try_new(Some("> "), None).await?;
 ///
 ///     // 2. Read lines in an event loop.
 ///     loop {
-///         match ctx.read_line().await? {
+///         match ctx.try_read_line().await? {
 ///             ReadlineEvent::Line(line) => {
 ///                 if line == "exit" {
 ///                     break;
@@ -48,7 +44,7 @@ use std::collections::VecDeque;
 ///         }
 ///     }
 ///
-///     ctx.request_shutdown(None).await?;
+///     ctx.try_request_shutdown(None).await?;
 ///     ctx.await_shutdown().await;
 ///     ok!()
 /// }
@@ -72,19 +68,19 @@ pub struct History {
 }
 
 impl Default for History {
-    fn default() -> Self {
+    fn default() -> Self { Self::new() }
+}
+
+impl History {
+    /// Creates a new, empty [`History`] instance with the default max size.
+    #[must_use]
+    pub fn new() -> Self {
         Self {
             entries: VecDeque::default(),
             max_size: HISTORY_SIZE_MAX,
             current_position: Option::default(),
         }
     }
-}
-
-impl History {
-    /// Creates a new, empty [`History`] instance with the default max size.
-    #[must_use]
-    pub fn new() -> Self { Self::default() }
 
     /// Updates the maximum history capacity and truncates older entries if necessary.
     pub fn set_max_size(&mut self, max_size: usize) {
@@ -195,8 +191,8 @@ mod tests {
 
         history.update(Some("test3".into()));
         assert_eq!(history.entries.len(), 2);
-        assert!(history.entries.contains(&"test2".to_string()));
-        assert!(history.entries.contains(&"test3".to_string()));
+        assert!(history.entries.iter().any(|it| it == "test2"));
+        assert!(history.entries.iter().any(|it| it == "test3"));
     }
 
     // Write tests for search_next and search_previous.
