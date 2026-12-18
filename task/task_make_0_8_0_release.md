@@ -108,8 +108,8 @@ release `r3bl_tui = "0.8.0"`.
       [task_feature_docs_and_real_testing_in_roc_0_8_0.md](task_feature_docs_and_real_testing_in_roc_0_8_0.md).
     - **Incredible Documentation**: Research-backed (RFC 1824, 91% practitioner adoption),
       executable doctests, `--document-private-items`, our lossless CST
-      `cargo-rustdoc-fmt` formatter, Pedagogical Links for Inclusivity, mirrored terminal
-      specs (`docs/specs/`), and `lychee` link verification.
+      `cargo-rustdoc-fmt` formatter, Pedagogical Links for Inclusivity, and `lychee` link
+      verification.
     - **Incredible Real-Code Testing**: 4,000+ tests running real production code against
       real OS primitives across Linux, macOS, and Windows (real kernel PTYs, hermetic
       subprocess isolation via `HermeticExecContext`, real TCP loopback HTTP via
@@ -127,7 +127,7 @@ published sequentially:
 | `r3bl_tui`                      | `tui/`                      | **`0.8.0`**    | `0.7.8`         | Library                              | None (Core library)          |
 | `r3bl-build-infra`              | `build-infra/`              | **`0.0.6`**    | `0.0.5`         | Binary (`cargo-rustdoc-fmt`)         | `r3bl_tui = "0.8.0"`         |
 | `r3bl-cmdr`                     | `cmdr/`                     | **`0.0.27`**   | `0.0.26`        | Binary (`giti`, `edi`, `env-source`) | `r3bl_tui = "0.8.0"`         |
-| `r3bl-rust-analyzer-mcp-server` | `rust-analyzer-mcp-server/` | **`1.1.5`**    | `1.1.4`         | Binary (MCP server)                  | `r3bl_tui = "0.8.0"`         |
+| `r3bl-rust-analyzer-mcp-server` | `rust-analyzer-mcp-server/` | **`1.2.0`**    | `1.1.4`         | Binary (MCP server)                  | `r3bl_tui = "0.8.0"`         |
 | `r3bl_analytics_schema`         | `analytics_schema/`         | `0.0.3`        | `0.0.3`         | Library                              | Unchanged (Stable schema)    |
 
 ### Release Notes Architecture (`docs/release-notes/<crate>/`)
@@ -176,7 +176,7 @@ Step 1: Publish r3bl_tui v0.8.0 (must be live on crates.io first)
            │
            ├───────────────────────────┼───────────────────────────┐
            ▼                           ▼                           ▼
-Step 2: r3bl-build-infra v0.0.6   Step 3: r3bl-cmdr v0.0.27   Step 4: r3bl-rust-analyzer-mcp-server v1.1.5
+Step 2: r3bl-build-infra v0.0.6   Step 3: r3bl-cmdr v0.0.27   Step 4: r3bl-rust-analyzer-mcp-server v1.2.0
 ```
 
 ## 3. Step-by-Step Implementation Plan
@@ -197,7 +197,7 @@ Step 2: r3bl-build-infra v0.0.6   Step 3: r3bl-cmdr v0.0.27   Step 4: r3bl-rust-
 │ Phase 5: Release r3bl_tui v0.8.0                       │
 │ Phase 6: Release r3bl-build-infra v0.0.6               │
 │ Phase 7: Release r3bl-cmdr v0.0.27                     │
-│ Phase 8: Release r3bl-rust-analyzer-mcp-server v1.1.5  │
+│ Phase 8: Release r3bl-rust-analyzer-mcp-server v1.2.0  │
 │ Phase 9: Community marketing & housekeeping            │
 └────────────────────────────────────────────────────────┘
 ```
@@ -240,7 +240,7 @@ _This track can be executed immediately on `main` while work on
         - _Note on `r3bl-rust-analyzer-mcp-server`_: It has 0 historical releases in this
           repository (it originated in a separate repository and was consolidated later).
           Since Git does not track empty directories, its folder will be tracked once
-          `v1.1.5.md` is created in Phase 2.
+          `v1.2.0.md` is created in Phase 2.
 - [x] Audit untracked files via `git status` to ensure all 18 files were populated.
 - [x] **Mandatory manual review:** Verify historical release notes are populated cleanly
       in `docs/release-notes/`.
@@ -339,7 +339,7 @@ Task: task_make_0_8_0_release.md" ```
     - Link to tag-pinned `CHANGELOG.md` anchor
       (`https://github.com/r3bl-org/r3bl-open-core/blob/v0.0.27-cmdr/CHANGELOG.md#v0027-2026-09-18`).
 
-- [x] Draft Release Notes in `docs/release-notes/r3bl-rust-analyzer-mcp-server/v1.1.5.md`:
+- [x] Draft Release Notes in `docs/release-notes/r3bl-rust-analyzer-mcp-server/v1.2.0.md`:
     - Include standardized **Discoverability Intro**:
 
         ```markdown
@@ -356,7 +356,7 @@ Task: task_make_0_8_0_release.md" ```
         ```
 
     - Link to tag-pinned `CHANGELOG.md` anchor
-      (`https://github.com/r3bl-org/r3bl-open-core/blob/v1.1.5-rust-analyzer-mcp-server/CHANGELOG.md#v115-2026-09-18`).
+      (`https://github.com/r3bl-org/r3bl-open-core/blob/v1.2.0-rust-analyzer-mcp-server/CHANGELOG.md#v120-2026-09-18`).
 
 - [x] Audit diffs via `git diff docs/release-notes/` (or `git status`) to verify clean
       markdown generation.
@@ -366,7 +366,7 @@ Task: task_make_0_8_0_release.md" ```
     - [x] `docs/release-notes/r3bl_tui/v0.8.0.md`
     - [x] `docs/release-notes/r3bl-build-infra/v0.0.6.md`
     - [x] `docs/release-notes/r3bl-cmdr/v0.0.27.md`
-    - [x] `docs/release-notes/r3bl-rust-analyzer-mcp-server/v1.1.5.md`
+    - [x] `docs/release-notes/r3bl-rust-analyzer-mcp-server/v1.2.0.md`
     - [x] `README.md`
     - [x] `tui/src/lib.rs`
     - [x] `tui/README.md`
@@ -457,9 +457,9 @@ Task: task_make_0_8_0_release.md" ```
     - Document Windows ConPTY EOF fix.
 
 - [x] Update `CHANGELOG.md` for `r3bl-rust-analyzer-mcp-server`:
-    - Add section `### v1.1.5 (2026-09-18)`.
+    - Add section `### v1.2.0 (2026-09-18)`.
     - Add GitHub release direct link callout:
-      `> 🔗 **Release Notes**: [v1.1.5-rust-analyzer-mcp-server](https://github.com/r3bl-org/r3bl-open-core/releases/tag/v1.1.5-rust-analyzer-mcp-server)`
+      `> 🔗 **Release Notes**: [v1.2.0-rust-analyzer-mcp-server](https://github.com/r3bl-org/r3bl-open-core/releases/tag/v1.2.0-rust-analyzer-mcp-server)`
     - Document dependency bump to `r3bl_tui 0.8.0`.
 
 - [x] Update `CHANGELOG.md` Table of Contents at the top of the file:
@@ -711,10 +711,10 @@ completed and merged into `main`._
     - [ ] GitHub release:
           `https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.0.27-cmdr`
 
-### Phase 8: Release `r3bl-rust-analyzer-mcp-server` v1.1.5 (MCP Server)
+### Phase 8: Release `r3bl-rust-analyzer-mcp-server` v1.2.0 (MCP Server)
 
 - [ ] Bump package version in `rust-analyzer-mcp-server/Cargo.toml`: Set
-      `version = "1.1.5"`.
+      `version = "1.2.0"`.
 - [ ] _Do NOT run `cargo readme`_: `rust-analyzer-mcp-server/README.md` is hand-crafted
       and maintained directly as the crates.io landing page.
 - [ ] Perform dry-run publication:
@@ -730,8 +730,8 @@ completed and merged into `main`._
       staging:
     ```bash
     git add rust-analyzer-mcp-server/ Cargo.lock
-    git commit -m "v1.1.5-rust-analyzer-mcp-server"
-    git tag -a v1.1.5-rust-analyzer-mcp-server -m "v1.1.5-rust-analyzer-mcp-server"
+    git commit -m "v1.2.0-rust-analyzer-mcp-server"
+    git tag -a v1.2.0-rust-analyzer-mcp-server -m "v1.2.0-rust-analyzer-mcp-server"
     ```
 - [ ] Publish `r3bl-rust-analyzer-mcp-server` to crates.io:
     ```bash
@@ -739,23 +739,23 @@ completed and merged into `main`._
     ```
 - [ ] Push commit and tag to remote:
     ```bash
-    git push origin main && git push origin v1.1.5-rust-analyzer-mcp-server
+    git push origin main && git push origin v1.2.0-rust-analyzer-mcp-server
     ```
-- [ ] Create GitHub Release for `v1.1.5-rust-analyzer-mcp-server`:
+- [ ] Create GitHub Release for `v1.2.0-rust-analyzer-mcp-server`:
     ```bash
-    gh release create v1.1.5-rust-analyzer-mcp-server --title "v1.1.5-rust-analyzer-mcp-server" --notes-file docs/release-notes/r3bl-rust-analyzer-mcp-server/v1.1.5.md
+    gh release create v1.2.0-rust-analyzer-mcp-server --title "v1.2.0-rust-analyzer-mcp-server" --notes-file docs/release-notes/r3bl-rust-analyzer-mcp-server/v1.2.0.md
     ```
 - [ ] Re-install binary locally:
     ```bash
     cargo install --path rust-analyzer-mcp-server --force
     ```
 - [ ] Audit `git status` to verify clean working tree.
-- [ ] **Mandatory manual review:** Verify `r3bl-rust-analyzer-mcp-server 1.1.5` is live on
+- [ ] **Mandatory manual review:** Verify `r3bl-rust-analyzer-mcp-server 1.2.0` is live on
       crates.io and GitHub release page is created.
     - [ ] crates.io: `https://crates.io/crates/r3bl-rust-analyzer-mcp-server` shows
-          `1.1.5`
+          `1.2.0`
     - [ ] GitHub release:
-          `https://github.com/r3bl-org/r3bl-open-core/releases/tag/v1.1.5-rust-analyzer-mcp-server`
+          `https://github.com/r3bl-org/r3bl-open-core/releases/tag/v1.2.0-rust-analyzer-mcp-server`
 
 ### Phase 9: Community Marketing & Housekeeping
 

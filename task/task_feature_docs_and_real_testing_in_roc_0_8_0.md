@@ -31,9 +31,7 @@ not yet feature prominently:
       learning survey, and inclusivity research).
     - Executable and verified: rustdoc examples compile and run as real doctests against
       the live crate; `--document-private-items` documents and validates internal
-      architecture too; `lychee` validates external URLs; critical terminal specs
-      (`vt100.net`, `xterm-ctlseqs`, `ditig.com`) are mirrored in `docs/specs/` on GitHub
-      Pages to defeat link rot.
+      architecture too; `lychee` validates external URLs against link rot.
     - Custom-tooled and machine-enforced: our lossless two-level Concrete Syntax Tree
       (CST) formatter (`cargo-rustdoc-fmt` in `r3bl-build-infra`, zero regex dependencies)
       formats GFM tables, normalizes code fences, aggregates sorted reference-style
@@ -134,8 +132,8 @@ not yet feature prominently:
     - **Part 1: Why Good Docs Matter**: Preserve all existing research evidence (RFC 1824,
       2024 adoption study, GitHub survey, Stack Overflow survey, library trust, and
       inclusivity) and add v0.8.0 documentation engineering practices (`cargo-rustdoc-fmt`
-      lossless CST, `--document-private-items`, mirrored `docs/specs/` on GitHub Pages,
-      `lychee` link verification, and architecture-as-prose module docs).
+      lossless CST, `--document-private-items`, `lychee` link verification, and
+      architecture-as-prose module docs).
     - **Part 2: Why Real-Code Tests Matter (Not Mocks)**: Articulate ROC's real-code
       testing architecture (real kernel PTYs, `HermeticExecContext`, `mockito` loopback
       HTTP, 3-canary Linux `ETXTBSY` proofs, 3-tier ground-truth protocol conformance,
@@ -164,8 +162,8 @@ not yet feature prominently:
     - Add a peer highlight section for **First-Class Documentation** linking to
       `docs/why-good-docs-and-tests-matter.md` and spotlighting RFC 1824 evidence,
       executable doctests, `cargo-rustdoc-fmt` lossless CST tooling,
-      `--document-private-items`, Pedagogical Links for Inclusivity, and mirrored terminal
-      specs.
+      `--document-private-items`, `lychee` link verification, and Pedagogical Links for
+      Inclusivity.
 - [ ] Run `cargo rustdoc-fmt tui/src/lib.rs` and regenerate `tui/README.md` via
       `cd tui && cargo readme > README.md && cd ..`.
 - [ ] Update root `README.md`:

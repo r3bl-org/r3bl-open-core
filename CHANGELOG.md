@@ -73,7 +73,7 @@
     - [v0.0.2 (2024-09-12)](#v002-2024-09-12)
     - [v0.0.1 (2023-12-31)](#v001-2023-12-31)
 - [`r3bl-rust-analyzer-mcp-server`](#r3bl-rust-analyzer-mcp-server)
-    - [v1.1.5 (2026-09-18)](#v115-2026-09-18)
+    - [v1.2.0 (2026-09-18)](#v120-2026-09-18)
     - [v1.1.4 (2026-08-25)](#v114-2026-08-25)
     - [v1.1.3 (2026-08-25)](#v113-2026-08-25)
     - [v1.1.2 (2026-08-25)](#v112-2026-08-25)
@@ -1706,9 +1706,9 @@ and converts inline links to reference-style in rustdoc comments.
 
 ## `r3bl-rust-analyzer-mcp-server`
 
-### v1.1.5 (2026-09-18)
+### v1.2.0 (2026-09-18)
 
-> 🔗 **Release Notes**: [v1.1.5-rust-analyzer-mcp-server]
+> 🔗 **Release Notes**: [v1.2.0-rust-analyzer-mcp-server]
 
 **Changed:**
 
@@ -3022,8 +3022,8 @@ is no longer maintained.
 [v0.0.27-cmdr]: https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.0.27-cmdr
 [v0.0.6-build-infra]:
     https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.0.6-build-infra
-[v1.1.5-rust-analyzer-mcp-server]:
-    https://github.com/r3bl-org/r3bl-open-core/releases/tag/v1.1.5-rust-analyzer-mcp-server
+[v1.2.0-rust-analyzer-mcp-server]:
+    https://github.com/r3bl-org/r3bl-open-core/releases/tag/v1.2.0-rust-analyzer-mcp-server
 [Build with Naz: High-Performance Flat 2D Arrays in Rust]:
     https://developerlife.com/2026/07/14/build-high-performance-flat-2d-arrays-in-rust/
 [To Async or Not to Async: Building a Rust MCP Server for rust-analyzer]:
