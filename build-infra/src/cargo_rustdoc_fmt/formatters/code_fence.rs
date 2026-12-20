@@ -21,7 +21,7 @@ use crate::cargo_rustdoc_fmt::{constants::{CODE_FENCE_DELIMITER, FENCE_ATTR_COMM
 /// If `fence_trimmed` (such as ```` ```rust ```` or ```` ```rust,ignore ````) has a
 /// redundant `rust` language tag, returns the normalized opening fence (```` ``` ```` or
 /// ```` ```ignore ````). Returns `None` if no change is needed.
-/// 
+///
 /// Anchored to [`RUST_FENCE_PREFIX`] so tags like ```` ```rustic ```` or ```` ```text ````
 /// do not match.
 fn normalize_opening_fence_str(fence_trimmed: &str) -> Option<String> {
