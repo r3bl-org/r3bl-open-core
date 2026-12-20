@@ -1013,6 +1013,6 @@ follow these safety protocols:
    `cargo test`, `cargo doc`) inside the staging directory.
 5. **Apply to Live Repo:** IF AND ONLY IF all tests pass 100% in
    `~/Downloads/rename-staging/`, remove the staging directory and run the refactoring
-   binary on the live workspace (`~/github/roc`).
+   binary on the live workspace (`~/repos/roc`).
 6. **Reference Skill:** See `~/.gemini/antigravity-cli/skills/safe-renaming/SKILL.md` for
    full instructions.

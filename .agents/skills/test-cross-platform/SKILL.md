@@ -28,7 +28,7 @@ REPO_ROOT=$(git rev-parse --show-toplevel)
 FOLDER_NAME=$(basename "$REPO_ROOT")
 ```
 
-If you are in `~/github/roc`, `$FOLDER_NAME` is `roc`. If you are in a worktree such as `~/github/roc-fix-shift-home-lockup`, `$FOLDER_NAME` is `roc-fix-shift-home-lockup`. Remote fleet machines mirror this folder under their respective repository parent paths.
+If you are in `~/repos/roc`, `$FOLDER_NAME` is `roc`. If you are in a worktree such as `~/repos/roc-fix-shift-home-lockup`, `$FOLDER_NAME` is `roc-fix-shift-home-lockup`. Remote fleet machines mirror this folder under their respective repository parent paths.
 
 ### Worktree Portability & Relative Paths (`worktree.useRelativePaths`)
 
@@ -53,7 +53,7 @@ To prevent this:
    ```
 2. **To repair existing worktrees with absolute path mismatches**:
    ```bash
-   cd ~/github/roc
+   cd ~/repos/roc
    git config worktree.useRelativePaths true
    git worktree repair
    ```
@@ -63,7 +63,7 @@ To prevent this:
 
 | Platform | Host Address | Shell | Repository Path | Test Runner |
 | :--- | :--- | :--- | :--- | :--- |
-| **Linux** | `nazmul-mobile.local` | `fish` | `~/github/<folder_name>` | `./check.fish --test` |
+| **Linux** | `nazmul-mobile.local` | `fish` | `~/repos/<folder_name>` | `./check.fish --test` |
 | **macOS** | `nazmul-mac.local` | `fish` | `~/github/<folder_name>` | `./check.fish --test` |
 | **Windows** | `nazmul-win.local` | `nu` (Nushell) | `github/<folder_name>` | `cargo test` |
 
@@ -75,9 +75,9 @@ Ensure the target folder exists on each remote fleet machine, then synchronize t
 
 1. **Linux (`nazmul-mobile.local`)**:
    ```bash
-   ssh nazmul-mobile.local "mkdir -p ~/github/$FOLDER_NAME"
-   rsync -av --delete --exclude='.git' --exclude='target' --exclude='node_modules' "$REPO_ROOT/" nazmul-mobile.local:"github/$FOLDER_NAME/"
-   ssh nazmul-mobile.local "test -x ~/github/$FOLDER_NAME/rust-analyzer-mcp-server/node_modules/.bin/mcp-inspector || npm --prefix ~/github/$FOLDER_NAME/rust-analyzer-mcp-server install"
+   ssh nazmul-mobile.local "mkdir -p ~/repos/$FOLDER_NAME"
+   rsync -av --delete --exclude='.git' --exclude='target' --exclude='node_modules' "$REPO_ROOT/" nazmul-mobile.local:"repos/$FOLDER_NAME/"
+   ssh nazmul-mobile.local "test -x ~/repos/$FOLDER_NAME/rust-analyzer-mcp-server/node_modules/.bin/mcp-inspector || npm --prefix ~/repos/$FOLDER_NAME/rust-analyzer-mcp-server install"
    ```
 
 2. **macOS (`nazmul-mac.local`)**:
@@ -103,9 +103,9 @@ Run the full test suite across all three platforms concurrently using non-blocki
 
 1. **Linux (`nazmul-mobile.local`)**:
    ```bash
-   ssh nazmul-mobile.local "cd ~/github/$FOLDER_NAME && ./check.fish --test"
+   ssh nazmul-mobile.local "cd ~/repos/$FOLDER_NAME && ./check.fish --test"
    ```
-   *(Alternatively: `ssh nazmul-mobile.local "cd ~/github/$FOLDER_NAME && cargo test"`)*
+   *(Alternatively: `ssh nazmul-mobile.local "cd ~/repos/$FOLDER_NAME && cargo test"`)*
 
 2. **macOS (`nazmul-mac.local`)**:
    ```bash
@@ -122,7 +122,7 @@ Run the full test suite across all three platforms concurrently using non-blocki
 
 When testing specific subsystems (like `core::pty`) during active refactoring rather than the entire workspace:
 
-- **Linux**: `ssh nazmul-mobile.local "cd ~/github/$FOLDER_NAME && cargo test -p r3bl_tui core::pty"`
+- **Linux**: `ssh nazmul-mobile.local "cd ~/repos/$FOLDER_NAME && cargo test -p r3bl_tui core::pty"`
 - **macOS**: `ssh nazmul-mac.local "cd ~/github/$FOLDER_NAME && cargo test -p r3bl_tui core::pty"`
 - **Windows**: `ssh nazmul-win.local "cd github/$FOLDER_NAME; cargo test -p r3bl_tui core::pty"`
 

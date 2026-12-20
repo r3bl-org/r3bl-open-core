@@ -144,7 +144,7 @@ end
 # Required for e2e tests that run restore scripts like linux-kde-customize-restore
 function copy_synced_data_to_machine -a distro
     set machine_path (get_machine_path $distro)
-    set host_synced_data ~/github/notes/files/synced-data
+    set host_synced_data ~/notes/files/synced-data
     if sudo test -d $machine_path; and test -d $host_synced_data
         echo "Copying synced-data into container..."
         sudo mkdir -p $machine_path/home/tester/synced-data
