@@ -114,6 +114,11 @@ function clean_and_verify_build
         toolchain_log "⚠️  cargo clean failed (non-critical)"
     end
 
+    # Re-verify target symlink and backing store after cargo clean
+    if test -f "$PROJECT_DIR/check.fish"
+        toolchain_log_command "Ensuring target symlink after cargo clean..." fish "$PROJECT_DIR/check.fish" --ensure-target
+    end
+
     toolchain_log ""
     toolchain_log "═══════════════════════════════════════════════════════"
     toolchain_log "Running full build and test verification"
@@ -259,6 +264,13 @@ end
 function find_stable_toolchain
     set -l search_window_days 45  # Search from today back to 45 days ago (46 total attempts including today)
 
+    # Record original toolchain so we can restore rust-toolchain.toml and preserve it on failure
+    set -l original_toolchain (read_toolchain_from_toml "$TOOLCHAIN_FILE" 2>/dev/null)
+    set -l original_was_installed false
+    if test -n "$original_toolchain"; and is_toolchain_installed "$original_toolchain"
+        set original_was_installed true
+    end
+
     # Clear rustup caches to prevent stale download/temp file issues during validation
     toolchain_log "Clearing rustup download and temp caches..."
     command rm -rf ~/.rustup/downloads/
@@ -310,18 +322,32 @@ function find_stable_toolchain
 
             return 0
         else
-            toolchain_log "Toolchain $candidate_toolchain is unstable (ICE detected)"
+            toolchain_log "Toolchain $candidate_toolchain is unstable (ICE or build failure detected)"
             toolchain_log "Will try an older toolchain..."
             toolchain_log ""
 
-            # Uninstall the bad toolchain to save space
-            toolchain_log "Uninstalling unstable toolchain: $candidate_toolchain"
-            rustup toolchain uninstall $candidate_toolchain 2>&1 | tee -a $LOG_FILE
-            toolchain_log ""
+            # Uninstall the bad toolchain to save space, unless it was the previously pinned toolchain
+            if test "$candidate_toolchain" = "$original_toolchain" -a "$original_was_installed" = "true"
+                toolchain_log "Keeping original pinned toolchain installed for rollback: $candidate_toolchain"
+                toolchain_log ""
+            else
+                toolchain_log "Uninstalling unstable toolchain: $candidate_toolchain"
+                rustup toolchain uninstall $candidate_toolchain 2>&1 | tee -a $LOG_FILE
+                toolchain_log ""
+            end
         end
     end
 
     # If we get here, we couldn't find a stable toolchain
+    if test -n "$original_toolchain"
+        toolchain_log "Restoring rust-toolchain.toml to original toolchain: $original_toolchain..."
+        if set_toolchain_in_toml "$original_toolchain" "$TOOLCHAIN_FILE"
+            toolchain_log "✅ Restored rust-toolchain.toml to $original_toolchain"
+        else
+            toolchain_log "⚠️  Failed to restore rust-toolchain.toml to $original_toolchain"
+        end
+    end
+
     set -l total_attempts (math $search_window_days + 1)
     toolchain_log "═══════════════════════════════════════════════════════"
     toolchain_log "❌ ERROR: Could not find stable toolchain"
@@ -473,6 +499,20 @@ function main
     or begin
         release_toolchain_lock
         return 1
+    end
+
+    # Ensure target symlink and backing store exist before cargo runs.
+    # Recovers from reboots (cleared tmpfs), cleanup_tmpfs, or rsync across hosts
+    # so cargo never fails with ENOTDIR (os error 20) on a dangling ./target symlink.
+    if test -f "$PROJECT_DIR/check.fish"
+        toolchain_log "Ensuring target symlink and backing store exist..."
+        if not toolchain_log_command "Running ./check.fish --ensure-target..." fish "$PROJECT_DIR/check.fish" --ensure-target
+            toolchain_log "❌ FATAL: Failed to provision target symlink and backing store"
+            release_toolchain_lock
+            return 1
+        end
+        toolchain_log "✅ Target symlink and backing store verified"
+        toolchain_log ""
     end
 
     toolchain_show_current_state
