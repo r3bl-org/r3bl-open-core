@@ -30,6 +30,7 @@ source (dirname (status --current-filename))/script_lib.fish
 # - Prevents worktrees from being stranded on uninstalled/deleted toolchains
 #
 # Cleanup Strategy:
+# - Sets validated nightly-YYYY-MM-DD as global default (rustup default) before cleanup
 # - Keep only: stable-* + the validated nightly-YYYY-MM-DD
 # - Remove: all other nightly toolchains, including generic "nightly"
 # - Installs rust-analyzer and rust-src components (required by VSCode, RustRover, Claude Code, and cargo)
@@ -557,6 +558,17 @@ function main
 
     # Synchronize rust-toolchain.toml across all git worktrees before cleanup
     sync_toolchain_to_all_worktrees
+
+    # Set validated pinned nightly as global default before Phase 4 deletes
+    # old nightlies and generic "nightly" (prevents stranding rustup default
+    # or triggering generic "nightly" auto-reinstall on later cargo commands)
+    if not toolchain_log_command "Setting default toolchain to $target_toolchain..." rustup default $target_toolchain
+        toolchain_log "❌ FATAL: Failed to set default toolchain to $target_toolchain"
+        release_toolchain_lock
+        return 1
+    end
+    toolchain_log "✅ Default toolchain set to $target_toolchain"
+    toolchain_log ""
 
     toolchain_log "═══════════════════════════════════════════════════════"
     toolchain_log "Phase 4: Cleanup Old Toolchains"

@@ -17,7 +17,7 @@ source (dirname (status --current-filename))/script_lib.fish
 # - Read channel from rust-toolchain.toml
 # - Purge ALL existing toolchains (stable and nightly)
 # - Install fresh stable toolchain
-# - Install the target nightly toolchain from TOML
+# - Install the target nightly toolchain from TOML and set it as global default
 # - Install rust-analyzer and rust-src components (required by VSCode, RustRover, Claude Code, and cargo)
 # - Install x86_64-pc-windows-gnu target for cross-platform verification
 # - Update cargo development tools (wild-linker, bacon, flamegraph, etc.)
@@ -214,6 +214,15 @@ function main
         release_toolchain_lock
         return 1
     end
+
+    # Set target nightly as global default (Phase 2 installed stable first after
+    # purge, which otherwise leaves stable as the rustup default)
+    if not toolchain_log_command "Setting default toolchain to $target_toolchain..." rustup default $target_toolchain
+        toolchain_log "❌ Failed to set default toolchain to $target_toolchain"
+        release_toolchain_lock
+        return 1
+    end
+    toolchain_log "✅ Default toolchain set to $target_toolchain"
 
     # Phase 4: Install components
     toolchain_log ""
