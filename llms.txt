@@ -3,7 +3,7 @@
 > Pure Rust async terminal application framework, PTY multiplexer, and AI agent execution harness. Spans the complete terminal spectrum from non-blocking REPLs and inline raw-mode dialogs to full-screen reactive TUIs and sandboxed headless PTY orchestration.
 
 ## Foundational Primitives (The Four Pillars)
-- **Async CLI & REPL (`readline_async`)**: Fully asynchronous, interruptable line editor. Allows concurrent background spinners and tasks to stream output without freezing user editing or blocking threads.
+- **Async CLI & REPL (`readline_async`)**: Fully asynchronous, interruptible line editor. Allows concurrent background spinners and tasks to stream output without freezing user editing or blocking threads.
 - **Inline / Partial TUI (`choose`)**: Single-shot interactive multi-select dialogs operating in raw mode without screen takeover or scrollback disruption.
 - **Full-Screen TUI**: Unidirectional data flow (Elm/React-inspired), responsive flexbox layouts, declarative CSS-like styling, async autocomplete dialogs, and a full Markdown editor with a zero-copy gap buffer.
 - **PTY Multiplexing & Process Orchestration**: In-memory virtual terminal emulation, 2D horizontal viewport panning, deterministic subprocess lifecycles, and headless automated testing via `generate_pty_test!`.

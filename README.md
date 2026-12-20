@@ -97,7 +97,7 @@ At the heart of ROC is **`r3bl_tui`**, which provides four foundational interact
 primitives designed from the ground up in pure Rust:
 
 1. 📟 **CLI & REPLs (`readline_async`)**: Unlike GNU [`readline`] which is single-threaded
-   and blocking, our implementation is fully async, interruptable, and non-blocking,
+   and blocking, our implementation is fully async, interruptible, and non-blocking,
    allowing background spinners and tasks to print concurrently without pausing line
    editing or blocking your main thread.
 
