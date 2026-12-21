@@ -40,6 +40,7 @@ function check_clippy
 end
 
 function check_cargo_test
+    ensure_mcp_test_dependencies || return 1
     ionice_wrapper timeout --foreground $CHECK_TIMEOUT_SECS cargo test --all-targets -q
 end
 

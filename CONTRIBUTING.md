@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="./r3bl-term.svg" height="128px">
-</p>
-
 # 🎨 Contributing to r3bl-open-core
 
 Thank you for considering contributing to `r3bl-open-core`! We welcome contributions from

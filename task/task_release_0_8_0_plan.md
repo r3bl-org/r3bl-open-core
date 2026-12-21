@@ -89,7 +89,7 @@ work, reconcile pre-`e73cdee5` release-note drift, and publish `r3bl_tui 0.8.0`.
       `docs/README.md`, `README.md`, `tui/src/lib.rs`, `lychee.toml`) to `origin/main` so
       `blob/main/docs/why-good-docs-and-tests-matter.md` resolves when `lychee` runs.
 - [ ] Bump `version = "0.8.0"` in `tui/Cargo.toml`, add
-      `exclude = ["*.perf-folded", "r3bl-tui.svg", "**/AGENTS.md"]` under `[package]`,
+      `exclude = ["*.perf-folded", "**/AGENTS.md"]` under `[package]`,
       and update `r3bl_tui = { path = "../tui", version = "0.8.0" }` in `cmdr/Cargo.toml`,
       `build-infra/Cargo.toml`, and `rust-analyzer-mcp-server/Cargo.toml`.
 - [ ] Update `CHANGELOG.md` under `r3bl_tui` `### v0.8.0`:
@@ -154,7 +154,7 @@ Execute in `~/github/roc` (`main`) after `r3bl_tui 0.8.0` is live on crates.io. 
 `cmdr/src/self_upgrade/` as-is (`pub mod self_upgrade`, unwired in binaries).
 
 - [ ] Bump `version = "0.0.27"` in `cmdr/Cargo.toml`, add
-      `exclude = ["videos/", "systemd-nspawn/", "*.svg"]` under `[package]`, and update
+      `exclude = ["videos/", "systemd-nspawn/"]` under `[package]`, and update
       `r3bl-cmdr = { path = "../cmdr", version = "0.0.27" }` in `build-infra/Cargo.toml`
       and `rust-analyzer-mcp-server/Cargo.toml`.
 - [ ] Update `CHANGELOG.md` under `r3bl-cmdr` `### v0.0.27`:

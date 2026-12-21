@@ -528,6 +528,7 @@ function clean
 end
 
 function test_workspace
+    ensure_mcp_test_dependencies || return 1
     for folder in $workspace_folders
         cd $folder
         echo (set_color magenta)"≡ Running tests in $folder .. ≡"(set_color normal)

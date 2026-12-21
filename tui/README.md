@@ -2,24 +2,9 @@
 
 ## Why R3BL?
 
-<!--
 <img
-src="https://raw.githubusercontent.com/r3bl-org/r3bl-open-core/main/tui/r3bl-tui.svg?raw=true"
+src="https://r3bl.com/images/logos/r3bl-tui-with-wordmark.svg"
 height="256px">
--->
-
-<!-- R3BL TUI library & suite of apps focused on developer productivity -->
-
-<!-- prettier-ignore-start -->
-<pre style="border: none; background: transparent; padding: 0;"><span style="color: #FD2F53; background: linear-gradient(90deg, #FD2F53, #057FF1); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; display: inline-block; font-family: monospace; font-weight: bold; line-height: 1.2;">
-██████╗ ██████╗ ██████╗ ██╗         ████████╗██╗   ██╗██╗
-██╔══██╗╚════██╗██╔══██╗██║         ╚══██╔══╝██║   ██║██║
-██████╔╝ █████╔╝██████╔╝██║            ██║   ██║   ██║██║
-██╔══██╗ ╚═══██╗██╔══██╗██║            ██║   ██║   ██║██║
-██║  ██║██████╔╝██████╔╝███████╗       ██║   ╚██████╔╝██║
-╚═╝  ╚═╝╚═════╝ ╚═════╝ ╚══════╝       ╚═╝    ╚═════╝ ╚═╝
-</span></pre>
-<!-- prettier-ignore-end -->
 
 <!-- R3BL TUI library & suite of apps focused on developer productivity -->
 
@@ -495,13 +480,13 @@ This crate provides five entry points for building interactive terminal applicat
 Each internalizes terminal availability and size checks, returning a concrete typed
 [`Result`] (or pinned future resolving to a typed [`Result`]):
 
-| Entry Point                                | Purpose                   | Returns                                     | Best For                                                                 |
-| :----------------------------------------- | :------------------------ | :------------------------------------------ | :----------------------------------------------------------------------- |
-| [`TerminalWindow::try_main_event_loop()`]  | Full TUI framework        | [`MainEventLoopFuture`] (`MainEventLoopError`) | Complex, multi-component apps with layouts, dialogs, and custom logic. |
-| [`ReadlineAsyncContext::try_new()`]        | Async Readline            | `Result<ReadlineAsyncContext, ReadlineError>` | CLI-style line input, REPLs, and background logging.                   |
-| [`try_choose()`]                           | Interactive Selection     | [`ChooseFuture`] (`ChooseError`)            | Prompting user to select one or more items from a list.                  |
-| [`PTYMuxBuilder::try_build()`]             | Terminal Multiplexer      | `Result<PTYMux, PtyMuxError>`               | Wrapping existing CLI tools (like `htop`, `bash`) in a multi-pane TUI.   |
-| [`Spinner::try_start()`]                   | Indeterminate Progress    | `Result<Spinner, SpinnerError>`             | Long-running tasks needing visual feedback (standalone or embedded).     |
+| Entry Point                                | Purpose                   | Returns                                        | Best For                                                                 |
+| :----------------------------------------- | :------------------------ | :--------------------------------------------- | :----------------------------------------------------------------------- |
+| [`TerminalWindow::try_main_event_loop()`]  | Full TUI framework        | [`MainEventLoopFuture`] (`MainEventLoopError`) | Complex, multi-component apps with layouts, dialogs, and custom logic.   |
+| [`ReadlineAsyncContext::try_new()`]        | Async Readline            | `Result<ReadlineAsyncContext, ReadlineError>`  | CLI-style line input, REPLs, and background logging.                     |
+| [`try_choose()`]                           | Interactive Selection     | [`ChooseFuture`] (`ChooseError`)               | Prompting user to select one or more items from a list.                  |
+| [`PTYMuxBuilder::try_build()`]             | Terminal Multiplexer      | `Result<PTYMux, PtyMuxError>`                  | Wrapping existing CLI tools (like `htop`, `bash`) in a multi-pane TUI.   |
+| [`Spinner::try_start()`]                   | Indeterminate Progress    | `Result<Spinner, SpinnerError>`                | Long-running tasks needing visual feedback (standalone or embedded).     |
 
 [`Spinner::try_start()`] only checks [`stdout`] interactivity (not [`stdin`]), so it
 works with piped [`stdin`]. It can run standalone or embedded within a

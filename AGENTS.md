@@ -237,9 +237,8 @@ context.
 ## Skills, Agents & Commands Location
 
 - **Repo-local agents, commands, and skills**: `.agents/agents/`, `.agents/commands/`, and
-  `.agents/skills/` (repo-specific skills such as `analyze-performance`, `release-crate`,
-  `test-cross-platform`, plus extension-synced task skills `r3bl-task`, `audit-task`,
-  `fix-issue`).
+  `.agents/skills/` (repo-specific skills `analyze-performance`, `release-crate`, plus
+  extension-synced task skills `r3bl-task`, `audit-task`, `fix-issue`).
 - **Global skills**: `~/.gemini/antigravity-cli/skills/`.
 
 ## Crate-Specific Instructions
@@ -311,8 +310,8 @@ any supporting `.md` files in that skill's directory (e.g., `patterns.md`, `refe
 - **code-review** - Interactive chunk-by-chunk in-chat code review with explicit approval
   steps. Use when the user requests an interactive code review or runs `/code-review`.
 
-- **test-cross-platform** - Synchronize repository to the fleet (Linux on nazmul-mobile,
-  macOS, Windows) and run the full test suite across all platforms concurrently. Use via
+- **test-cross-platform** - Synchronize repository to the fleet (Linux, macOS, Windows)
+  and run the full test suite across all platforms concurrently. Use via
   `/test-cross-platform`.
 
 ### Documentation

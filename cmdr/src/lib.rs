@@ -14,7 +14,7 @@
 //! # Why R3BL?
 //!
 //! <img
-//! src="https://raw.githubusercontent.com/r3bl-org/r3bl-open-core/main/cmdr/r3bl-cmdr-eap.svg?raw=true"
+//! src="https://r3bl.com/images/logos/r3bl-cmdr-with-wordmark.svg"
 //! height="256px">
 //!
 //! <!-- R3BL TUI library & suite of apps focused on developer productivity -->

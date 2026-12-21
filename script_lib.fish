@@ -1504,6 +1504,55 @@ function ensure_windows_build_dependencies
     end
 end
 
+# Ensures local npm test harness dependencies for MCP conformance tests are present.
+#
+# Checks for `rust-analyzer-mcp-server/node_modules/.bin/mcp-inspector` and lazily
+# runs `npm --prefix <repo_root>/rust-analyzer-mcp-server install` if missing.
+#
+# Returns: 0 if all dependencies are satisfied, 1 otherwise.
+#
+# Usage:
+#   ensure_mcp_test_dependencies || return 1
+function ensure_mcp_test_dependencies
+    set -l repo_root "$CHECK_REPO_ROOT"
+    if test -z "$repo_root"
+        set repo_root (git rev-parse --show-toplevel 2>/dev/null)
+    end
+    if test -z "$repo_root"
+        set repo_root (cd (dirname (status filename)) && pwd)
+    end
+    set -l mcp_dir "$repo_root/rust-analyzer-mcp-server"
+
+    if not test -f "$mcp_dir/package.json"
+        return 0
+    end
+
+    if test -x "$mcp_dir/node_modules/.bin/mcp-inspector"
+        return 0
+    end
+
+    if not command -v npm >/dev/null
+        echo ""
+        echo (set_color red --bold)"❌ npm not found in PATH (required for rust-analyzer-mcp-server conformance tests)."(set_color normal)
+        echo "   Please run: ./bootstrap.sh"
+        return 1
+    end
+
+    echo "📦 Installing MCP conformance test dependencies in rust-analyzer-mcp-server..."
+    if not npm --prefix "$mcp_dir" install
+        echo "❌ Failed to install MCP conformance test dependencies in $mcp_dir"
+        return 1
+    end
+
+    if not test -x "$mcp_dir/node_modules/.bin/mcp-inspector"
+        echo "❌ mcp-inspector binary still missing after npm install at $mcp_dir/node_modules/.bin/mcp-inspector"
+        return 1
+    end
+
+    echo "✅ MCP conformance test dependencies installed"
+    return 0
+end
+
 # ============================================================================
 # Toolchain Script Locking Utilities
 # ============================================================================

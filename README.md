@@ -1,11 +1,5 @@
 # r3bl-open-core
 
-<!--
-<img
-src="https://raw.githubusercontent.com/r3bl-org/r3bl-open-core/main/r3bl-term.svg?raw=true"
-height="256px">
--->
-
 <!-- R3BL TUI library & suite of apps focused on developer productivity -->
 
 <p align="left">
@@ -842,20 +836,29 @@ automated quick-fixes via `rust-analyzer`, connect it to our
 [`r3bl-rust-analyzer-mcp-server`] ([crates.io: r3bl-rust-analyzer-mcp-server]) Model
 Context Protocol (MCP) server.
 
-**Available Skills (`.agents/skills/`):**
+**Available Repo Skills (`.agents/skills/`):**
 
-When used, AI (LLM) coding agents can leverage the patterns and commands defined in the
-`.agents/` directory:
+When used, AI (LLM) coding agents automatically discover the repo-local and task workflow
+skills defined in `.agents/skills/`:
 
-| Skill                 | Purpose                                                          |
-| --------------------- | ---------------------------------------------------------------- |
-| `check-code-quality`  | Comprehensive quality checklist (check → build → clippy → tests) |
-| `run-clippy`          | Linting, comment punctuation, cargo fmt                          |
-| `write-documentation` | Rustdoc conventions, intra-doc links, constant formatting        |
-| `organize-modules`    | Private modules with public re-exports pattern                   |
-| `check-bounds-safety` | Type-safe Index/Length patterns for bounds-sensitive code        |
-| `analyze-performance` | Flamegraph-based performance regression detection                |
-| `design-philosophy`   | Core principles: cognitive load, type safety, abstraction worth  |
+| Skill                 | Purpose                                                                          |
+| --------------------- | -------------------------------------------------------------------------------- |
+| `r3bl-task`           | Task lifecycle management integrated with R3BL Task Spaces (`task/`)             |
+| `fix-issue`           | Deep problem exploration and lean directional task planning                      |
+| `audit-task`          | Audit task plans for architectural soundness and signal-to-noise                 |
+| `analyze-performance` | Flamegraph-based performance baselines and regression detection                  |
+| `release-crate`       | Publish crate releases with changelogs, release notes, tags, and GitHub releases |
+
+**Shared Rust & Engineering Skill Pack ([`r3bl-code-style-guide-skills`]):**
+
+Our broader coding style guide and Rust engineering skills (`check-code-quality`,
+`run-clippy`, `write-documentation`, `design-errors`, `design-cli-args`,
+`organize-modules`, `organize-file`, `organize-tests`, `check-bounds-safety`,
+`concurrency-safety`, `fast-string-allocations`, `design-philosophy`, and more) are
+published as a standalone installable skill pack in [`r3bl-code-style-guide-skills`].
+Contributors using an AI coding agent can optionally install it (via `agy plugin install`,
+`skills.json`, or copying skills into `.agents/skills/`) to get the slash commands below
+and follow R3BL's engineering standards easily.
 
 **Slash Commands:**
 
@@ -1873,9 +1876,11 @@ know.
 [RFC 1824]: https://rust-lang.github.io/rfcs/1824-crates.io-default-ranking.html
 [2024 study]: https://arxiv.org/html/2403.03819v1
 [machine-enforced]:
-    https://github.com/r3bl-org/r3bl-open-core/blob/main/.agents/skills/write-documentation/SKILL.md
+    https://github.com/r3bl-org/r3bl-code-style-guide-skills/blob/main/skills/write-documentation/SKILL.md
 [Pedagogical Links for Inclusivity]:
-    https://github.com/r3bl-org/r3bl-open-core/blob/main/.agents/skills/write-documentation/SKILL.md#pedagogical-links-for-inclusivity
+    https://github.com/r3bl-org/r3bl-code-style-guide-skills/blob/main/skills/write-documentation/SKILL.md#pedagogical-links-for-inclusivity
+[`r3bl-code-style-guide-skills`]:
+    https://github.com/r3bl-org/r3bl-code-style-guide-skills
 [`docs/`]: https://github.com/r3bl-org/r3bl-open-core/tree/main/docs
 [`why-good-docs-matter.md`]:
     https://github.com/r3bl-org/r3bl-open-core/blob/main/docs/why-good-docs-matter.md

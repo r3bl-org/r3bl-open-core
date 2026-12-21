@@ -19,24 +19,9 @@
 
 //! # Why R3BL?
 //!
-//! <!--
 //! <img
-//! src="https://raw.githubusercontent.com/r3bl-org/r3bl-open-core/main/tui/r3bl-tui.svg?raw=true"
+//! src="https://r3bl.com/images/logos/r3bl-tui-with-wordmark.svg"
 //! height="256px">
-//! -->
-//!
-//! <!-- R3BL TUI library & suite of apps focused on developer productivity -->
-//!
-//! <!-- prettier-ignore-start -->
-//! <pre style="border: none; background: transparent; padding: 0;"><span style="color: #FD2F53; background: linear-gradient(90deg, #FD2F53, #057FF1); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; display: inline-block; font-family: monospace; font-weight: bold; line-height: 1.2;">
-//! ██████╗ ██████╗ ██████╗ ██╗         ████████╗██╗   ██╗██╗
-//! ██╔══██╗╚════██╗██╔══██╗██║         ╚══██╔══╝██║   ██║██║
-//! ██████╔╝ █████╔╝██████╔╝██║            ██║   ██║   ██║██║
-//! ██╔══██╗ ╚═══██╗██╔══██╗██║            ██║   ██║   ██║██║
-//! ██║  ██║██████╔╝██████╔╝███████╗       ██║   ╚██████╔╝██║
-//! ╚═╝  ╚═╝╚═════╝ ╚═════╝ ╚══════╝       ╚═╝    ╚═════╝ ╚═╝
-//! </span></pre>
-//! <!-- prettier-ignore-end -->
 //!
 //! <!-- R3BL TUI library & suite of apps focused on developer productivity -->
 //!
