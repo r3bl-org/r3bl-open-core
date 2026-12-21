@@ -21,7 +21,7 @@
   "SGR":  "crate::SgrCode",
   "ESC":  "crate::EscSequence",
   "DSR":  "crate::DsrSequence",
-  "OSC":  "crate::osc_codes::OscSequence",
+  "OSC":  "crate::OscSequence",
   "pty":  "crate::core::pty",
 
   // Spec links (Wikipedia / VT100 sections)

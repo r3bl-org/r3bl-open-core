@@ -1345,14 +1345,10 @@ validation**:
 - [ ] Retire obsolete fish helper scripts in
       `/home/nazmul/github/notes/files/scripts/tests/` (`setup.fish`, `teardown.fish`,
       `lib/nspawn.fish`) only after the entire test suite passes under `spawny`.
-- [ ] Remove `build-infra/reference/nspawn-scripts/` directory from the workspace now that
-      both internal and external test suites have been successfully migrated and verified.
 - [ ] **Mandatory manual review:** Verify every file modified in this phase for correct
       implementation and ensure no regressions.
     - [ ] `/home/nazmul/github/notes/files/scripts/tests/` (verify host runner migrated to
           `spawny`)
-    - [ ] `build-infra/reference/nspawn-scripts/` (verify directory removed after full
-          migration)
 
 ## Verification Matrix
 

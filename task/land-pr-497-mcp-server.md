@@ -1,4 +1,4 @@
-Task: Land PR #497 (Pluggable Rust LSP in MCP Server) & Release `r3bl-rust-analyzer-mcp-server` `1.2.0`
+Task: Land PR #497 (Pluggable Rust LSP in MCP Server) & Release `r3bl-rust-analyzer-mcp-server` `1.3.0`
 
 # Overview
 
@@ -7,9 +7,9 @@ Integrate [PR #497](https://github.com/r3bl-org/r3bl-open-core/pull/497) by `ale
 [Issue #486](https://github.com/r3bl-org/r3bl-open-core/issues/486): allow an MCP host to
 launch `rust-analyzer-mcp-server` against an alternative Rust LSP server (such as `ridx`
 or `lspmux`) via startup CLI flags (`--lsp-server`, `--lsp-arg`) instead of hardcoding
-`rust-analyzer`, and then release `r3bl-rust-analyzer-mcp-server` **`1.2.0`**
-(`v1.2.0-rust-analyzer-mcp-server`) using
-`docs/release-notes/r3bl-rust-analyzer-mcp-server/v1.2.0.md`.
+`rust-analyzer`, and then release `r3bl-rust-analyzer-mcp-server` **`1.3.0`**
+(`v1.3.0-rust-analyzer-mcp-server`) using
+`docs/release-notes/r3bl-rust-analyzer-mcp-server/v1.3.0.md`.
 
 Without these flags, the bridge preserves existing `rust-analyzer` discovery and behavior.
 The PR also fixes protocol assumptions that previously only worked with `rust-analyzer`:
@@ -17,28 +17,20 @@ server-capability-driven readiness gating, pull diagnostic identifiers and works
 diagnostic fallback, and versioned `didChange`/`didSave`/`didClose` syncing when opened
 files change on disk.
 
-## Worktree Execution Model
+## Execution Model
 
-- **`~/github/roc-mcp-server` (`mcp-server` branch):** Execute **Phases 2–5** here after
-  fast-forwarding `mcp-server` to `main` (post-`v0.0.6-build-infra` from
-  `task/task_release_0_8_0_plan.md`), then merge `--ff-only` into `main` in `~/github/roc`.
-- **`~/github/roc` (`main` branch):** Execute **Phase 6** (release, tag, publish to
-  crates.io, push, and GitHub Release) here from a clean `main` branch once `r3bl_tui 0.8.0`
-  and `r3bl-cmdr 0.0.27` are live on crates.io.
+- **`/home/nazmul/repos/roc` (`main` branch):** Execute all phases on `main` (or a clean
+  feature branch fast-forwarded into `main`) after the v0.8.0 5-crate wave
+  (`v1.2.0-rust-analyzer-mcp-server` in `task/task_release_0_8_0_plan.md`) completes.
 
 ## Integration Strategy
 
-PR #497 is cleanly based on `origin/main` (`33c8cfa6`), whereas the `binaries` branch in
-`~/github/roc-binaries` has already refactored 10 of the 11 files PR #497 touches
-(`LoggingCLIArgs`, `AnalyticsCLIArgs`, `ExitCode`, `try_*` method names, and private
-`RustAnalyzerMCPServer` fields). To avoid resolving those 10-file conflicts twice and to
-keep PR #497 cleanly attributed:
-
-1. Clean up `savepoint` commits on `binaries` and checkpoint/merge `binaries` to `main`.
-2. Port and integrate PR #497 once on top of the updated `main` directly against the
-   `design-cli-args` and `try_*` architecture as its own dedicated commit(s) crediting
-   `alex09x`.
-3. Fast-forward `binaries` to `main` and continue remaining `binaries` work.
+PR #497 is cleanly based on `33c8cfa6`, whereas `e73cdee5` (already merged to `main` and
+shipped in `1.2.0`) refactored 10 of the 11 files PR #497 touches (`LoggingCLIArgs`,
+`AnalyticsCLIArgs`, `ExitCode`, `try_*` method names, and private `RustAnalyzerMCPServer`
+fields). Port and integrate PR #497 once on top of post-`1.2.0` `main` directly against
+the `design-cli-args` and `try_*` architecture as dedicated commit(s) crediting `alex09x`,
+then ship **`1.3.0`** as a clean additive feature release.
 
 # Decisions and Invariants
 
@@ -69,24 +61,17 @@ keep PR #497 cleanly attributed:
 
 # Implementation plan
 
-## Phase 1: Checkpoint `binaries` to `main`
+## Phase 1: Prepare Base on `main`
 
-Prepare a clean, conflict-free base on `main` before integrating PR #497. *(Checkpoint
-merged to `main` at `e73cdee5`; verify branch state and fast-forward `mcp-server` to
-`main` post-`v0.0.6-build-infra` before starting Phase 2.)*
+Prepare a clean base on `main` post-`v1.2.0-rust-analyzer-mcp-server` before integrating
+PR #497. _(The `binaries` checkpoint is already merged on `main` at `e73cdee5`.)_
 
-- [ ] Reconcile/commit current uncommitted changes on `binaries` in
-      `~/github/roc-binaries` and check the 1 remote commit on `origin/binaries` before
-      rewriting history.
-- [ ] Squash/clean up `savepoint` commits on `binaries` and confirm workspace checks pass.
-- [ ] Merge/push the clean `binaries` checkpoint to `main` so `main` (`~/github/roc`) and
-      `binaries` (`~/github/roc-binaries`) point to the same commit.
-- [ ] Fast-forward `mcp-server` to `main` (post-`v0.0.6-build-infra`) via
-      `git -C ~/github/roc-mcp-server merge --ff-only main` and fetch PR #497
-      (`git fetch origin pull/497/head`) for exact reference.
-- [ ] **Mandatory manual review:** Verify branch state and commit history before starting
-      PR #497 integration.
-    - [ ] Confirm clean `git log` on `main`, `mcp-server`, and `binaries`
+- [ ] Confirm `main` in `/home/nazmul/repos/roc` is clean and includes
+      `v1.2.0-rust-analyzer-mcp-server` from `task/task_release_0_8_0_plan.md`.
+- [ ] Fetch PR #497 (`git fetch origin pull/497/head`) for exact reference.
+- [ ] **Mandatory manual review:** Verify branch state and PR #497 diff before starting
+      integration.
+    - [ ] Confirm clean `git status` and `git log` on `main`
 
 ## Phase 2: CLI Adapter and Domain Config
 
@@ -169,81 +154,80 @@ diagnostics.
     - [ ] `rust-analyzer-mcp-server/src/mcp/server.rs`
     - [ ] `rust-analyzer-mcp-server/src/mcp/tools.rs`
 
-## Phase 5: Docs, Verification, and Merge
+## Phase 5: Docs, Verification, and Commit
 
-Execute in `~/github/roc-mcp-server` (`mcp-server`), then merge into `main` in
-`~/github/roc`. Document the new flags, verify quality and cross-platform behavior, and
-land cleanly.
+Document the new flags, verify quality and cross-platform behavior, and commit cleanly on
+`main`.
 
 - [ ] Update hand-crafted `rust-analyzer-mcp-server/README.md` with `--lsp-server` /
       `--lsp-arg` usage examples (`ridx`, `lspmux`, default `rust-analyzer`), default
       behavior, and readiness/tool compatibility notes, and update `description` in
       `rust-analyzer-mcp-server/Cargo.toml` to reflect pluggable Rust LSP servers. Do NOT
       run `cargo readme` (`README.md` is hand-crafted).
-- [ ] Run `cargo test -p r3bl-rust-analyzer-mcp-server --all-targets`, clippy, rustdoc
-      checks, `cargo fmt --all`, and reinstall the local binary via
+- [ ] Run `cargo test -p r3bl-rust-analyzer-mcp-server --all-targets`,
+      `cargo test -p r3bl-rust-analyzer-mcp-server --doc`, clippy, rustdoc checks,
+      `cargo fmt --all`, and reinstall the local binary via
       `cargo install --path rust-analyzer-mcp-server --force`.
 - [ ] Run `/test-cross-platform` (Linux, macOS, Windows) to verify the MCP server across
       all three platforms, making any platform adjustments needed.
-- [ ] Commit PR #497 changes on `mcp-server` as dedicated commit(s) crediting `alex09x`
-      and closing `#497` / `#486`, then merge `mcp-server` into `main` (`--ff-only`) in
-      `~/github/roc`.
+- [ ] Commit PR #497 changes on `main` as dedicated commit(s) crediting `alex09x` and
+      closing `#497` / `#486`.
 - [ ] **Mandatory manual review:** Verify every file modified in this phase for correct
       implementation and confirm cross-platform tests pass.
     - [ ] `rust-analyzer-mcp-server/Cargo.toml`
     - [ ] `rust-analyzer-mcp-server/README.md`
     - [ ] `rust-analyzer-mcp-server/tests/mcp_conformance.rs`
 
-## Phase 6: Release `r3bl-rust-analyzer-mcp-server` `1.2.0`
+## Phase 6: Release `r3bl-rust-analyzer-mcp-server` `1.3.0`
 
-Execute in `~/github/roc` (`main`) using `/release-crate` after Phase 5 is merged to
-`main` and both `r3bl_tui 0.8.0` and `r3bl-cmdr 0.0.27` are live on crates.io (via
-`task/task_release_0_8_0_plan.md`).
+Execute in `/home/nazmul/repos/roc` (`main`) using `/release-crate` after Phase 5 is
+committed to `main` (`r3bl_tui 0.8.0`, `r3bl-cmdr 0.0.27`, and
+`r3bl-rust-analyzer-mcp-server 1.2.0` are already live on crates.io).
 
-- [ ] Bump `version = "1.2.0"` in `rust-analyzer-mcp-server/Cargo.toml` (verifying
-      `r3bl_tui = "0.8.0"` and `r3bl-cmdr = "0.0.27"`) and add
-      `exclude = ["AGENTS.md", "package.json"]` under `[package]`.
-- [ ] Update `CHANGELOG.md` (`r3bl-rust-analyzer-mcp-server` `### v1.2.0`) and
-      `docs/release-notes/r3bl-rust-analyzer-mcp-server/v1.2.0.md`:
-    - Set actual release date (replacing `2026-09-18`) and sync the bottom
-      `#v120-YYYY-MM-DD` anchor.
+- [ ] Bump `version = "1.3.0"` in `rust-analyzer-mcp-server/Cargo.toml` (verifying
+      `r3bl_tui = "0.8.0"`, `r3bl-cmdr = "0.0.27"`, and
+      `exclude = ["AGENTS.md", "package.json"]`).
+- [ ] Update `CHANGELOG.md` (`r3bl-rust-analyzer-mcp-server` `### v1.3.0`) and create
+      `docs/release-notes/r3bl-rust-analyzer-mcp-server/v1.3.0.md`:
     - Document PR #497 pluggable Rust LSP support (`--lsp-server` / `--lsp-arg` for
       `ridx`, `lspmux`, etc., capability-driven readiness & diagnostics, versioned
       document sync, crediting `alex09x`).
-    - Document `e73cdee5` breaking CLI & library changes (removal of `--log-level` / `-l`
-      and `-w`, uniform long-only `--enable-logging`, `--log-file` requiring
-      `--enable-logging`, `--no-analytics`, `try_*` method standardization, field
-      encapsulation) and `r3bl_tui 0.8.0` + `r3bl-cmdr 0.0.27` updates.
+    - Sync release date and bottom `#v130-YYYY-MM-DD` anchor.
     - Run `mktoc CHANGELOG.md` and `prettier --write CHANGELOG.md`.
 - [ ] Do NOT run `cargo readme` (`rust-analyzer-mcp-server/README.md` is hand-crafted).
-- [ ] Update `docs/release-guide.md` to add a workflow block and canonical example entry
-      for `r3bl-rust-analyzer-mcp-server` (`v1.2.0-rust-analyzer-mcp-server`).
-- [ ] Run `cargo update --workspace`, then run `./check.fish --fmt`, `./check.fish --clippy`,
-      `./check.fish --quick-doc`, and `./check.fish --test` (separate invocations).
+- [ ] Update `docs/release-guide.md` for `v1.3.0-rust-analyzer-mcp-server`.
+- [ ] Run `cargo update --workspace`, then run `./check.fish --fmt`,
+      `./check.fish --clippy`, `./check.fish --quick-doc`, `./check.fish --test` (separate
+      invocations), and `cargo test --doc -q`.
 - [ ] Verify trimmed tarball contents
-      (`cargo package --list --allow-dirty --manifest-path rust-analyzer-mcp-server/Cargo.toml`)
-      and dry-run publish:
-      `cd rust-analyzer-mcp-server && cargo publish --dry-run --allow-dirty --no-verify && cd ..`.
-- [ ] Obtain explicit user confirmation before publishing
-      `r3bl-rust-analyzer-mcp-server 1.2.0` to crates.io.
-- [ ] Commit, tag, publish, release, and reinstall `v1.2.0-rust-analyzer-mcp-server`:
-    - Explicit `git add` (including `Cargo.lock`; no `git add -A`),
-      `git commit -m "v1.2.0-rust-analyzer-mcp-server"` (omit `-S`), and
-      `git tag -a v1.2.0-rust-analyzer-mcp-server -m "v1.2.0-rust-analyzer-mcp-server"`.
-    - `cd rust-analyzer-mcp-server && cargo publish --no-verify --allow-dirty && cd ..`.
-    - Verify crates.io shows `1.2.0` (`cargo search r3bl-rust-analyzer-mcp-server`).
-    - `git push origin main && git push origin v1.2.0-rust-analyzer-mcp-server`.
-    - `gh release create v1.2.0-rust-analyzer-mcp-server --title "v1.2.0-rust-analyzer-mcp-server" --notes-file docs/release-notes/r3bl-rust-analyzer-mcp-server/v1.2.0.md`.
-    - Reinstall locally: `cargo install --path rust-analyzer-mcp-server --force`.
-- [ ] Fast-forward linked worktrees to `main`
-      (`git -C ~/github/roc-mcp-server merge --ff-only main` and
-      `git -C ~/github/roc-binaries merge --ff-only main` after verifying clean state) and
-      check off `land-pr-497-mcp-server.md` in `task/task_prepare_v0_8_0_meta_task.md`.
-- [ ] **Mandatory manual review:** Verify every file modified in this phase and confirm
-      `r3bl-rust-analyzer-mcp-server 1.2.0` is live on crates.io and GitHub Releases.
+      (`cargo package --list --allow-dirty --manifest-path rust-analyzer-mcp-server/Cargo.toml`),
+      dry-run publish
+      (`cd rust-analyzer-mcp-server && cargo publish --dry-run --allow-dirty && cd ..`
+      without `--no-verify`), and audit `git diff`.
+- [ ] **Mandatory manual review (before commit, tag & publish):** Verify every file
+      modified in this phase.
     - [ ] `rust-analyzer-mcp-server/Cargo.toml`
     - [ ] `Cargo.lock`
     - [ ] `CHANGELOG.md`
-    - [ ] `docs/release-notes/r3bl-rust-analyzer-mcp-server/v1.2.0.md`
+    - [ ] `docs/release-notes/r3bl-rust-analyzer-mcp-server/v1.3.0.md`
     - [ ] `docs/release-guide.md`
+- [ ] Obtain explicit user confirmation before publishing
+      `r3bl-rust-analyzer-mcp-server 1.3.0` to crates.io.
+- [ ] Commit, tag, publish, release, and reinstall `v1.3.0-rust-analyzer-mcp-server`:
+    - Explicit `git add` (including `Cargo.lock`; no `git add -A`),
+      `git commit -m "v1.3.0-rust-analyzer-mcp-server"` (omit `-S`), and
+      `git tag -a v1.3.0-rust-analyzer-mcp-server -m "v1.3.0-rust-analyzer-mcp-server"`.
+    - Confirm clean `git status`, then run
+      `cd rust-analyzer-mcp-server && cargo publish && cd ..` (without `--no-verify` or
+      `--allow-dirty`).
+    - Verify crates.io shows `1.3.0` (`cargo search r3bl-rust-analyzer-mcp-server`).
+    - `git push origin main && git push origin v1.3.0-rust-analyzer-mcp-server`.
+    - `gh release create v1.3.0-rust-analyzer-mcp-server --title "v1.3.0-rust-analyzer-mcp-server" --notes-file docs/release-notes/r3bl-rust-analyzer-mcp-server/v1.3.0.md`.
+    - Reinstall locally: `cargo install --path rust-analyzer-mcp-server --force`.
+- [ ] **Post-release housekeeping:** Move `task/land-pr-497-mcp-server.md` →
+      `task/done/land-pr-497-mcp-server.md`, check off and update its link
+      (`done/land-pr-497-mcp-server.md`) in `task/task_prepare_v0_8_0_meta_task.md`, audit
+      `git diff`, and review before committing/pushing so `main` ends clean:
+    - [ ] `task/done/land-pr-497-mcp-server.md` _(moved from
+          `task/land-pr-497-mcp-server.md`)_
     - [ ] `task/task_prepare_v0_8_0_meta_task.md`

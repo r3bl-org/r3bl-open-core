@@ -105,7 +105,6 @@ _Meta Task: Prepare v0.8.0 Release_
 - [x] [rustdoc-fmt-clean-rust-code-fenced-blocks.md](done/rustdoc-fmt-clean-rust-code-fenced-blocks.md)
 - [x] [fix-macro-lint-warnings.md](done/fix-macro-lint-warnings.md)
 - [x] [switch-to-parallel-frontend.md](done/switch-to-parallel-frontend.md)
-- [ ] [task_feature_docs_and_real_testing_in_roc_0_8_0.md](task_feature_docs_and_real_testing_in_roc_0_8_0.md)
 - [ ] [task_release_0_8_0_plan.md](task_release_0_8_0_plan.md)
 - [ ] [land-pr-497-mcp-server.md](land-pr-497-mcp-server.md)
 - [ ] [task_v0_8_0_community_launch_posts.md](task_v0_8_0_community_launch_posts.md)

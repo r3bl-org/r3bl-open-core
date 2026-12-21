@@ -2,9 +2,9 @@ Task: Community Launch Posts for v0.8.0 Release Wave
 
 # Overview
 
-Announce the v0.8.0 release wave (`r3bl_tui 0.8.0`, `r3bl-cmdr 0.0.27`,
-`r3bl-build-infra 0.0.6`, and `r3bl-rust-analyzer-mcp-server 1.2.0`) across developer
-communities once all crates are live on crates.io and GitHub Releases.
+Announce the v0.8.0 release wave (`r3bl_analytics_schema 0.0.4`, `r3bl_tui 0.8.0`,
+`r3bl-cmdr 0.0.27`, `r3bl-build-infra 0.0.6`, and `r3bl-rust-analyzer-mcp-server 1.2.0`)
+across developer communities once all crates are live on crates.io and GitHub Releases.
 
 Follow `docs/release-guide.md` for channel tone and formatting. Keep posts curated and
 high-signal (do not paste the full 50KB release notes verbatim), linking readers to the
@@ -29,22 +29,27 @@ GitHub Release pages, `docs/why-good-docs-and-tests-matter.md`, crates.io, docs.
     - `r3bl-cmdr 0.0.27`: new `env-source` (100x faster Fish `bass` replacement on Unix +
       `.bat` loader for PowerShell on Windows), updated `edi` and `giti`.
     - `r3bl-build-infra 0.0.6`: ground-up lossless CST rewrite of `cargo-rustdoc-fmt`
-      (zero regex deps, `--lines`, `--fences-only`, 49-term auto-linker, ~50x faster
+      (zero regex deps, `--lines`, `--fences-only`, 54-term auto-linker, ~50x faster
       tests).
-    - `r3bl-rust-analyzer-mcp-server 1.2.0`: pure std-thread MCP server with pluggable
-      Rust LSP support (`--lsp-server` / `--lsp-arg` for `ridx`, `lspmux`, etc., via PR
-      #497 by `alex09x`).
+    - `r3bl-rust-analyzer-mcp-server 1.2.0`: pure std-thread MCP server with uniform
+      long-only CLI flags, typed error handling, `r3bl_tui 0.8.0` + `r3bl-cmdr 0.0.27`
+      updates, and docs.rs coverage (pluggable Rust LSP support via PR #497 follows in
+      `1.3.0`).
+    - `r3bl_analytics_schema 0.0.4`: leaf schema crate updated with docs.rs metadata,
+      stable-Rust compatibility, and refreshed docs/README.
 
 # Implementation plan
 
 ## Phase 1: Prepare Media & Drafts
 
-- [ ] Verify all four GitHub Releases and crates.io pages are live (`v0.8.0-tui`,
-      `v0.0.27-cmdr`, `v0.0.6-build-infra`, `v1.2.0-rust-analyzer-mcp-server`).
+- [ ] Verify all five GitHub Releases and crates.io pages are live
+      (`v0.0.4-analytics_schema`, `v0.8.0-tui`, `v0.0.27-cmdr`, `v0.0.6-build-infra`,
+      `v1.2.0-rust-analyzer-mcp-server`).
 - [ ] Capture or select demo GIFs / screenshots (e.g., `edi`, `pty_mux_example`,
       `choose_interactive`, `readline_async`) for embedding in Reddit and LinkedIn posts.
 - [ ] Verify external links in release notes and `docs/why-good-docs-and-tests-matter.md`
-      resolve cleanly before sharing.
+      resolve cleanly before sharing, and confirm the headline test count matches the
+      empirical runtime total from `./check.fish --test` + `cargo test --doc`.
 
 ## Phase 2: Publish Across Developer Communities
 

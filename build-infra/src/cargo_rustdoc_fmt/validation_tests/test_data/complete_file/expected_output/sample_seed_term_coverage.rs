@@ -160,7 +160,7 @@
 //! [`kqueue`]: https://en.wikipedia.org/wiki/Kqueue
 //! [`mio`]: mio
 //! [`OSC` spec]: https://en.wikipedia.org/wiki/ANSI_escape_code#OSC
-//! [`OSC`]: crate::osc_codes::OscSequence
+//! [`OSC`]: crate::OscSequence
 //! [`portable_pty`]: portable_pty
 //! [`pty`]: crate::core::pty
 //! [`PTY`]: https://en.wikipedia.org/wiki/Pseudoterminal

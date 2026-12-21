@@ -6,7 +6,10 @@
 
 <!-- R3BL TUI library & suite of apps focused on developer productivity -->
 
-<span style="color: #FD2F53; background: linear-gradient(90deg, #FD2F53, #285BFB); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;">R3BL TUI library &amp; suite of apps focused on developer productivity</span>
+<span style="color: #FD2F53; background: linear-gradient(90deg, #FD2F53, #285BFB);
+-webkit-background-clip: text; background-clip: text; -webkit-text-fill-color:
+transparent;">R3BL TUI library &amp; suite of apps focused on developer
+productivity</span>
 
 Please read the main [README.md] of the `r3bl-open-core` monorepo and workspace to get
 a better understanding of the context in which this crate is meant to exist.
@@ -50,7 +53,7 @@ To learn how we built this crate, please take a look at the following resources.
   [subscribing].
 - If you like consuming written content, here's our developer [site].
 
-[`r3bl-cmdr`]: https://crates.io/crates/r3bl_cmdr
+[`r3bl-cmdr`]: https://crates.io/crates/r3bl-cmdr
 [changelog]: https://github.com/r3bl-org/r3bl-open-core/blob/main/CHANGELOG.md#r3bl_analytics_schema
 [README.md]: https://github.com/r3bl-org/r3bl-open-core/blob/main/README.md
 [site]: https://developerlife.com/

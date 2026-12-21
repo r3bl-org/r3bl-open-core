@@ -6,18 +6,16 @@
 #![cfg_attr(not(test), deny(clippy::unwrap_in_result))]
 #![cfg_attr(not(test), deny(clippy::unwrap_used))]
 
-// XMARK: Prevent rustfmt from reformatting entire file.
-// The `custom_inner_attributes` nightly feature enables `#![rustfmt::skip]`.
-#![feature(custom_inner_attributes)]
-#![rustfmt::skip]
-
 //! # Why R3BL?
 //!
 //! <img src="https://r3bl.com/images/logos/r3bl-tui-icon.svg" height="128px">
 //!
 //! <!-- R3BL TUI library & suite of apps focused on developer productivity -->
 //!
-//! <span style="color: #FD2F53; background: linear-gradient(90deg, #FD2F53, #285BFB); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;">R3BL TUI library &amp; suite of apps focused on developer productivity</span>
+//! <span style="color: #FD2F53; background: linear-gradient(90deg, #FD2F53, #285BFB);
+//! -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color:
+//! transparent;">R3BL TUI library &amp; suite of apps focused on developer
+//! productivity</span>
 //!
 //! Please read the main [README.md] of the `r3bl-open-core` monorepo and workspace to get
 //! a better understanding of the context in which this crate is meant to exist.
@@ -61,7 +59,7 @@
 //!   [subscribing].
 //! - If you like consuming written content, here's our developer [site].
 //!
-//! [`r3bl-cmdr`]: https://crates.io/crates/r3bl_cmdr
+//! [`r3bl-cmdr`]: https://crates.io/crates/r3bl-cmdr
 //! [changelog]: https://github.com/r3bl-org/r3bl-open-core/blob/main/CHANGELOG.md#r3bl_analytics_schema
 //! [README.md]: https://github.com/r3bl-org/r3bl-open-core/blob/main/README.md
 //! [site]: https://developerlife.com/
@@ -103,7 +101,7 @@
 
 /// This is copied from `r3bl_core` crate's `common_type_aliases.rs` file.
 pub const DEFAULT_TINY_VEC_SIZE: usize = 16;
-/// This is copied from `r3bl_core` create's `common_type_aliases.rs` file.
+/// This is copied from `r3bl_core` crate's `common_type_aliases.rs` file.
 pub type TinyVecBackingStore<T> = smallvec::SmallVec<[T; DEFAULT_TINY_VEC_SIZE]>;
 
 // Attach.

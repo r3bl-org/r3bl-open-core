@@ -1,145 +1,320 @@
-Task: Release v0.8.0 Wave (`r3bl_tui`, `r3bl-cmdr`, `r3bl-build-infra`)
+Task: Release v0.8.0 Wave (All 5 Workspace Crates)
 
 # Overview
 
-Execute the coordinated v0.8.0 release wave across `r3bl_tui`, `r3bl-cmdr`, and
-`r3bl-build-infra` using the `/release-crate` skill, decoupling `self_upgrade` Phases 3–8
-(`0.8.x` / `0.9.x`) and decoupling PR #497 + the `r3bl-rust-analyzer-mcp-server 1.2.0`
-release (tracked independently in `task/land-pr-497-mcp-server.md`).
+Execute the coordinated v0.8.0 release wave across all 5 workspace crates using `/release`
+(`.agents/skills/release-crate/SKILL.md`) so crates.io and docs.rs pick up the new
+documentation, READMEs, `[package.metadata.docs.rs]` configs, and v0.8.0 changes across
+the workspace. Phase 1 completes the First-Class Docs & Real-Code Testing manifesto,
+landing pages, release tooling alignment, and standalone release notes before publishing
+crates in DAG order across Phases 2–6.
 
-## Publication Order & Target Versions
+Out of scope for this wave:
 
-1. **`r3bl_tui`**: `0.7.8` → **`0.8.0`** (`v0.8.0-tui`) — includes
-   `task/task_feature_docs_and_real_testing_in_roc_0_8_0.md`.
-2. **`r3bl-cmdr`**: `0.0.26` → **`0.0.27`** (`v0.0.27-cmdr`) — depends on
-   `r3bl_tui 0.8.0`; leaves `cmdr/src/self_upgrade/` as-is (unwired in binaries).
-3. **`r3bl-build-infra`**: `0.0.5` → **`0.0.6`** (`v0.0.6-build-infra`) — depends on
-   `r3bl_tui 0.8.0` and `r3bl-cmdr 0.0.27`.
+- `self_upgrade` Phases 3–8 (`task/task_binaries_self_upgrade_support.md`, deferred to
+  `0.8.x` / `0.9.x`; `pub mod self_upgrade` stays in `r3bl-cmdr` as-is, unwired in
+  binaries, omitted from user-facing `v0.0.27` notes).
+- PR #497 (decoupled to `r3bl-rust-analyzer-mcp-server 1.3.0` in
+  `task/land-pr-497-mcp-server.md`).
 
-> **Note on `r3bl-rust-analyzer-mcp-server`:** Phases 1 and 2 still update the workspace
-> path/version dependencies (`r3bl_tui = "0.8.0"` and `r3bl-cmdr = "0.0.27"`) inside
-> `rust-analyzer-mcp-server/Cargo.toml` (keeping its package version at `1.1.4`) so the
-> workspace remains consistent. Landing PR #497 and releasing
-> `r3bl-rust-analyzer-mcp-server 1.2.0` (`v1.2.0-rust-analyzer-mcp-server`) are tracked in
-> `task/land-pr-497-mcp-server.md` after this wave completes.
+## Dependency DAG & Release Matrix
 
-## Worktree Execution Model
+```text
+Level 0 (no workspace deps):
+  r3bl_analytics_schema (0.0.3 -> 0.0.4)     r3bl_tui (0.7.8 -> 0.8.0)
+               \                                 /   |    \
+                \                               /    |     \
+                 v                             v     |      \
+Level 1:         r3bl-cmdr (0.0.26 -> 0.0.27)        |       \
+                    /                \               |        \
+                   v                  v              v         v
+Level 2:  r3bl-build-infra      r3bl-rust-analyzer-mcp-server
+          (0.0.5 -> 0.0.6)       (1.1.4 -> 1.2.0)
+```
 
-- **`~/github/roc` (`main` branch):** Execute **Phases 1, 2, and 3** here. The
-  `/release-crate` workflow requires releasing, tagging, and pushing from a clean `main`
-  branch.
-- After Phase 3 completes, fast-forward linked worktrees (`~/github/roc-mcp-server` and
-  `~/github/roc-binaries`) to `main` via `git -C <worktree> merge --ff-only main` so
-  `task/land-pr-497-mcp-server.md` starts cleanly from `v0.0.6-build-infra`.
+- **Phase 2 — `r3bl_analytics_schema`** (`0.0.3` → `0.0.4`, tag `v0.0.4-analytics_schema`)
+    - Toolchain: Stable (no `#![feature]`)
+    - `[package] exclude`: _(none)_
+    - `cargo readme`: Yes | Local install: No
+- **Phase 3 — `r3bl_tui`** (`0.7.8` → `0.8.0`, tag `v0.8.0-tui`)
+    - Toolchain: **Nightly**
+    - `[package] exclude`: `["*.perf-folded", "**/AGENTS.md"]`
+    - `cargo readme`: Yes | Local install: No
+- **Phase 4 — `r3bl-cmdr`** (`0.0.26` → `0.0.27`, tag `v0.0.27-cmdr`)
+    - Toolchain: **Nightly**
+    - `[package] exclude`: `["videos/", "systemd-nspawn/"]`
+    - `cargo readme`: Yes | Local install: Yes
+- **Phase 5 — `r3bl-build-infra`** (`0.0.5` → `0.0.6`, tag `v0.0.6-build-infra`)
+    - Toolchain: **Nightly**
+    - `[package] exclude`: `["**/AGENTS.md"]` + `git rm build-infra/Cargo.lock`
+    - `cargo readme`: Yes | Local install: Yes
+- **Phase 6 — `r3bl-rust-analyzer-mcp-server`** (`1.1.4` → `1.2.0`, tag
+  `v1.2.0-rust-analyzer-mcp-server`)
+    - Toolchain: **Nightly**
+    - `[package] exclude`: `["AGENTS.md", "package.json"]`
+    - `cargo readme`: **No** (hand-crafted) | Local install: Yes
 
 ## Decisions & Invariants
 
-- **Keep `self_upgrade` in `r3bl-cmdr` as-is (`pub mod self_upgrade`):** No binary flattens
-  `UpgradeCLIArgs` or invokes `upgrade_journey!`, so `self_upgrade` is inert at runtime
-  while remaining publicly exported (visible on `docs.rs` and available to external crates
-  like `r3bl-base`). Omit it from user-facing `v0.0.27` changelog and release notes; keep
-  `task/task_binaries_self_upgrade_support.md` in `task/task_prepare_v0_8_0_meta_task.md`
-  for `0.8.x` / `0.9.x`.
-- **Hold `r3bl_analytics_schema` at `0.0.3`:** Skip releasing `0.0.4` in this wave
-  (`r3bl-cmdr 0.0.27` builds and publishes cleanly against `0.0.3`); revisit alongside the
-  `r3bl-base` backend and `self_upgrade` rollout after `0.8.0`.
-- **Trim crates.io tarballs:** Add per-crate `[package] exclude = [...]` lists in each
-  crate's `Cargo.toml` (and `git rm build-infra/Cargo.lock`) so repo-internal flamegraphs,
-  videos, nspawn scripts, and `AGENTS.md` files are excluded from `.crate` uploads.
-- **`lychee` & `./check.fish --full` hygiene:** Exclude unreleased `/releases/tag/v.*`
-  URLs in `lychee.toml` and push the Phase 1 doc-prep commit (renaming
-  `docs/why-good-docs-and-tests-matter.md`) to `origin/main` before running
-  `./check.fish --full` so `lychee` hits zero 404s. Also inspect `git status` after
-  `--full` because `check_star_history` may modify `.github/assets/star-history.svg`.
-- **Bi-directional release linking & tag pinning:** Keep `CHANGELOG.md` headers
-  (`### vX.Y.Z (YYYY-MM-DD)`) and bottom anchors in `docs/release-notes/<crate>/vX.Y.Z.md`
-  synchronized to the actual release date (re-running `mktoc CHANGELOG.md` and
-  `prettier --write CHANGELOG.md`), and pin `blob/main/` / `tree/main/` links in
-  `docs/release-notes/r3bl_tui/v0.8.0.md` to `v0.8.0-tui`.
-- **README generation rule:** Run `cargo readme > README.md` for `tui`, `cmdr`, and
-  `build-infra` *after* `./check.fish` formatting passes so rustdoc formatting never
-  leaves `README.md` out of sync with `src/lib.rs`.
-- **Separate `./check.fish` invocations:** `check.fish` only parses `$argv[1]`, so run
-  `--fmt`, `--clippy`, `--quick-doc`, and `--test` as separate commands.
-- **Publish guardrails:** Always dry-run
-  (`cargo publish --dry-run --allow-dirty --no-verify`), get explicit user confirmation
-  before every `cargo publish`, stage release files explicitly (including `Cargo.lock`; no
-  `git add -A`), omit `-S` on release commits, and verify `cargo search <crate>`
-  propagation before publishing downstream crates.
+- **Nightly-Rust breaking change (4 of 5 crates):** `r3bl_tui` (`custom_inner_attributes`,
+  `adt_const_params`, `associated_type_defaults`), `r3bl-cmdr`
+  (`custom_inner_attributes` + `r3bl_tui`), `r3bl-build-infra`
+  (`custom_inner_attributes` + `r3bl_tui`/`r3bl-cmdr`), and
+  `r3bl-rust-analyzer-mcp-server` (`r3bl_tui` + `r3bl-cmdr`) now **require Rust nightly**
+  (pinned to `nightly-2026-12-20` in `rust-toolchain.toml`). Only `r3bl_analytics_schema`
+  uses no `#![feature]` attributes; all workspace validation runs on the pinned nightly
+  toolchain. Document this prominently as a breaking change in all 4 `CHANGELOG.md`
+  entries, standalone release notes, crate READMEs/lib docs, root `README.md`, `cmdr`
+  runtime upgrade prompts (`ui_str.rs`), `docs/release-guide.md`, and
+  `.agents/skills/release-crate/SKILL.md` (`cargo +nightly install ... --force` for
+  binaries; nightly toolchain note for `r3bl_tui` consumers).
+- **Single-branch, clean-tree & task-file hygiene:** Execute all phases on clean `main` in
+  `/home/nazmul/repos/roc`. Start Phase 1 on clean `main` (committing any final plan edits
+  first). Keep `git status` clean through every publish phase (Phases 2–6): obtain manual
+  review approval _before_ commit/tag/publish, and write `[x]` checkbox updates into
+  `task/task_release_0_8_0_plan.md` only _after_ `cargo publish` + push (committing them
+  in dedicated `[task]` commits between phases, or deferring to Phase 6 housekeeping).
+  Never run `cargo publish` with `--allow-dirty`.
+- **Tarball verification enabled by default (drop `--no-verify`):** `.cargo/config.toml`
+  now uses bundled `rust-lld` instead of `wild`. Run `cargo package --list --allow-dirty`
+  and `cargo publish --dry-run --allow-dirty` **without** `--no-verify` (and clean-tree
+  `cargo publish` without `--no-verify`) so every newly added `[package] exclude` list is
+  verified by compiling the unpacked `.crate` tarball. Only re-introduce `--no-verify` if
+  an empirically verified Cargo/toolchain blocker occurs.
+- **Pre-commit / pre-publish manual review gate:** `git diff` audit and Mandatory Manual
+  Review MUST complete **before** `git push` (Phase 1) and **before** commit, tag, and
+  irreversible `cargo publish` (Phases 2–6).
+- **Shared-ethos framing (not derivative):** Never describe ROC's documentation or
+  real-code testing philosophy as "inspired by SQLite" or "SQLite-inspired." Cite Richard
+  Hipp's [Reliability Lessons From SQLite](https://youtu.be/V_qzqY1bb7I) as **independent
+  convergence**.
+- **Single consolidated manifesto:** Rename `docs/why-good-docs-matter.md` via `git mv` to
+  `docs/why-good-docs-and-tests-matter.md` (no redirect stub) and verify zero remaining
+  `why-good-docs-matter` references (`rg "why-good-docs-matter"`). Follow
+  `write-documentation` style rules.
+- **Scoped `lychee.toml` exclusion, tag-pinned links & bi-directional linking:**
+  Temporarily exclude only the 5 unreleased wave tags in `lychee.toml` during Phase 1B and
+  remove that temporary rule in Phase 6 post-wave housekeeping. Synchronize `CHANGELOG.md`
+  headers (`### vX.Y.Z (YYYY-MM-DD)`), TOC (`mktoc CHANGELOG.md` +
+  `prettier --write CHANGELOG.md`), and bottom anchors in
+  `docs/release-notes/<crate>/vX.Y.Z.md` to actual release dates. Always pin repo
+  file/asset URLs (`blob/`/`tree/`/`raw.githubusercontent.com/`) inside standalone release
+  notes to their crate's release tag (`vX.Y.Z-<crate>`) rather than `main` (only
+  `CHANGELOG.md` anchor links stay on `main`), and codify this rule in
+  `.agents/skills/release-crate/SKILL.md` and `docs/release-guide.md`.
+
+## Wave-Specific Protocol Deltas (extends `/release`)
+
+Once Phase 1B aligns `.agents/skills/release-crate/SKILL.md`, Phases 2–6 follow `/release`
+directly with these wave-specific rules:
+
+1. **Format → README → Validate order:** Run `cargo update --workspace` and
+   `./check.fish --fmt`, regenerate `README.md` via `cargo readme` (4 crates per Release
+   Matrix; **never** `rust-analyzer-mcp-server`), _then_ run remaining checks (`--clippy`,
+   `--quick-doc`, `--test` as separate invocations since `check.fish` only parses
+   `$argv[1]`, plus `cargo test --doc -q`). Phase 3 (`r3bl_tui`) runs
+   `./check.fish --full` (which already includes doctests) and `/test-cross-platform`.
+2. **Review before irreversible actions:** Run `cargo package --list --allow-dirty` +
+   `cargo publish --dry-run --allow-dirty` (without `--no-verify`), audit `git diff`,
+   review every file in the phase's Mandatory Manual Review list, and get explicit user
+   approval _before_ staging/committing (`git commit -m "vX.Y.Z-<crate>"`, no `-S`),
+   tagging, publishing (`cargo publish` on a clean tree), pushing, and creating the GitHub
+   Release. Record `[x]` checkbox updates in `task/task_release_0_8_0_plan.md` _after_
+   publish/push so `git status` stays clean during commit, tag, and publish.
+3. **Propagation & local install:** Confirm `cargo search <crate>` shows the new version
+   before starting downstream phases, and run `cargo install --path <crate> --force` for
+   binary crates (`cmdr`, `build-infra`, `rust-analyzer-mcp-server`).
 
 # Implementation plan
 
-## Phase 1: Feature Docs & Release `r3bl_tui` `0.8.0`
+## Phase 1: Pre-Release Docs Manifesto, Tooling Alignment & Release Notes Prep
 
-Execute in `~/github/roc` (`main`). Complete the First-Class Docs & Real-Code Testing
-work, reconcile pre-`e73cdee5` release-note drift, and publish `r3bl_tui 0.8.0`.
+Consolidate ROC's **First-Class Documentation** and **Real-Code Testing, Not Mocks**
+pillars across the manifesto and landing pages, align release tooling (`SKILL.md`,
+`docs/release-guide.md`, `lychee.toml`, `run.fish`), reconcile all 5 standalone release
+notes on disk, and push the doc-prep commit to `origin/main` before publishing any crate.
 
-- [ ] Complete `task/task_feature_docs_and_real_testing_in_roc_0_8_0.md`:
-    - `git mv docs/why-good-docs-matter.md docs/why-good-docs-and-tests-matter.md` and
-      expand into the consolidated manifesto (shared ethos framing with Richard Hipp's
-      SQLite talk), linking from `docs/README.md`, `tui/src/lib.rs`, `README.md`,
-      `docs/release-notes/r3bl_tui/v0.8.0.md`, and `CHANGELOG.md`.
-    - Fix the `environment.H` typo in `tui/src/lib.rs`, remove stale `rc` from the
-      `fish run.fish binaries` row in root `README.md`, and verify zero remaining
-      `why-good-docs-matter` links (`rg "why-good-docs-matter"`).
-- [ ] Prepare `lychee.toml` and push the Phase 1 doc-prep commit before `--full`:
-    - Add an exclude rule in `lychee.toml` for unreleased `/releases/tag/v.*` URLs
-      (`^https?://github\.com/r3bl-org/r3bl-open-core/releases/tag/v[0-9]`).
-    - Commit and push the manifesto/doc-prep changes (`docs/why-good-docs-and-tests-matter.md`,
-      `docs/README.md`, `README.md`, `tui/src/lib.rs`, `lychee.toml`) to `origin/main` so
-      `blob/main/docs/why-good-docs-and-tests-matter.md` resolves when `lychee` runs.
-- [ ] Bump `version = "0.8.0"` in `tui/Cargo.toml`, add
-      `exclude = ["*.perf-folded", "**/AGENTS.md"]` under `[package]`,
-      and update `r3bl_tui = { path = "../tui", version = "0.8.0" }` in `cmdr/Cargo.toml`,
-      `build-infra/Cargo.toml`, and `rust-analyzer-mcp-server/Cargo.toml`.
-- [ ] Update `CHANGELOG.md` under `r3bl_tui` `### v0.8.0`:
-    - Set actual release date (replacing `2026-09-18`).
-    - Fix `App::app_render` (`miette::Result<()>` instead of `CommonResult`) and document
-      crate-wide removal of `CommonResult`, `CommonError`, and `TuiAvailability`, plus
-      breaking OSC renames (`core::osc` now crate-private; `OscController` → `OscSender`,
-      `OscEvent` → `OscPtyEvent`, `OscBuffer` → `PtyOscProgressScanner`).
-    - Add `e73cdee5` changes: typed `thiserror::Error + miette::Diagnostic` errors,
-      `try_*` prefix standardization, `report_unrecoverable_error()`, dropped `clap` and
-      `sha2` dependencies, `StdThreadTokioRunner`, `HexSlice`, `ETXTBSY`-safe `exec_file`,
-      `TempDir` / `HermeticExecContext`, `--document-private-items`, and Windows ConPTY /
-      `readline_async` fixes.
-    - Run `mktoc CHANGELOG.md` and `prettier --write CHANGELOG.md`.
-- [ ] Update `docs/release-notes/r3bl_tui/v0.8.0.md`:
-    - Fix drifted `try_*` code snippets (`try_setup_full_screen_tui`, `try_start` /
-      `try_start_async`, `try_send_*_query`).
-    - Fix the inaccurate "Non-Breaking / backward-compatible `core/osc`" callout and add
-      Migration Guide subsections for typed library errors / `try_*` naming and OSC
-      renames (`OscController` → `OscSender`, `OscEvent` → `OscPtyEvent`,
-      `OscBuffer` → `PtyOscProgressScanner`).
-    - Add `osc_diagnostics.rs` to Interactive Demos and reconcile the demo count.
-    - Pin all `blob/main/` and `tree/main/` reference links at the bottom of `v0.8.0.md`
-      to `v0.8.0-tui` (`blob/v0.8.0-tui/` and `tree/v0.8.0-tui/`), and sync the bottom
-      `[r3bl_tui v0.8.0 Changelog Entry]` anchor to the release date.
-- [ ] Run `cargo update --workspace`, `./check.fish --full` (check `git status` for any
-      `.github/assets/star-history.svg` update), and `/test-cross-platform` (Linux, macOS,
-      Windows).
-- [ ] Update `docs/release-guide.md` for `v0.8.0-tui` and regenerate `tui/README.md`
-      *after* formatting (`cd tui && cargo readme > README.md && cd ..`).
-- [ ] Verify trimmed tarball contents (`cargo package --list --allow-dirty --manifest-path tui/Cargo.toml`)
-      and dry-run publish:
-      `cd tui && cargo publish --dry-run --allow-dirty --no-verify && cd ..`.
-- [ ] Obtain explicit user confirmation before publishing `r3bl_tui 0.8.0` to crates.io.
-- [ ] Commit, tag, publish, and release `v0.8.0-tui`:
-    - Explicit `git add` (including `Cargo.lock`), `git commit -m "v0.8.0-tui"`, and
-      `git tag -a v0.8.0-tui -m "v0.8.0-tui"`.
-    - `cd tui && cargo publish --no-verify --allow-dirty && cd ..`.
-    - Verify crates.io propagation (`cargo search r3bl_tui` shows `0.8.0`).
-    - `git push origin main && git push origin v0.8.0-tui`.
-    - `gh release create v0.8.0-tui --title "v0.8.0-tui" --notes-file docs/release-notes/r3bl_tui/v0.8.0.md`.
-- [ ] **Mandatory manual review:** Verify every file modified in this phase and confirm
-      `r3bl_tui 0.8.0` is live on crates.io and GitHub Releases.
-    - [ ] `docs/why-good-docs-and-tests-matter.md`
+### 1A. Consolidated Philosophy Manifesto, Landing Pages & `run.fish`
+
+- [ ] Inventory all references (`rg "why-good-docs-matter"`), then
+      `git mv docs/why-good-docs-matter.md docs/why-good-docs-and-tests-matter.md`.
+- [ ] Restructure `docs/why-good-docs-and-tests-matter.md` into a unified manifesto:
+    - **Opening thesis:** Documentation and real-code testing as twin pillars of ROC's
+      engineering ethos, citing Richard Hipp's SQLite talk as independent convergence.
+    - **Part 1 — Why Good Docs Matter:** Preserve existing empirical research and add
+      v0.8.0 doc engineering (`cargo-rustdoc-fmt` lossless CST formatter, doctests,
+      `--document-private-items`, `lychee`, Pedagogical Links, `docs/boxes.md`,
+      architecture-as-prose).
+    - **Part 2 — Why Real-Code Tests Matter (Not Mocks):** Real PTYs (Unix PTY & Windows
+      ConPTY), hermetic subprocesses, local TCP `mockito`, Linux `ETXTBSY` proofs, 3-tier
+      protocol conformance, golden/visual UI snapshots, Zero Test Bloat + surgical
+      `cargo-llvm-cov`, unconditional `test_fixtures`, and cross-platform fleet testing
+      (measure the empirical test count directly with `cargo test --all-targets -q` +
+      `cargo test --doc -q`—since `./check.fish --test` suppresses `N passed` summaries—
+      before locking any headline figure into prose, and sync both the count and command
+      into `task/task_v0_8_0_community_launch_posts.md`).
+    - **Summary Table:** Map principles to concrete mechanisms and commands.
+- [ ] Update `docs/README.md`: link `docs/why-good-docs-and-tests-matter.md`, fix the
+      blanket `cargo readme` statement + `.lib.rs` typo, and prune/repair its dead
+      relative links (`docs/task_*.md` and non-existent `docs/done/` paths ignored by
+      `lychee` via `^file://`).
+- [ ] Update `tui/src/lib.rs`, run `cargo rustdoc-fmt`, and regenerate `tui/README.md` via
+      `cargo readme`: upgrade `## Automated Headless Testing & Benchmarking` (fixing the
+      `environment.H` typo), add peer `## First-Class Documentation`, fix
+      `scan_osc_sequence` → `OscScanResult::scan` drift, and verify legacy
+      `r3bl-rs-utils`/`r3bl-cmdr` links at the bottom of `tui/src/lib.rs`. Keep
+      `r3bl_tui = "0.7.8"` until Phase 3.
+- [ ] Update root `README.md`: upgrade `### Automated Headless Testing & Benchmarking`,
+      add peer `### First-Class Documentation`, update doc/reference links to
+      `docs/why-good-docs-and-tests-matter.md`, remove unshipped `spawny`, and remove
+      stale `rc` from the `fish run.fish binaries` row. Keep `r3bl_tui = "0.7.8"` until
+      Phase 3.
+- [ ] Update `run.fish`: remove all stale `rc` mentions (help text, `install-cargo-tools`
+      / `update-cargo-tools` comments, and `set binaries`), and guard `function docs` to
+      skip `cargo readme` for `rust-analyzer-mcp-server` so `fish run.fish docs` never
+      clobbers its hand-crafted `README.md`.
+- [ ] Confirm zero remaining `why-good-docs-matter` references across the repository.
+
+### 1B. Release Notes Reconciliation, Tooling Alignment & Doc-Prep Commit
+
+- [ ] Reconcile all 5 standalone release notes on disk against `git diff <prev-tag>..HEAD`
+      and current CLI schemas (dates/anchors final-synced at each crate's publish phase):
+    - Create `docs/release-notes/r3bl_analytics_schema/v0.0.4.md` (stable-Rust cleanup,
+      `docs.rs` metadata + fixed `documentation` URL, `Debug` derives, `const fn`
+      constructor, dropped `smallstr`, `serde_json` moved to `[dev-dependencies]`,
+      `[lints] workspace = true`, updated README/docs).
+    - Reconcile `docs/release-notes/r3bl_tui/v0.8.0.md`: add nightly-Rust breaking change
+      notice, upgraded testing + docs highlights, `why-good-docs-and-tests-matter.md`
+      link, accurate OSC migration guidance (`core::ansi::osc` is `pub(crate)` — direct
+      external imports to `r3bl_tui::*` / `r3bl_tui::core::ansi::*` and note removed
+      `core::osc` path), typed-error/`try_*`/OSC migration fixes (including missed
+      `setup_full_screen_tui()?` → `try_setup_full_screen_tui()` and unused snippet
+      imports), `osc_diagnostics.rs` in examples (16 total), and pin `blob/main/` /
+      `tree/main/` links to `v0.8.0-tui`.
+    - Reconcile `docs/release-notes/r3bl-cmdr/v0.0.27.md`: add nightly-Rust breaking
+      change notice (`cargo +nightly install r3bl-cmdr --force`), fix `env-source`
+      long-only flags, document breaking CLI removals (`-l`/`-n`/`rc`, `--log-file`
+      requiring `--enable-logging`) and `e73cdee5` highlights, list both bumped workspace
+      deps (`r3bl_analytics_schema = "0.0.4"` and `r3bl_tui = "0.8.0"`), and omit unwired
+      `self_upgrade`.
+    - Reconcile `docs/release-notes/r3bl-build-infra/v0.0.6.md`: add nightly-Rust breaking
+      change notice (`cargo +nightly install r3bl-build-infra --force`), document breaking
+      CLI removals (`-c`/`-w`/`-d`/`--verbose`/`-v`, stale `--dry-run (-d)` and deleted
+      `Verbosity` removed; `--dry-run`/`--skip-cargo-fmt` not new), frame the 54-term
+      auto-linker as net-new since `v0.0.5` (removing inaccurate `49` /
+      `19 New Seed Terms` framing), fix the `Cargo.toml` dependency diff (including new
+      `r3bl-cmdr 0.0.27`, dropping false `once_cell`/`serde_json` claim), and add
+      `e73cdee5` highlights.
+    - Reconcile `docs/release-notes/r3bl-rust-analyzer-mcp-server/v1.2.0.md`: add
+      nightly-Rust breaking change notice
+      (`cargo +nightly install r3bl-rust-analyzer-mcp-server --force`), document
+      `e73cdee5` breaking CLI/library changes, `r3bl_tui 0.8.0` + `r3bl-cmdr 0.0.27`, and
+      `docs.rs` updates (omit PR #497).
+- [ ] Update `lychee.toml`: remove `"docs/release-notes/.*"` (so all 5 standalone release
+      notes are validated), remove stale entries (legacy `v[0-9].*-tui/CHANGELOG.md` regex
+      and deleted `link_converter.rs`/`technical_term_linker.rs` paths), and add a
+      temporary scoped regex excluding only the 5 unreleased wave tags
+      (`v0\.0\.4-analytics_schema|v0\.8\.0-tui|v0\.0\.27-cmdr|v0\.0\.6-build-infra|v1\.2\.0-rust-analyzer-mcp-server`).
+- [ ] Update `.agents/skills/release-crate/SKILL.md`:
+    - Add `r3bl_analytics_schema` Discoverability Intro block, fix malformed Markdown code
+      fences, align `r3bl-cmdr` emojis (`😺 giti`, `🦜 edi`, `📜 env-source`), and update
+      the 4 nightly crates' install/usage snippets (`cargo +nightly install ...`).
+    - Add `analytics_schema` to the `cargo readme` list and move `cargo readme` _before_
+      validation checks (`--clippy`/`--quick-doc`/`--test`/`cargo test --doc -q`).
+    - Move `git diff` + manual review strictly _before_ commit/tag/publish; drop stale
+      `wild` note, `--no-verify`, and `--allow-dirty` on clean-tree publish.
+- [ ] Clean up `docs/release-guide.md`: fix the garbled `mktoc` TOC (prevent `#` bash
+      comments inside code fences from being parsed as headings), remove stale `wild` /
+      `--no-verify` / `git commit -S` / `git add -A` / `git push --tags` /
+      `~/github/r3bl-open-core/` references across the prose overview, bash workflow, and
+      `Deprecated workflow for archived crates` sections (collapsing the deprecated
+      archived-crates section to a brief link to `r3bl-open-core-archive` and stripping
+      `#` comments from its fence), remove stale `spawny` TODOs, update the release-notes
+      install template to `cargo +nightly install <crate> --force`, and align with
+      `SKILL.md`.
+- [ ] Format modified Markdown (`prettier --write`), run `./check.fish --quick` and
+      `./check.fish --quick-doc` (validating `tui/src/lib.rs` intra-doc links including
+      `OscScanResult::scan`), run `lychee` on all Phase 1 files (including the 5 release
+      notes) _before_ committing (expecting only not-yet-pushed
+      `blob/main/docs/why-good-docs-and-tests-matter.md` links to fail prior to push), and
+      audit `git diff`.
+- [ ] **Mandatory manual review (before commit & push):** Verify every Phase 1 file.
+    - [ ] `docs/why-good-docs-and-tests-matter.md` _(renamed from
+          `docs/why-good-docs-matter.md`)_
     - [ ] `docs/README.md`
     - [ ] `README.md`
+    - [ ] `run.fish`
+    - [ ] `tui/src/lib.rs`
+    - [ ] `tui/README.md`
+    - [ ] `task/task_v0_8_0_community_launch_posts.md`
     - [ ] `lychee.toml`
+    - [ ] `.agents/skills/release-crate/SKILL.md`
+    - [ ] `docs/release-guide.md`
+    - [ ] `docs/release-notes/r3bl_analytics_schema/v0.0.4.md`
+    - [ ] `docs/release-notes/r3bl_tui/v0.8.0.md`
+    - [ ] `docs/release-notes/r3bl-cmdr/v0.0.27.md`
+    - [ ] `docs/release-notes/r3bl-build-infra/v0.0.6.md`
+    - [ ] `docs/release-notes/r3bl-rust-analyzer-mcp-server/v1.2.0.md`
+- [ ] Explicitly stage, commit, and push **only** Phase 1 files to `origin/main` (leaving
+      `git status` clean). Run `lychee` explicitly on all committed Phase 1 files
+      (including the 5 release notes, since `check_lychee_changed_files` only scans
+      `git diff --name-only HEAD`) and spot-check `https://youtu.be/V_qzqY1bb7I` outside
+      `lychee`.
+
+## Phase 2: Release `r3bl_analytics_schema` `0.0.4`
+
+- [ ] Fix `analytics_schema/src/lib.rs` doc formatting before `cargo readme`: merge the
+      split `//!` block before `# Analytics Schema` (include it in the TOC) and replace
+      bare intra-doc links (`AnalyticsRecord`, `AnalyticsEvent`,
+      `AnalyticsEventNoTimestamp`) with explicit
+      `https://docs.rs/r3bl_analytics_schema/latest/r3bl_analytics_schema/struct.<Name>.html`
+      URLs or plain backticks (never `crate::...` ref-defs, which `cargo readme` emits as
+      broken non-URLs in `README.md`).
+- [ ] Bump `version = "0.0.4"` in `analytics_schema/Cargo.toml` (adding `authors`,
+      `keywords`, and `categories` for crates.io metadata parity with the other 4 crates)
+      and update `r3bl_analytics_schema` version in `cmdr/Cargo.toml`.
+- [ ] Add `### v0.0.4 (YYYY-MM-DD)` (+ `[v0.0.4-analytics_schema]` ref link) in
+      `CHANGELOG.md`, sync date & bottom anchor in
+      `docs/release-notes/r3bl_analytics_schema/v0.0.4.md`, and update
+      `docs/release-guide.md`.
+- [ ] Run `/release` prep & verification per `Wave-Specific Protocol Deltas`.
+- [ ] **Mandatory manual review (before commit, tag & publish):**
+    - [ ] `analytics_schema/src/lib.rs`
+    - [ ] `analytics_schema/Cargo.toml`
+    - [ ] `analytics_schema/README.md`
+    - [ ] `cmdr/Cargo.toml`
+    - [ ] `Cargo.lock`
+    - [ ] `CHANGELOG.md`
+    - [ ] `docs/release-notes/r3bl_analytics_schema/v0.0.4.md`
+    - [ ] `docs/release-guide.md`
+- [ ] Obtain user publish approval, commit & tag `v0.0.4-analytics_schema`, run
+      `cargo publish` on a clean tree, push + create GitHub Release, and verify
+      `cargo search r3bl_analytics_schema` reports `0.0.4`.
+
+## Phase 3: Release `r3bl_tui` `0.8.0`
+
+- [ ] Bump `version = "0.8.0"` + `[package] exclude` in `tui/Cargo.toml`, and update
+      `r3bl_tui` version in `cmdr/Cargo.toml`, `build-infra/Cargo.toml`, and
+      `rust-analyzer-mcp-server/Cargo.toml`.
+- [ ] Update `tui/src/lib.rs` and root `README.md`: bump `r3bl_tui = "0.7.8"` → `"0.8.0"`,
+      add the nightly-Rust toolchain requirement notice, and update all
+      `cargo install r3bl-cmdr` snippets in `tui/src/lib.rs` to
+      `cargo +nightly install r3bl-cmdr`.
+- [ ] Reconcile `CHANGELOG.md` (`r3bl_tui` `### v0.8.0`) against
+      `git diff v0.7.8-tui..HEAD` and Phase 1B's release note (also fixing
+      `OscScanState`/`scan_osc_sequence` → `OscScanResult`/`OscScanResult::scan`, the
+      malformed ``[`generate_pty_test!]:`` ref-def missing its closing backtick, and
+      pre-existing dead historical links such as `docs.rs` and deleted
+      `docs/memory_architecture.md` so `lychee` passes with zero 404s), sync date & bottom
+      anchor in `docs/release-notes/r3bl_tui/v0.8.0.md`, and update
+      `docs/release-guide.md` (removing stale `r3bl_analytics_schema` dep note).
+- [ ] Run `/release` prep & verification per `Wave-Specific Protocol Deltas`, using
+      `./check.fish --full` (includes doctests) + `/test-cross-platform`.
+- [ ] **Mandatory manual review (before commit, tag & publish):**
     - [ ] `tui/Cargo.toml`
     - [ ] `tui/src/lib.rs`
     - [ ] `tui/README.md`
+    - [ ] `README.md`
     - [ ] `cmdr/Cargo.toml`
     - [ ] `build-infra/Cargo.toml`
     - [ ] `rust-analyzer-mcp-server/Cargo.toml`
@@ -147,111 +322,113 @@ work, reconcile pre-`e73cdee5` release-note drift, and publish `r3bl_tui 0.8.0`.
     - [ ] `CHANGELOG.md`
     - [ ] `docs/release-notes/r3bl_tui/v0.8.0.md`
     - [ ] `docs/release-guide.md`
+    - [ ] `.github/assets/star-history.svg` _(if updated by `--full`)_
+- [ ] Obtain user publish approval; if `.github/assets/star-history.svg` was updated by
+      `--full`, commit it (reviewed) before tagging so `git status` is clean. Commit & tag
+      `v0.8.0-tui`, run `cargo publish` on a clean tree, push + create GitHub Release, and
+      verify `cargo search r3bl_tui` reports `0.8.0`.
 
-## Phase 2: Release `r3bl-cmdr` `0.0.27`
+## Phase 4: Release `r3bl-cmdr` `0.0.27`
 
-Execute in `~/github/roc` (`main`) after `r3bl_tui 0.8.0` is live on crates.io. Keep
-`cmdr/src/self_upgrade/` as-is (`pub mod self_upgrade`, unwired in binaries).
+Execute after `r3bl_analytics_schema 0.0.4` and `r3bl_tui 0.8.0` are live on crates.io.
 
-- [ ] Bump `version = "0.0.27"` in `cmdr/Cargo.toml`, add
-      `exclude = ["videos/", "systemd-nspawn/"]` under `[package]`, and update
-      `r3bl-cmdr = { path = "../cmdr", version = "0.0.27" }` in `build-infra/Cargo.toml`
-      and `rust-analyzer-mcp-server/Cargo.toml`.
-- [ ] Update `CHANGELOG.md` under `r3bl-cmdr` `### v0.0.27`:
-    - Set actual release date (replacing `2026-09-18`).
-    - Add breaking CLI changes: long-only CLI standardization removing `-l`
-      (`--enable-logging`) and `-n` (`--no-analytics`) from `edi`/`giti`, `--log-file`
-      requiring `--enable-logging`, and removal of `rc` (from `c3ff5bb3`).
-    - Add `e73cdee5` changes: XDG path consolidation (`r3bl_file_paths`) and
-      `report_unrecoverable_error()` exit handling. Omit `self_upgrade` from user-facing
-      notes.
-    - Run `mktoc CHANGELOG.md` and `prettier --write CHANGELOG.md`.
-- [ ] Update `docs/release-notes/r3bl-cmdr/v0.0.27.md`:
-    - Fix broken `env-source` CLI examples (`-i`/`-o` → `--input-file`/`--output-format`).
-    - Add the breaking CLI changes (`-l`/`-n` and `rc` removal) and `e73cdee5` highlights
-      (excluding `self_upgrade`), and sync the bottom `#v0027-YYYY-MM-DD` anchor.
-- [ ] Run `cargo update --workspace`, then run `./check.fish --fmt`, `./check.fish --clippy`,
-      `./check.fish --quick-doc`, and `./check.fish --test` (separate invocations).
-- [ ] Update `docs/release-guide.md` for `v0.0.27-cmdr` and regenerate `cmdr/README.md`
-      *after* formatting (`cd cmdr && cargo readme > README.md && cd ..`).
-- [ ] Verify trimmed tarball contents (`cargo package --list --allow-dirty --manifest-path cmdr/Cargo.toml`)
-      and dry-run publish:
-      `cd cmdr && cargo publish --dry-run --allow-dirty --no-verify && cd ..`.
-- [ ] Obtain explicit user confirmation before publishing `r3bl-cmdr 0.0.27` to crates.io.
-- [ ] Commit, tag, publish, release, and reinstall `v0.0.27-cmdr`:
-    - Explicit `git add` (including `Cargo.lock`), `git commit -m "v0.0.27-cmdr"`, and
-      `git tag -a v0.0.27-cmdr -m "v0.0.27-cmdr"`.
-    - `cd cmdr && cargo publish --no-verify --allow-dirty && cd ..`.
-    - Verify crates.io propagation (`cargo search r3bl-cmdr` shows `0.0.27`).
-    - `git push origin main && git push origin v0.0.27-cmdr`.
-    - `gh release create v0.0.27-cmdr --title "v0.0.27-cmdr" --notes-file docs/release-notes/r3bl-cmdr/v0.0.27.md`.
-    - Reinstall locally: `cargo install --path cmdr --force`.
-- [ ] **Mandatory manual review:** Verify every file modified in this phase and confirm
-      `r3bl-cmdr 0.0.27` is live on crates.io and GitHub Releases.
+- [ ] Bump `version = "0.0.27"` + `[package] exclude` in `cmdr/Cargo.toml` (verifying
+      `r3bl_analytics_schema = "0.0.4"` and `r3bl_tui = "0.8.0"`), and update `r3bl-cmdr`
+      version in `build-infra/Cargo.toml` and `rust-analyzer-mcp-server/Cargo.toml`.
+- [ ] Update nightly install instructions and links across `r3bl-cmdr` touchpoints:
+    - `cmdr/src/lib.rs`: update fenced and inline `cargo install r3bl-cmdr` instructions
+      to `cargo +nightly install r3bl-cmdr --force` (with nightly toolchain note), and add
+      ``[`r3bl_tui`]: https://crates.io/crates/r3bl_tui`` so `cargo readme` renders
+      clickable links instead of bare ``[`r3bl_tui`]`` text.
+    - `cmdr/src/analytics_client/ui_str.rs`: update doc comments and runtime upgrade
+      prompt strings to `cargo +nightly install`.
+    - Root `README.md`: update all `cargo install r3bl-cmdr` snippets to
+      `cargo +nightly install r3bl-cmdr`.
+- [ ] Reconcile `CHANGELOG.md` (`r3bl-cmdr` `### v0.0.27`) against
+      `git diff v0.0.26-cmdr..HEAD` and Phase 1B's release note, sync date & bottom anchor
+      in `docs/release-notes/r3bl-cmdr/v0.0.27.md`, and update `docs/release-guide.md`.
+- [ ] Run `/release` prep & verification per `Wave-Specific Protocol Deltas`.
+- [ ] **Mandatory manual review (before commit, tag & publish):**
     - [ ] `cmdr/Cargo.toml`
+    - [ ] `cmdr/src/lib.rs`
+    - [ ] `cmdr/src/analytics_client/ui_str.rs`
     - [ ] `cmdr/README.md`
+    - [ ] `README.md`
     - [ ] `build-infra/Cargo.toml`
     - [ ] `rust-analyzer-mcp-server/Cargo.toml`
     - [ ] `Cargo.lock`
     - [ ] `CHANGELOG.md`
     - [ ] `docs/release-notes/r3bl-cmdr/v0.0.27.md`
     - [ ] `docs/release-guide.md`
+- [ ] Obtain user publish approval, commit & tag `v0.0.27-cmdr`, run `cargo publish` on a
+      clean tree, push + create GitHub Release, verify `cargo search r3bl-cmdr` reports
+      `0.0.27`, and run `cargo install --path cmdr --force`.
 
-## Phase 3: Release `r3bl-build-infra` `0.0.6`
+## Phase 5: Release `r3bl-build-infra` `0.0.6`
 
-Execute in `~/github/roc` (`main`) after `r3bl-cmdr 0.0.27` is live on crates.io.
+Execute after `r3bl-cmdr 0.0.27` is live on crates.io.
 
-- [ ] Bump `version = "0.0.6"` in `build-infra/Cargo.toml` (verifying `r3bl_tui = "0.8.0"`
-      and `r3bl-cmdr = "0.0.27"`), add
-      `exclude = ["AGENTS.md", "reference/", "**/AGENTS.md"]` under `[package]`, and
-      remove stale `build-infra/Cargo.lock` (`git rm build-infra/Cargo.lock`).
-- [ ] Fix `FileChunk::NonDoc` → `FileChunk::Code` in `build-infra/src/lib.rs` so the
-      generated `build-infra/README.md` matches the actual CST enum variant.
-- [ ] Update `CHANGELOG.md` (`r3bl-build-infra` `### v0.0.6`) and
-      `docs/release-notes/r3bl-build-infra/v0.0.6.md`:
-    - Set actual release date (replacing `2026-09-18`) and sync the bottom
-      `#v006-YYYY-MM-DD` anchor.
-    - Document breaking long-only CLI standardization: remove `-d` from the `--dry-run`
-      note and document removal of `-c` (`--check`) and `-v` (`--verbose`) since `v0.0.5`.
-    - Fix the inaccurate `once_cell`/`serde_json` dependency-removal claim to match the
-      actual `v0.0.5` diff (removed `pulldown-cmark`, `pulldown-cmark-to-cmark`, `regex`,
-      `pretty_assertions`, `tempfile`; added `r3bl-cmdr`, `tracing`, `thiserror`, `json5`,
-      and dev-dep `similar`).
-    - Add `e73cdee5` changes: uniform `--enable-logging`, `--log-file`, `--no-analytics`
-      flags (`r3bl-cmdr 0.0.27`), `report_unrecoverable_error()` exit handling, typed
-      errors (`run_cargo_fmt.rs`), and `r3bl_tui::TempDir` test migration.
-    - Run `mktoc CHANGELOG.md` and `prettier --write CHANGELOG.md`.
-- [ ] Run `cargo update --workspace`, then run `./check.fish --fmt`, `./check.fish --clippy`,
-      `./check.fish --quick-doc`, and `./check.fish --test` (separate invocations).
-- [ ] Update `docs/release-guide.md` for `v0.0.6-build-infra` (adding `r3bl-cmdr` to its
-      dependency comment alongside `r3bl_tui`) and regenerate `build-infra/README.md`
-      *after* formatting (`cd build-infra && cargo readme > README.md && cd ..`).
-- [ ] Verify trimmed tarball contents (`cargo package --list --allow-dirty --manifest-path build-infra/Cargo.toml`)
-      and dry-run publish:
-      `cd build-infra && cargo publish --dry-run --allow-dirty --no-verify && cd ..`.
-- [ ] Obtain explicit user confirmation before publishing `r3bl-build-infra 0.0.6` to
-      crates.io.
-- [ ] Commit, tag, publish, release, and reinstall `v0.0.6-build-infra`:
-    - Explicit `git add` (including `Cargo.lock` and deleted `build-infra/Cargo.lock`),
-      `git commit -m "v0.0.6-build-infra"`, and
-      `git tag -a v0.0.6-build-infra -m "v0.0.6-build-infra"`.
-    - `cd build-infra && cargo publish --no-verify --allow-dirty && cd ..`.
-    - Verify crates.io shows `0.0.6` (`cargo search r3bl-build-infra`).
-    - `git push origin main && git push origin v0.0.6-build-infra`.
-    - `gh release create v0.0.6-build-infra --title "v0.0.6-build-infra" --notes-file docs/release-notes/r3bl-build-infra/v0.0.6.md`.
-    - Reinstall locally: `cargo install --path build-infra --force`.
-- [ ] Fast-forward linked worktrees to `main` so `task/land-pr-497-mcp-server.md` starts
-      cleanly from `v0.0.6-build-infra` (`git -C ~/github/roc-mcp-server merge --ff-only main`
-      and `git -C ~/github/roc-binaries merge --ff-only main` after verifying clean state),
-      and check off `task_release_0_8_0_plan.md` in `task/task_prepare_v0_8_0_meta_task.md`.
-- [ ] **Mandatory manual review:** Verify every file modified in this phase and confirm
-      `r3bl-build-infra 0.0.6` is live on crates.io and GitHub Releases.
+- [ ] Bump `version = "0.0.6"` + `[package] exclude` in `build-infra/Cargo.toml`
+      (verifying `r3bl_tui = "0.8.0"` and `r3bl-cmdr = "0.0.27"`), and remove stale
+      lockfile (`git rm build-infra/Cargo.lock`).
+- [ ] Update `build-infra/src/lib.rs` and root `README.md`: fix `FileChunk::NonDoc` →
+      `FileChunk::Code` drift in `build-infra/src/lib.rs` and update `r3bl-build-infra`
+      install instructions in `build-infra/src/lib.rs` and root `README.md` to
+      `cargo +nightly install r3bl-build-infra --force` (note: `build-infra/src/lib.rs`
+      has `// rustdoc-fmt: skip`, so format edits manually or via `--lines-force`).
+- [ ] Reconcile `CHANGELOG.md` (`r3bl-build-infra` `### v0.0.6`) against
+      `git diff v0.0.5-build-infra..HEAD` and Phase 1B's release note, sync date & bottom
+      anchor in `docs/release-notes/r3bl-build-infra/v0.0.6.md`, and update
+      `docs/release-guide.md` (adding `r3bl-cmdr` to its dependency note).
+- [ ] Run `/release` prep & verification per `Wave-Specific Protocol Deltas`.
+- [ ] **Mandatory manual review (before commit, tag & publish):**
     - [ ] `build-infra/Cargo.toml`
     - [ ] `build-infra/Cargo.lock` (deleted)
     - [ ] `build-infra/src/lib.rs`
     - [ ] `build-infra/README.md`
+    - [ ] `README.md`
     - [ ] `Cargo.lock`
     - [ ] `CHANGELOG.md`
     - [ ] `docs/release-notes/r3bl-build-infra/v0.0.6.md`
     - [ ] `docs/release-guide.md`
+- [ ] Obtain user publish approval, commit & tag `v0.0.6-build-infra`, run `cargo publish`
+      on a clean tree, push + create GitHub Release, and run
+      `cargo install --path build-infra --force`.
+
+## Phase 6: Release `r3bl-rust-analyzer-mcp-server` `1.2.0` & Post-Wave Housekeeping
+
+Execute after `r3bl-cmdr 0.0.27` is live on crates.io.
+
+- [ ] Bump `version = "1.2.0"` + `[package] exclude` in
+      `rust-analyzer-mcp-server/Cargo.toml` (verifying `r3bl_tui = "0.8.0"` and
+      `r3bl-cmdr = "0.0.27"`).
+- [ ] Update hand-crafted `rust-analyzer-mcp-server/README.md` install instructions to
+      `cargo +nightly install r3bl-rust-analyzer-mcp-server --force` (with nightly
+      toolchain note). **Do NOT run `cargo readme`.**
+- [ ] Reconcile `CHANGELOG.md` (`r3bl-rust-analyzer-mcp-server` `### v1.2.0`) against
+      changes since `1.1.4` and Phase 1B's release note, sync date & bottom anchor in
+      `docs/release-notes/r3bl-rust-analyzer-mcp-server/v1.2.0.md`, and add
+      `r3bl-rust-analyzer-mcp-server` to `docs/release-guide.md`.
+- [ ] Run `/release` prep & verification per `Wave-Specific Protocol Deltas` (skipping
+      `cargo readme`).
+- [ ] **Mandatory manual review (before commit, tag & publish):**
+    - [ ] `rust-analyzer-mcp-server/Cargo.toml`
+    - [ ] `rust-analyzer-mcp-server/README.md`
+    - [ ] `Cargo.lock`
+    - [ ] `CHANGELOG.md`
+    - [ ] `docs/release-notes/r3bl-rust-analyzer-mcp-server/v1.2.0.md`
+    - [ ] `docs/release-guide.md`
+- [ ] Obtain user publish approval, commit & tag `v1.2.0-rust-analyzer-mcp-server`, run
+      `cargo publish` on a clean tree, push + create GitHub Release, and run
+      `cargo install --path rust-analyzer-mcp-server --force`.
+- [ ] **Post-wave housekeeping:** Remove the temporary 5-tag exclusion from `lychee.toml`
+      and re-run `lychee` across `CHANGELOG.md` and `docs/release-notes/` to verify all 5
+      published tags resolve, move `task/task_release_0_8_0_plan.md` →
+      `task/done/task_release_0_8_0_plan.md`, check off and update its link
+      (`done/task_release_0_8_0_plan.md`) in `task/task_prepare_v0_8_0_meta_task.md`,
+      audit `git diff`, and review before committing/pushing a final `[task]` housekeeping
+      commit so `main` ends clean:
+    - [ ] `lychee.toml`
+    - [ ] `task/done/task_release_0_8_0_plan.md` _(moved from
+          `task/task_release_0_8_0_plan.md`)_
     - [ ] `task/task_prepare_v0_8_0_meta_task.md`

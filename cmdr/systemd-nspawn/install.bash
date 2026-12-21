@@ -17,6 +17,8 @@
 #   limitations under the License.
 #
 
+set -eo pipefail
+
 # Detect package manager and install dependencies
 if command -v apt-get &> /dev/null; then
     # Debian/Ubuntu
@@ -42,11 +44,11 @@ else
 fi
 
 # More info: https://rust-lang.github.io/rustup/installation/index.html
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain nightly
 
 . "$HOME/.cargo/env"
-cargo install r3bl-cmdr
+cargo +nightly install r3bl-cmdr
 
 edi --version
 giti --version
-rc --version
+env-source --version

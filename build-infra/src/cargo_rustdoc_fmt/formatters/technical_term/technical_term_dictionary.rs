@@ -104,6 +104,7 @@ mod tests {
         // Check internal crate terms.
         assert_eq!(registry.get("CSI"), Some("crate::CsiSequence"));
         assert_eq!(registry.get("SGR"), Some("crate::SgrCode"));
+        assert_eq!(registry.get("OSC"), Some("crate::OscSequence"));
 
         // Check internal crate dependency terms.
         assert_eq!(registry.get("tokio"), Some("tokio"));

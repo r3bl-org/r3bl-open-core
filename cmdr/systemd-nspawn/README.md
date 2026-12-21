@@ -315,9 +315,9 @@ The `install.bash` script:
 
 1. Detects the package manager (apt/dnf/pacman)
 2. Installs build dependencies (curl, gcc, make)
-3. Installs Rust via rustup
-4. Installs r3bl-cmdr from crates.io
-5. Verifies `edi`, `giti`, and `rc` commands work
+3. Installs Rust (nightly) via rustup
+4. Installs r3bl-cmdr from crates.io (`cargo +nightly install r3bl-cmdr`)
+5. Verifies `edi`, `giti`, and `env-source` commands work
 
 ## Requirements
 

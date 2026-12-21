@@ -150,7 +150,7 @@
 //! [`ESC`]: crate::EscSequence
 //! [`ITU-T Rec. T.416`]: https://www.itu.int/rec/T-REC-T.416-199303-I
 //! [`Kitty`]: https://sw.kovidgoyal.net/kitty/
-//! [`OSC`]: crate::osc_codes::OscSequence
+//! [`OSC`]: crate::OscSequence
 //! [`PTY`]: https://en.wikipedia.org/wiki/Pseudoterminal
 //! [`RGB`]: https://en.wikipedia.org/wiki/RGB_color_model
 //! [`RXVT`]: https://en.wikipedia.org/wiki/Rxvt

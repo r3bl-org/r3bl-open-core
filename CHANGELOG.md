@@ -3047,11 +3047,11 @@ is no longer maintained.
     https://docs.rs/r3bl_tui/latest/r3bl_tui/readline_async/index.html
 [pty_mux module]: https://docs.rs/r3bl_tui/latest/r3bl_tui/core/pty_mux/index.html
 [cargo-monitor-plan]:
-    https://github.com/r3bl-org/r3bl-open-core/blob/e083dc39f8de27fe81a864aad22a925d99a65fb5/task/pending/build_infra_cargo_monitor.md
+    https://github.com/r3bl-org/r3bl-open-core/blob/v0.7.7-tui/task/pending/build_infra_cargo_monitor.md
 [ch_video_preview]:
-    https://raw.githubusercontent.com/r3bl-org/r3bl-open-core/0a2c2aa1f220/cmdr/videos/ch.gif?raw=true
+    https://raw.githubusercontent.com/r3bl-org/r3bl-open-core/v0.0.24-cmdr/cmdr/videos/ch.gif?raw=true
 [giti_upgrade_video]:
-    https://raw.githubusercontent.com/r3bl-org/r3bl-open-core/main/cmdr/videos/giti-upgrade.gif?raw=true
+    https://raw.githubusercontent.com/r3bl-org/r3bl-open-core/v0.0.25-cmdr/cmdr/videos/giti-upgrade.gif?raw=true
 [`concolor_query`]: https://docs.rs/concolor-query/latest/concolor_query/
 [`nom`]: https://crates.io/crates/nom
 [`bass`]: https://github.com/edc/bass
