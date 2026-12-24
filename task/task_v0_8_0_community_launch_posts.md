@@ -22,7 +22,7 @@ GitHub Release pages, `docs/why-good-docs-and-tests-matter.md`, crates.io, docs.
   color querying, Kitty Keyboard Protocol (`CSI u`), and typed `thiserror` library errors.
 - **First-class documentation & real-code testing (not mocks):** Consolidated in
   `docs/why-good-docs-and-tests-matter.md` (real kernel PTYs, `HermeticExecContext`,
-  3-canary Linux `ETXTBSY` proofs, 4,000+ cross-platform tests across Linux/macOS/Windows,
+  3-canary Linux `ETXTBSY` proofs, 4,100+ tests across Linux/macOS/Windows,
   `cargo-rustdoc-fmt` lossless CST formatter, `--document-private-items`) — an engineering
   ethos independently shared with projects like SQLite.
 - **Companion crates in the wave:**
@@ -48,8 +48,9 @@ GitHub Release pages, `docs/why-good-docs-and-tests-matter.md`, crates.io, docs.
 - [ ] Capture or select demo GIFs / screenshots (e.g., `edi`, `pty_mux_example`,
       `choose_interactive`, `readline_async`) for embedding in Reddit and LinkedIn posts.
 - [ ] Verify external links in release notes and `docs/why-good-docs-and-tests-matter.md`
-      resolve cleanly before sharing, and confirm the headline test count matches the
-      empirical runtime total from `./check.fish --test` + `cargo test --doc`.
+      resolve cleanly before sharing, and confirm the headline test count (4,100+ passing
+      tests: 3,740+ unit/integration + 360+ doctests) matches the empirical runtime total
+      from `cargo test --all-targets -q` + `cargo test --doc -q`.
 
 ## Phase 2: Publish Across Developer Communities
 
@@ -72,7 +73,7 @@ GitHub Release pages, `docs/why-good-docs-and-tests-matter.md`, crates.io, docs.
     - URL: `https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.8.0-tui` (or the
       `developerlife.com` deep-dive article).
     - First comment: Highlight ROC's real-code testing ethos (real PTYs, kernel canaries,
-      4,000+ cross-platform tests, zero mock bloat) and machine-enforced docs
+      4,100+ cross-platform tests, zero mock bloat) and machine-enforced docs
       (`docs/why-good-docs-and-tests-matter.md`), independently shared with projects like
       SQLite.
 - [ ] **Reddit (`r/madeinrust`)** (Showcase sub):

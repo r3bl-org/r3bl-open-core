@@ -1,7 +1,8 @@
 // Copyright (c) 2024-2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use crate::{AnalyticsCLIArgs, LoggingCLIArgs};
+use crate::{AnalyticsCLIArgs, LoggingCLIArgs, bin_emojis, bin_names};
 use clap::{Parser, Subcommand, ValueEnum};
+use const_format::formatcp;
 use r3bl_tui::ItemsOwned;
 
 #[must_use]
@@ -17,9 +18,12 @@ pub fn get_giti_command_subcommand_names(arg: CLICommand) -> ItemsOwned {
 }
 
 #[derive(Debug, Parser)]
-#[command(bin_name = "giti")]
+#[command(bin_name = bin_names::GITI)]
 #[command(
-    about = "😺 Version control with confidence 💪\n\x1b[38;5;206mEarly access preview \x1b[0m🐣"
+    about = formatcp!(
+        "{emoji} Version control with confidence 💪\n\x1b[38;5;206mEarly access preview \x1b[0m🐣",
+        emoji = bin_emojis::GITI
+    )
 )]
 #[command(version)] /* #[command(version = env!("CARGO_PKG_VERSION"))] */
 #[command(next_line_help = true)]

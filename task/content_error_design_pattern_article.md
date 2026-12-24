@@ -1,26 +1,5 @@
 Task: Error Design Pattern Tutorial
 
-<!-- BEGIN mktoc -->
-
-- [Task: Error Design Pattern Tutorial](#task-error-design-pattern-tutorial)
-- [Overview](#overview)
-    - [Main Takeaway (Include Verbatim at Start of Article)](#main-takeaway-include-verbatim-at-start-of-article)
-    - [Narrative Arc](#narrative-arc)
-    - [Tone & Style Rules](#tone--style-rules)
-    - [Workspace Crate Showcase](#workspace-crate-showcase)
-- [Tutorial Blueprint](#tutorial-blueprint)
-    - [Section 1: Real-World Origin](#section-1-real-world-origin)
-    - [Section 2: Problem Domain](#section-2-problem-domain)
-    - [Section 3: Mental Model](#section-3-mental-model)
-    - [Section 4: Solution Patterns](#section-4-solution-patterns)
-    - [Section 5: Decision Reference](#section-5-decision-reference)
-- [Implementation Plan](#implementation-plan)
-    - [Phase 1: Blueprint & Narrative Alignment](#phase-1-blueprint--narrative-alignment)
-    - [Phase 2: Draft & Verify Tutorial](#phase-2-draft--verify-tutorial)
-    - [Phase 3: Community Publicity](#phase-3-community-publicity)
-
-<!-- END mktoc -->
-
 # Overview
 
 This task file contains the blueprint and authoring instructions for generating a

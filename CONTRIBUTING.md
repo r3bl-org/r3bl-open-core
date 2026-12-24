@@ -3,20 +3,6 @@
 Thank you for considering contributing to `r3bl-open-core`! We welcome contributions from
 everyone, regardless of your level of experience.
 
-<!-- TOC -->
-
-- [Code of Conduct](#code-of-conduct)
-- [Getting Started](#getting-started)
-- [Branch Naming](#branch-naming)
-- [Commit Message Guidelines](#commit-message-guidelines)
-- [Local Development and Checks](#local-development-and-checks)
-- [Submitting a Pull Request](#submitting-a-pull-request)
-- [Reporting Issues and Feature Requests](#reporting-issues-and-feature-requests)
-- [Design and Engineering Philosophy](#design-and-engineering-philosophy)
-- [License](#license)
-
-<!-- /TOC -->
-
 ## Code of Conduct
 
 All contributors are expected to adhere to the

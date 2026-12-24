@@ -1,514 +1,274 @@
-<!-- BEGIN mktoc -->
-
-- [Release Guide](#release-guide)
-- [Full workflow](#full-workflow)
-- [1. Update version in Cargo.toml (for self) and this file](#1-update-version-in-cargotoml-for-self-and-this-file)
-- [2. Update CHANGELOG.md (don't forget to update TOC)](#2-update-changelogmd-dont-forget-to-update-toc)
-- [3. Run "Dependi: Update All dependencies to the latest version" in vscode](#3-run-dependi-update-all-dependencies-to-the-latest-version-in-vscode)
-- [ w/ the Cargo.toml file open. Don't use `cargo-edit`](#w-the-cargotoml-file-open-dont-use-cargo-edit)
-- [ <https://github.com/killercup/cargo-edit> and `cargo upgrade`.](#httpsgithubcomkillercupcargo-edit-and-cargo-upgrade)
-- [Generate the crates.io landing page for this crate](#generate-the-cratesio-landing-page-for-this-crate)
-- [1. Update version in Cargo.toml (for self, optionally for dep: `r3bl_analytics_schema`)](#1-update-version-in-cargotoml-for-self-optionally-for-dep-r3bl_analytics_schema)
-- [ and this file](#and-this-file)
-- [2. Update CHANGELOG.md (don't forget to update TOC)](#2-update-changelogmd-dont-forget-to-update-toc-1)
-- [3. Run "Dependi: Update All dependencies to the latest version" in vscode](#3-run-dependi-update-all-dependencies-to-the-latest-version-in-vscode-1)
-- [ w/ the Cargo.toml file open. Don't use `cargo-edit`](#w-the-cargotoml-file-open-dont-use-cargo-edit-1)
-- [ <https://github.com/killercup/cargo-edit> and `cargo upgrade`.](#httpsgithubcomkillercupcargo-edit-and-cargo-upgrade-1)
-- [Generate the crates.io landing page for this crate](#generate-the-cratesio-landing-page-for-this-crate-1)
-- [1. Update version in Cargo.toml (for self, optionally for deps: `r3bl_tui`, `r3bl_analytics_schema`)](#1-update-version-in-cargotoml-for-self-optionally-for-deps-r3bl_tui-r3bl_analytics_schema)
-- [ and this file](#and-this-file-1)
-- [2. Update CHANGELOG.md (don't forget to update TOC)](#2-update-changelogmd-dont-forget-to-update-toc-2)
-- [3. Run "Dependi: Update All dependencies to the latest version" in vscode](#3-run-dependi-update-all-dependencies-to-the-latest-version-in-vscode-2)
-- [ w/ the Cargo.toml file open. Don't use `cargo-edit`](#w-the-cargotoml-file-open-dont-use-cargo-edit-2)
-- [ <https://github.com/killercup/cargo-edit> and `cargo upgrade`.](#httpsgithubcomkillercupcargo-edit-and-cargo-upgrade-2)
-- [Generate the crates.io landing page for this crate](#generate-the-cratesio-landing-page-for-this-crate-2)
-- [TODO: Test release on clean machine with `spawny r3bl-cmdr` (see task/task_build_infra_spawny.md)](#todo-test-release-on-clean-machine-with-spawny-r3bl-cmdr-see-tasktask_build_infra_spawnymd)
-- [1. Update version in Cargo.toml (for self, and for deps: `r3bl_tui`)](#1-update-version-in-cargotoml-for-self-and-for-deps-r3bl_tui)
-- [ and this file](#and-this-file-2)
-- [2. Update CHANGELOG.md (don't forget to update TOC)](#2-update-changelogmd-dont-forget-to-update-toc-3)
-- [3. Run "Dependi: Update All dependencies to the latest version" in vscode](#3-run-dependi-update-all-dependencies-to-the-latest-version-in-vscode-3)
-- [ w/ the Cargo.toml file open. Don't use `cargo-edit`](#w-the-cargotoml-file-open-dont-use-cargo-edit-3)
-- [ <https://github.com/killercup/cargo-edit> and `cargo upgrade`.](#httpsgithubcomkillercupcargo-edit-and-cargo-upgrade-3)
-- [Generate the crates.io landing page for this crate](#generate-the-cratesio-landing-page-for-this-crate-3)
-- [TODO: Test release on clean machine with `spawny r3bl-build-infra` (see task/task_build_infra_spawny.md)](#todo-test-release-on-clean-machine-with-spawny-r3bl-build-infra-see-tasktask_build_infra_spawnymd)
-- [Push the git commit and tag to the remote repo](#push-the-git-commit-and-tag-to-the-remote-repo)
-- [Finally, make a GitHub release for each tag that you have created](#finally-make-a-github-release-for-each-tag-that-you-have-created)
-- [and copy the release notes from the CHANGELOG.md file.](#and-copy-the-release-notes-from-the-changelogmd-file)
-- [<https://github.com/r3bl-org/r3bl-open-core/releases/new>](#httpsgithubcomr3bl-orgr3bl-open-corereleasesnew)
-- [Overview of the release process](#overview-of-the-release-process)
-    - [Step 1. Build and publish to crates.io](#step-1-build-and-publish-to-cratesio)
-    - [Step 2. Make a GitHub release from the tag](#step-2-make-a-github-release-from-the-tag)
-        - [Release notes creation & publication](#release-notes-creation--publication)
-- [vX.Y.Z (YYYY-MM-DD)](#vxyz-yyyy-mm-dd)
-- [Coming Soon 🚀](#coming-soon-🚀)
-- [Full Changelog](#full-changelog)
-    - [Key elements](#key-elements)
-    - [Canonical examples](#canonical-examples)
-    - [Crate-specific notes](#crate-specific-notes)
-    - [URL pinning in CHANGELOG.md](#url-pinning-in-changelogmd)
-- [Community Sharing & Social Channels (Hacker News, Reddit, LinkedIn)](#community-sharing--social-channels-hacker-news-reddit-linkedin)
-    - [1. Reddit (`r/rust`, `r/madeinrust`, `r/commandline`)](#1-reddit-rrust-rmadeinrust-rcommandline)
-    - [2. Rust Users Forum (`users.rust-lang.org`)](#2-rust-users-forum-usersrust-langorg)
-    - [3. Hacker News (Show HN / Link)](#3-hacker-news-show-hn--link)
-    - [4. LinkedIn & Social Media](#4-linkedin--social-media)
-- [Deprecated workflow for archived crates](#deprecated-workflow-for-archived-crates)
-- [Update version in Cargo.toml and this file](#update-version-in-cargotoml-and-this-file)
-- [Update CHANGELOG.md](#update-changelogmd)
-- [Run "Dependi: Update All dependencies to the latest version" in vscode w/ the Cargo.toml file open](#run-dependi-update-all-dependencies-to-the-latest-version-in-vscode-w-the-cargotoml-file-open)
-- [- instead of using `cargo-edit` https://github.com/killercup/cargo-edit and the `cargo upgrade` command](#--instead-of-using-cargo-edit-httpsgithubcomkillercupcargo-edit-and-the-cargo-upgrade-command)
-- [Update version in Cargo.toml and this file](#update-version-in-cargotoml-and-this-file-1)
-- [Update CHANGELOG.md](#update-changelogmd-1)
-- [Run "Dependi: Update All dependencies to the latest version" in vscode w/ the Cargo.toml file open](#run-dependi-update-all-dependencies-to-the-latest-version-in-vscode-w-the-cargotoml-file-open-1)
-- [- instead of using `cargo-edit` https://github.com/killercup/cargo-edit and the `cargo upgrade` command](#--instead-of-using-cargo-edit-httpsgithubcomkillercupcargo-edit-and-the-cargo-upgrade-command-1)
-- [Update version in Cargo.toml and this file](#update-version-in-cargotoml-and-this-file-2)
-- [Update CHANGELOG.md](#update-changelogmd-2)
-- [Run "Dependi: Update All dependencies to the latest version" in vscode w/ the Cargo.toml file open](#run-dependi-update-all-dependencies-to-the-latest-version-in-vscode-w-the-cargotoml-file-open-2)
-- [- instead of using `cargo-edit` https://github.com/killercup/cargo-edit and the `cargo upgrade` command](#--instead-of-using-cargo-edit-httpsgithubcomkillercupcargo-edit-and-the-cargo-upgrade-command-2)
-- [Update version in Cargo.toml and this file](#update-version-in-cargotoml-and-this-file-3)
-- [Update CHANGELOG.md](#update-changelogmd-3)
-- [Run "Dependi: Update All dependencies to the latest version" in vscode w/ the Cargo.toml file open](#run-dependi-update-all-dependencies-to-the-latest-version-in-vscode-w-the-cargotoml-file-open-3)
-- [- instead of using `cargo-edit` https://github.com/killercup/cargo-edit and the `cargo upgrade` command](#--instead-of-using-cargo-edit-httpsgithubcomkillercupcargo-edit-and-the-cargo-upgrade-command-3)
-- [Update version in Cargo.toml and this file](#update-version-in-cargotoml-and-this-file-4)
-- [Update CHANGELOG.md](#update-changelogmd-4)
-- [Run "Dependi: Update All dependencies to the latest version" in vscode w/ the Cargo.toml file open](#run-dependi-update-all-dependencies-to-the-latest-version-in-vscode-w-the-cargotoml-file-open-4)
-- [- instead of using `cargo-edit` https://github.com/killercup/cargo-edit and the `cargo upgrade` command](#--instead-of-using-cargo-edit-httpsgithubcomkillercupcargo-edit-and-the-cargo-upgrade-command-4)
-- [Update version in Cargo.toml and this file](#update-version-in-cargotoml-and-this-file-5)
-- [Update CHANGELOG.md](#update-changelogmd-5)
-- [Run "Dependi: Update All dependencies to the latest version" in vscode w/ the Cargo.toml file open](#run-dependi-update-all-dependencies-to-the-latest-version-in-vscode-w-the-cargotoml-file-open-5)
-- [- instead of using `cargo-edit` https://github.com/killercup/cargo-edit and the `cargo upgrade` command](#--instead-of-using-cargo-edit-httpsgithubcomkillercupcargo-edit-and-the-cargo-upgrade-command-5)
-- [Update version in Cargo.toml and this file](#update-version-in-cargotoml-and-this-file-6)
-- [Update CHANGELOG.md](#update-changelogmd-6)
-- [Run "Dependi: Update All dependencies to the latest version" in vscode w/ the Cargo.toml file open](#run-dependi-update-all-dependencies-to-the-latest-version-in-vscode-w-the-cargotoml-file-open-6)
-- [- instead of using `cargo-edit` https://github.com/killercup/cargo-edit and the `cargo upgrade` command](#--instead-of-using-cargo-edit-httpsgithubcomkillercupcargo-edit-and-the-cargo-upgrade-command-6)
-- [Update version in Cargo.toml and this file](#update-version-in-cargotoml-and-this-file-7)
-- [Update CHANGELOG.md](#update-changelogmd-7)
-- [Run "Dependi: Update All dependencies to the latest version" in vscode w/ the Cargo.toml file open](#run-dependi-update-all-dependencies-to-the-latest-version-in-vscode-w-the-cargotoml-file-open-7)
-- [- instead of using `cargo-edit` https://github.com/killercup/cargo-edit and the `cargo upgrade` command](#--instead-of-using-cargo-edit-httpsgithubcomkillercupcargo-edit-and-the-cargo-upgrade-command-7)
-- [Update version in Cargo.toml and this file](#update-version-in-cargotoml-and-this-file-8)
-- [Update CHANGELOG.md](#update-changelogmd-8)
-- [Run "Dependi: Update All dependencies to the latest version" in vscode w/ the Cargo.toml file open](#run-dependi-update-all-dependencies-to-the-latest-version-in-vscode-w-the-cargotoml-file-open-8)
-- [- instead of using `cargo-edit` https://github.com/killercup/cargo-edit and the `cargo upgrade` command](#--instead-of-using-cargo-edit-httpsgithubcomkillercupcargo-edit-and-the-cargo-upgrade-command-8)
-- [Finally, push the git commit and tag to the remote repo](#finally-push-the-git-commit-and-tag-to-the-remote-repo)
-
-<!-- END mktoc -->
-
 # Release Guide
 
-## Full workflow
+Canonical guide for releasing workspace crates in `r3bl-open-core`, aligned with the
+`/release` skill
+([`.agents/skills/release-crate/SKILL.md`](../.agents/skills/release-crate/SKILL.md)).
+
+## Crate Release Order and Toolchain Matrix
+
+Publish crates in dependency DAG order so downstream crates resolve newly published
+versions on crates.io (`cargo search <crate>`):
+
+| Order | Directory                  | Crate Name                      | Toolchain   | `cargo readme` | Local Install |
+| :---- | :------------------------- | :------------------------------ | :---------- | :------------- | :------------ |
+| 1     | `analytics_schema`         | `r3bl_analytics_schema`         | **Nightly** | Yes            | No            |
+| 2     | `tui`                      | `r3bl_tui`                      | **Nightly** | Yes            | No            |
+| 3     | `cmdr`                     | `r3bl-cmdr`                     | **Nightly** | Yes            | Yes           |
+| 4     | `build-infra`              | `r3bl-build-infra`              | **Nightly** | Yes            | Yes           |
+| 5     | `rust-analyzer-mcp-server` | `r3bl-rust-analyzer-mcp-server` | **Nightly** | Yes            | Yes           |
+
+## Full Workflow
+
+Execute all commands from the workspace root on a clean `main` branch. Before committing
+any crate, bump `Cargo.toml`, update and format `CHANGELOG.md`
+(`prettier --write CHANGELOG.md`), reconcile `docs/release-notes/<crate>/vX_Y_Z.md`, and
+complete a `git diff` audit and manual review before running `git commit`, `git tag`, and
+clean-tree `cargo publish` (without `--no-verify` or `--allow-dirty`).
+
+### 1. `analytics_schema` (`r3bl_analytics_schema`)
+
+No internal workspace dependencies. Current baseline tag: `v0.0.3-analytics_schema`.
 
 ```bash
-cd analytics_schema
-# 1. Update version in Cargo.toml (for self) and this file
-# 2. Update CHANGELOG.md (don't forget to update TOC)
-# 3. Run "Dependi: Update All dependencies to the latest version" in vscode
-#    w/ the Cargo.toml file open. Don't use `cargo-edit`
-#    <https://github.com/killercup/cargo-edit> and `cargo upgrade`.
-cargo update --verbose # Update Cargo.lock file (not Cargo.toml)
-cargo build; cargo test; cargo doc --no-deps; cargo clippy --fix --allow-dirty --allow-staged; cargo fmt --all
-# Generate the crates.io landing page for this crate
-cargo readme > README.md
-cargo publish --dry-run --allow-dirty --no-verify
-git add -A
-git commit -S -m "v0.0.3-analytics_schema"
+cargo update --workspace
+./check.fish --fmt
+(cd analytics_schema && cargo readme > README.md)
+./check.fish --clippy
+./check.fish --quick-doc
+./check.fish --test
+cargo test --doc -q
+cargo package --list --allow-dirty --manifest-path analytics_schema/Cargo.toml
+(cd analytics_schema && cargo publish --dry-run --allow-dirty)
+git add analytics_schema/ Cargo.lock CHANGELOG.md docs/release-notes/r3bl_analytics_schema/v0_0_3.md docs/release-guide.md
+git commit -m "v0.0.3-analytics_schema"
 git tag -a v0.0.3-analytics_schema -m "v0.0.3-analytics_schema"
-cargo publish --no-verify --allow-dirty
-git push ; git push --tags # Push tags & commits
-cd ..
-
-cd tui
-# 1. Update version in Cargo.toml (for self, optionally for dep: `r3bl_analytics_schema`)
-#    and this file
-# 2. Update CHANGELOG.md (don't forget to update TOC)
-# 3. Run "Dependi: Update All dependencies to the latest version" in vscode
-#    w/ the Cargo.toml file open. Don't use `cargo-edit`
-#    <https://github.com/killercup/cargo-edit> and `cargo upgrade`.
-cargo update --verbose # Update Cargo.lock file (not Cargo.toml)
-cargo build; cargo test; cargo doc --no-deps; cargo clippy --fix --allow-dirty --allow-staged; cargo fmt --all
-# Generate the crates.io landing page for this crate
-cargo readme > README.md
-cargo publish --dry-run --allow-dirty --no-verify
-git add -A
-git commit -S -m "v0.7.8-tui"
-git tag -a v0.7.8-tui -m "v0.7.8-tui"
-cargo publish --no-verify --allow-dirty
-git push ; git push --tags # Push tags & commits
-cd ..
-
-cd cmdr
-# 1. Update version in Cargo.toml (for self, optionally for deps: `r3bl_tui`, `r3bl_analytics_schema`)
-#    and this file
-# 2. Update CHANGELOG.md (don't forget to update TOC)
-# 3. Run "Dependi: Update All dependencies to the latest version" in vscode
-#    w/ the Cargo.toml file open. Don't use `cargo-edit`
-#    <https://github.com/killercup/cargo-edit> and `cargo upgrade`.
-cargo update --verbose # Update Cargo.lock file (not Cargo.toml)
-cargo build; cargo test; cargo doc --no-deps; cargo clippy --fix --allow-dirty --allow-staged; cargo fmt --all
-# Generate the crates.io landing page for this crate
-cargo readme > README.md
-cargo publish --dry-run --allow-dirty --no-verify
-git add -A
-git commit -S -m "v0.0.26-cmdr"
-git tag -a v0.0.26-cmdr -m "v0.0.26-cmdr"
-cargo publish --no-verify --allow-dirty
-# TODO: Test release on clean machine with `spawny r3bl-cmdr` (see task/task_build_infra_spawny.md)
-git push ; git push --tags # Push tags & commits
-cd ..
-
-cd build-infra
-# 1. Update version in Cargo.toml (for self, and for deps: `r3bl_tui`)
-#    and this file
-# 2. Update CHANGELOG.md (don't forget to update TOC)
-# 3. Run "Dependi: Update All dependencies to the latest version" in vscode
-#    w/ the Cargo.toml file open. Don't use `cargo-edit`
-#    <https://github.com/killercup/cargo-edit> and `cargo upgrade`.
-cargo update --verbose # Update Cargo.lock file (not Cargo.toml)
-cargo build; cargo test; cargo doc --no-deps; cargo clippy --fix --allow-dirty --allow-staged; cargo fmt --all
-# Generate the crates.io landing page for this crate
-cargo readme > README.md
-cargo publish --dry-run --allow-dirty --no-verify
-git add -A
-git commit -S -m "v0.0.5-build-infra"
-git tag -a v0.0.5-build-infra -m "v0.0.5-build-infra"
-cargo publish --no-verify --allow-dirty
-# TODO: Test release on clean machine with `spawny r3bl-build-infra` (see task/task_build_infra_spawny.md)
-git push ; git push --tags # Push tags & commits
-cd ..
-
-# Push the git commit and tag to the remote repo
-git tag -l --sort=-creatordate # Check the tags
-git push ; git push --tags
-
-# Finally, make a GitHub release for each tag that you have created
-# and copy the release notes from the CHANGELOG.md file.
-# <https://github.com/r3bl-org/r3bl-open-core/releases/new>
+(cd analytics_schema && cargo publish)
+cargo search r3bl_analytics_schema
+git push origin main && git push origin v0.0.3-analytics_schema
+gh release create v0.0.3-analytics_schema --title "v0.0.3-analytics_schema" --notes-file docs/release-notes/r3bl_analytics_schema/v0_0_3.md
 ```
 
-## Overview of the release process
+### 2. `tui` (`r3bl_tui`)
 
-This is a lengthy and repetitive process. The following steps have to be applied
-repeatedly to all the crates in the project. Look at the [full workflow](#full-workflow)
-section for the imperative instructions on how to do this. The steps below are the
-algorithm that has to be applied repeatedly to each crate in the project.
-
-### Step 1. Build and publish to crates.io
-
-Starting at the root folder of the project, eg `~/github/r3bl-open-core/`, the following
-steps are applied to each crate (`tui`, `cmdr`, `analytics_schema`):
-
-1. Update the version in `Cargo.toml`.
-2. Make sure to run the "Crates: Update all dependencies of the Cargo.toml" action in
-   VSCode for each `Cargo.toml` file in the `~/github/r3bl-open-core/` folder. You can run
-   `./run.fish upgrade-deps` to see which crates need to be updated.
-    - This will update all the dependencies in all the crates in addition to updating all
-      the remaining `Cargo.toml` in the other crates so that `./run.fish build` runs.
-    - Run `./run.fish build-full` to make sure everything builds.
-3. Make a git commit eg `vX.Y.Z-$crate` where `$crate` is the name of the crate, and
-   `vX.Y.Z` is the [semver](https://semver.org/) version number. Eg:
-   `git add -A ; git commit -S -m "vX.Y.Z-core"`.
-4. Make a git tag eg `vX.Y.Z-$crate` where `$crate` is the name of the crate, and `vX.Y.Z`
-   is the [semver](https://semver.org/) version number. Eg:
-   `git tag -a vX.Y.Z-core -m "vX.Y.Z-core"`.
-5. Update the `CHANGELOG.md` with all the new updates.
-6. Run `cargo publish --dry-run --no-verify` in the crate folder. This will perform a dry
-   run of publishing the crate to crates.io. The `--no-verify` flag skips re-compilation
-   of the packaged tarball, which fails with the `wild` linker configured in
-   `.cargo/config.toml`. The actual build/test/clippy checks in step 5 already verify
-   correctness.
-7. Then run `cargo publish --no-verify --allow-dirty` in the crate folder. This will
-   publish the crate to crates.io.
-
-### Step 2. Make a GitHub release from the tag
-
-Then, push the git commit and tag to the remote repo: `git push ; git push --tags`.
-
-Finally, for the tag, make a GitHub release using the standalone release note file in
-`docs/release-notes/<crate>/vX.Y.Z.md`. The release notes contain the standardized
-discoverability intro, highlights, migration guides, and a link back to the `CHANGELOG.md`
-entry.
-
-#### Release notes creation & publication
-
-1. Create `docs/release-notes/<crate>/vX.Y.Z.md`:
-
-```markdown
-> [Standardized Crate Discoverability Intro Block]. Install with `cargo install <crate>`.
-
-- 📝 **tool-name** - Brief tool description.
-
-## vX.Y.Z (YYYY-MM-DD)
-
-[One-liner summary from CHANGELOG]
-
-**Fixed:**
-
-- Item 1
-- Item 2
-
-**Added:**
-
-- Item 1
-
-## Coming Soon 🚀
-
-[Optional - roadmap items if applicable]
-
-## Full Changelog
-
-- [crate vX.Y.Z](https://github.com/r3bl-org/r3bl-open-core/blob/vX.Y.Z-<crate>/CHANGELOG.md#anchor)
-```
-
-2. Create the GitHub release via `--notes-file`:
+No internal workspace dependencies. Current baseline tag: `v0.7.8-tui`. Run
+`./check.fish --full` and `/test-cross-platform` for major `r3bl_tui` releases.
 
 ```bash
-gh release create vX.Y.Z-<crate> --title "vX.Y.Z-<crate>" --notes-file docs/release-notes/<crate>/vX.Y.Z.md
+cargo update --workspace
+./check.fish --fmt
+(cd tui && cargo readme > README.md)
+./check.fish --full
+cargo package --list --allow-dirty --manifest-path tui/Cargo.toml
+(cd tui && cargo publish --dry-run --allow-dirty)
+git add tui/ Cargo.lock CHANGELOG.md docs/release-notes/r3bl_tui/v0_7_8.md docs/release-guide.md
+git commit -m "v0.7.8-tui"
+git tag -a v0.7.8-tui -m "v0.7.8-tui"
+(cd tui && cargo publish)
+cargo search r3bl_tui
+git push origin main && git push origin v0.7.8-tui
+gh release create v0.7.8-tui --title "v0.7.8-tui" --notes-file docs/release-notes/r3bl_tui/v0_7_8.md
 ```
 
-#### Key elements
+### 3. `cmdr` (`r3bl-cmdr`)
 
-| Element              | Description                                                              |
-| -------------------- | ------------------------------------------------------------------------ |
-| Crate description    | Same text used across ALL releases for the crate (from CHANGELOG header) |
-| Install instructions | Inline with description: `Install with \`cargo install <crate>\``        |
-| Tool highlight       | Emoji + bold tool name + brief description                               |
-| Version section      | Copy from CHANGELOG with `**Fixed:**` / `**Added:**` headers             |
-| Coming Soon          | Optional roadmap section (used for `build-infra`)                        |
-| Full Changelog       | Link to the specific version anchor in CHANGELOG.md                      |
+Depends on `r3bl_analytics_schema` and `r3bl_tui`. Current baseline tag: `v0.0.26-cmdr`.
 
-#### Canonical examples
+```bash
+cargo update --workspace
+./check.fish --fmt
+(cd cmdr && cargo readme > README.md)
+./check.fish --clippy
+./check.fish --quick-doc
+./check.fish --test
+cargo test --doc -q
+cargo package --list --allow-dirty --manifest-path cmdr/Cargo.toml
+(cd cmdr && cargo publish --dry-run --allow-dirty)
+git add cmdr/ Cargo.lock CHANGELOG.md docs/release-notes/r3bl-cmdr/v0_0_26.md docs/release-guide.md
+git commit -m "v0.0.26-cmdr"
+git tag -a v0.0.26-cmdr -m "v0.0.26-cmdr"
+(cd cmdr && cargo publish)
+cargo search r3bl-cmdr
+git push origin main && git push origin v0.0.26-cmdr
+gh release create v0.0.26-cmdr --title "v0.0.26-cmdr" --notes-file docs/release-notes/r3bl-cmdr/v0_0_26.md
+cargo install --path cmdr --force
+```
 
-Use these releases as style guides:
+### 4. `build-infra` (`r3bl-build-infra`)
 
-| Crate       | Example                                                                                          | Notes                                   |
-| ----------- | ------------------------------------------------------------------------------------------------ | --------------------------------------- |
-| tui         | [v0.7.7-tui](https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.7.7-tui)                 | Library crate - no install instructions |
-| cmdr        | [v0.0.25-cmdr](https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.0.25-cmdr)             | Binary crate with install instructions  |
-| build-infra | [v0.0.1-build-infra](https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.0.1-build-infra) | Binary crate with Coming Soon section   |
+Depends on `r3bl_tui` and `r3bl-cmdr`. Current baseline tag: `v0.0.5-build-infra`.
 
-#### Crate-specific notes
+```bash
+cargo update --workspace
+./check.fish --fmt
+(cd build-infra && cargo readme > README.md)
+./check.fish --clippy
+./check.fish --quick-doc
+./check.fish --test
+cargo test --doc -q
+cargo package --list --allow-dirty --manifest-path build-infra/Cargo.toml
+(cd build-infra && cargo publish --dry-run --allow-dirty)
+git add build-infra/ Cargo.lock CHANGELOG.md docs/release-notes/r3bl-build-infra/v0_0_5.md docs/release-guide.md
+git commit -m "v0.0.5-build-infra"
+git tag -a v0.0.5-build-infra -m "v0.0.5-build-infra"
+(cd build-infra && cargo publish)
+cargo search r3bl-build-infra
+git push origin main && git push origin v0.0.5-build-infra
+gh release create v0.0.5-build-infra --title "v0.0.5-build-infra" --notes-file docs/release-notes/r3bl-build-infra/v0_0_5.md
+cargo install --path build-infra --force
+```
 
-- **cmdr**: Binary crate - include install instructions
-- **tui**: Library crate - no install instructions needed, release is for notification
-  only
-- **build-infra**: Binary crate - include install instructions and Coming Soon section
+### 5. `rust-analyzer-mcp-server` (`r3bl-rust-analyzer-mcp-server`)
 
-#### URL pinning in CHANGELOG.md
+Depends on `r3bl_tui` and `r3bl-cmdr`. Current baseline version: `1.1.4`.
 
-When writing CHANGELOG.md entries, use SHA-pinned or release-tag-pinned URLs instead of
-`main` branch URLs. URLs pointing to `main` break when files or directories are moved,
-renamed, or deleted in later commits -- but pinned URLs are immutable snapshots that
-remain valid as a historical record.
+```bash
+cargo update --workspace
+./check.fish --fmt
+(cd rust-analyzer-mcp-server && cargo readme > README.md)
+./check.fish --clippy
+./check.fish --quick-doc
+./check.fish --test
+cargo test --doc -q
+cargo package --list --allow-dirty --manifest-path rust-analyzer-mcp-server/Cargo.toml
+(cd rust-analyzer-mcp-server && cargo publish --dry-run --allow-dirty)
+git add rust-analyzer-mcp-server/ Cargo.lock CHANGELOG.md docs/release-notes/r3bl-rust-analyzer-mcp-server/v1_2_0.md docs/release-guide.md
+git commit -m "v1.2.0-rust-analyzer-mcp-server"
+git tag -a v1.2.0-rust-analyzer-mcp-server -m "v1.2.0-rust-analyzer-mcp-server"
+(cd rust-analyzer-mcp-server && cargo publish)
+cargo search r3bl-rust-analyzer-mcp-server
+git push origin main && git push origin v1.2.0-rust-analyzer-mcp-server
+gh release create v1.2.0-rust-analyzer-mcp-server --title "v1.2.0-rust-analyzer-mcp-server" --notes-file docs/release-notes/r3bl-rust-analyzer-mcp-server/v1_2_0.md
+cargo install --path rust-analyzer-mcp-server --force
+```
 
-- **Tag-pinned** (preferred when a release tag exists):
+## Overview of the Release Process
+
+Apply the following sequence to each crate in DAG order from the workspace root:
+
+### Step 1. Prepare Version, Docs, and Validation
+
+1. Update the crate's `version` in `<crate>/Cargo.toml` and any workspace consumer pins.
+2. Update `CHANGELOG.md` (with bi-directional release tag link), then run
+   `prettier --write CHANGELOG.md`.
+3. Create or reconcile `docs/release-notes/<crate>/vX_Y_Z.md`.
+4. Update the crate section in `docs/release-guide.md`.
+5. Run `cargo update --workspace` and `./check.fish --fmt`.
+6. Regenerate `README.md` via `(cd <crate> && cargo readme > README.md)`.
+7. Run validation checks (`./check.fish --clippy`, `./check.fish --quick-doc`,
+   `./check.fish --test`, and `cargo test --doc -q` as separate invocations; use
+   `./check.fish --full` + `/test-cross-platform` for major `r3bl_tui` releases).
+8. Inspect tarball contents (`cargo package --list --allow-dirty`) and verify unpacked
+   tarball compilation (`cargo publish --dry-run --allow-dirty` without `--no-verify`).
+
+### Step 2. Review, Commit, Tag, and Publish
+
+1. Run `git diff` across all modified files and complete Mandatory Manual Review.
+2. Obtain explicit confirmation before committing, tagging, or publishing.
+3. Explicitly stage only the crate's release files (never `git add -A`), commit with
+   `git commit -m "vX.Y.Z-<crate>"` (omit `-S`), and tag with
+   `git tag -a vX.Y.Z-<crate> -m "vX.Y.Z-<crate>"`.
+4. Confirm `git status` is clean, then run `(cd <crate> && cargo publish)` without
+   `--no-verify` or `--allow-dirty`.
+5. Wait until `cargo search <crate>` shows the new version before releasing downstream
+   crates.
+
+### Step 3. Push and Create a GitHub Release
+
+1. Push `main` and the exact tag (never `git push --tags`):
+   `git push origin main && git push origin vX.Y.Z-<crate>`.
+2. Create the GitHub Release using `--notes-file`:
+   `gh release create vX.Y.Z-<crate> --title "vX.Y.Z-<crate>" --notes-file docs/release-notes/<crate>/vX_Y_Z.md`.
+3. For binary crates (`cmdr`, `build-infra`, `rust-analyzer-mcp-server`), reinstall
+   locally via `cargo install --path <crate> --force`.
+
+### Release Notes Creation and Conventions
+
+- **Filename convention (`vX_Y_Z.md`):** Use underscores in the Markdown filename under
+  `docs/release-notes/<crate>/vX_Y_Z.md` so VS Code tab titles render cleanly, while
+  keeping SemVer dots in git tags and GitHub Release titles (`vX.Y.Z-<crate>`).
+- **Discoverability intro & install command:** Use the standardized intro block from
+  `.agents/skills/release-crate/SKILL.md`. All 5 workspace crates target Rust nightly —
+  document the nightly requirement explicitly (`cargo +nightly install <crate> --force`
+  for binary crates; nightly toolchain note for library crates).
+- **Key elements:**
+
+| Element              | Description                                                                               |
+| :------------------- | :---------------------------------------------------------------------------------------- |
+| Crate description    | Standardized discoverability intro from `SKILL.md`                                        |
+| Install instructions | `cargo +nightly install <crate> --force` (nightly binary crates) or `cargo add`           |
+| Breaking changes     | Explicit migration guide with before/after snippets for breaking releases                 |
+| Highlights           | Motivation, new features, bug fixes, and benchmark/article links                          |
+| Full Changelog       | Link back to `https://github.com/r3bl-org/r3bl-open-core/blob/main/CHANGELOG.md#<anchor>` |
+
+- **Canonical examples:**
+    - `r3bl_tui`:
+      [v0.7.7-tui](https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.7.7-tui)
+    - `r3bl-cmdr`:
+      [v0.0.25-cmdr](https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.0.25-cmdr)
+    - `r3bl-build-infra`:
+      [v0.0.1-build-infra](https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.0.1-build-infra)
+
+### URL Pinning in `CHANGELOG.md` and Release Notes
+
+When writing `CHANGELOG.md` entries or standalone release notes
+(`docs/release-notes/<crate>/vX_Y_Z.md`), always pin repository file and asset URLs
+(`blob/`, `tree/`, `raw.githubusercontent.com/`) to a release tag (`vX.Y.Z-<crate>`) or
+commit SHA instead of `main`. URLs pointing to `main` rot when files or directories are
+moved, renamed, or deleted later, whereas pinned URLs stay valid forever. Only the
+bi-directional `CHANGELOG.md` anchor link inside a standalone release note stays on
+`main`.
+
+- **Tag-pinned (preferred):**
   `https://github.com/r3bl-org/r3bl-open-core/blob/v0.7.7-tui/tui/README.md`
-- **SHA-pinned** (when no tag is available):
+- **SHA-pinned (when no tag applies):**
   `https://github.com/r3bl-org/r3bl-open-core/blob/abc1234/path/to/file`
-- **Avoid**: `https://github.com/r3bl-org/r3bl-open-core/blob/main/path/to/file`
+- **Only exception (`CHANGELOG.md` anchor in release notes):**
+  `https://github.com/r3bl-org/r3bl-open-core/blob/main/CHANGELOG.md#v080-2026-12-22`
+- **Avoid:** `https://github.com/r3bl-org/r3bl-open-core/blob/main/path/to/file`
 
-## Community Sharing & Social Channels (Hacker News, Reddit, LinkedIn)
+## Community Sharing and Social Channels
 
 > [!NOTE] _This Week in Rust_ (TWiR) no longer accepts crate/library release submissions.
-> Announcements should be shared directly across developer communities: **Reddit
-> (`r/rust`)**, **Hacker News**, and **LinkedIn**.
+> Share announcements directly across developer communities: **Reddit (`r/rust`)**, **Rust
+> Users Forum**, **Hacker News**, and **LinkedIn**.
 
-After publishing a release, share the release announcement using the standalone release
-notes in `docs/release-notes/<crate>/vX.Y.Z.md` (which already contain standardized
-discoverability intro blocks, value propositions, code samples, benchmark metrics, and
-deep-dive links).
+Use the standalone release notes in `docs/release-notes/<crate>/vX_Y_Z.md` as the source
+for curated, high-signal community summaries.
 
 ### 1. Reddit (`r/rust`, `r/madeinrust`, `r/commandline`)
 
 - **`r/rust` (Primary Announcement)**:
     - **Rule 2 (Descriptive Titles)**: Avoid generic prefix tags like `[Release]`. Write
-      an informative title describing what the crate does:
-        - Example:
-          `Announcing r3bl_tui 0.8.0: Async, reactive terminal UI framework with flexbox layouts, PTY orchestration, and modern web ergonomics`
+      an informative title describing what the crate does.
     - **Rule 6 (Self-Promotion Limit)**: At most 1 self-promotion post per week.
     - **Flair**: Tag post with `Project` flair.
-    - **Body Content**: Use a curated high-signal executive summary (hook, 4 interaction
-      primitives, top v0.8.0 highlights, demo GIF). Do **not** dump the entire release
-      notes file (exceeds Reddit's 40,000-character limit and causes reader fatigue). Link
-      to the full GitHub release notes and migration guide.
-- **`r/madeinrust` (Showcase)**:
-    - Dedicated showcase subreddit for Rust projects. Share visual demos, screenshots, and
-      instructions to test drive interactive examples (`cargo run --example <name>`).
-- **`r/commandline` (Optional CLI Showcase)**:
-    - Showcase real terminal tools and applications built with the framework (e.g., `edi`,
-      `giti`).
+    - **Body Content**: Use a curated high-signal executive summary (under 40,000 chars)
+      linking to the full GitHub release notes and migration guide.
+- **`r/madeinrust` (Showcase)**: Share visual demos, screenshots, and instructions to run
+  interactive examples (`cargo run -p r3bl_tui --example <name>`).
+- **`r/commandline` (Optional CLI Showcase)**: Showcase terminal utilities (`edi`, `giti`,
+  `env-source`).
 
 ### 2. Rust Users Forum (`users.rust-lang.org`)
 
-- Post in the **Announcements** category.
-- Welcoming, zero-toxicity community of core Rustaceans and library authors.
-- Share the curated summary, benchmark highlights, and link to GitHub release notes.
+- Post in the **Announcements** category with a curated summary, benchmark highlights, and
+  link to GitHub release notes.
 
-### 3. Hacker News (Show HN / Link)
+### 3. Hacker News (`Show HN`)
 
 - **Title format**: `Show HN: <crate_name> vX.Y.Z - <Concise Value Proposition>`
-    - Example:
-      `Show HN: R3BL TUI v0.8.0 - Async Rust TUI with Flat2DArray SIMD layout and zero-cost typestate safety`
 - **URL**: Link to the GitHub Release page
   (`https://github.com/r3bl-org/r3bl-open-core/releases/tag/vX.Y.Z-<crate>`) or
   architectural deep-dive article on `developerlife.com`.
 
-### 4. LinkedIn & Social Media
+### 4. LinkedIn and Social Media
 
-- Share high-signal highlights:
-    - Key performance metrics (e.g., 2.3x rendering speedup, +-98% jitter elimination).
-    - Type-safety research foundations (Stanford CS 242 / FUNARCH typestate patterns).
-    - Links to the `developerlife.com` articles and YouTube video walkthroughs.
+- Share high-signal highlights (empirical benchmarks, type-safety foundations, real-code
+  testing ethos, `developerlife.com` articles, and YouTube walkthroughs).
 
-## Deprecated workflow for archived crates
+## Deprecated Workflow for Archived Crates
 
-This used to be apply to the crates that are currently archived in
-[r3bl-open-core-archive](https://github.com/r3bl-org/r3bl-open-core-archive) repo.
-
-```bash
-cd tuify
-# Update version in Cargo.toml and this file
-# Update CHANGELOG.md
-# Run "Dependi: Update All dependencies to the latest version" in vscode w/ the Cargo.toml file open
-# - instead of using `cargo-edit` https://github.com/killercup/cargo-edit and the `cargo upgrade` command
-cargo update --verbose # Update Cargo.lock file (not Cargo.toml)
-cargo build; cargo test; cargo doc --no-deps; cargo clippy --fix --allow-dirty --allow-staged
-cargo publish --dry-run --allow-dirty --no-verify
-cargo readme > README.md
-git add -A
-git commit -S -m "v0.2.0-tuify"
-git tag -a "v0.2.0-tuify" -m "v0.2.0-tuify"
-cargo publish --no-verify --allow-dirty
-git push ; git push --tags # Push tags & commits
-cd ..
-
-cd terminal_async
-# Update version in Cargo.toml and this file
-# Update CHANGELOG.md
-# Run "Dependi: Update All dependencies to the latest version" in vscode w/ the Cargo.toml file open
-# - instead of using `cargo-edit` https://github.com/killercup/cargo-edit and the `cargo upgrade` command
-cargo update --verbose # Update Cargo.lock file (not Cargo.toml)
-cargo build; cargo test; cargo doc --no-deps; cargo clippy --fix --allow-dirty --allow-staged
-cargo publish --dry-run --allow-dirty --no-verify
-cargo readme > README.md
-git add -A
-git commit -S -m "v0.6.0-terminal_async"
-git tag -a v0.6.0-terminal_async -m "v0.6.0-terminal_async"
-cargo publish --no-verify --allow-dirty
-git push ; git push --tags # Push tags & commits
-cd ..
-
-cd ansi_color
-# Update version in Cargo.toml and this file
-# Update CHANGELOG.md
-# Run "Dependi: Update All dependencies to the latest version" in vscode w/ the Cargo.toml file open
-# - instead of using `cargo-edit` https://github.com/killercup/cargo-edit and the `cargo upgrade` command
-cargo update --verbose # Update Cargo.lock file (not Cargo.toml)
-cargo build; cargo test; cargo doc --no-deps; cargo clippy --fix --allow-dirty --allow-staged
-cargo publish --dry-run --allow-dirty --no-verify
-cargo readme > README.md
-git add -A
-git commit -S -m "v0.7.0-ansi_color"
-git tag -a v0.7.0-ansi_color -m "v0.7.0-ansi_color"
-cargo publish --no-verify --allow-dirty
-git push ; git push --tags # Push tags & commits
-cd ..
-
-cd core
-# Update version in Cargo.toml and this file
-# Update CHANGELOG.md
-# Run "Dependi: Update All dependencies to the latest version" in vscode w/ the Cargo.toml file open
-# - instead of using `cargo-edit` https://github.com/killercup/cargo-edit and the `cargo upgrade` command
-cargo update --verbose # Update Cargo.lock file (not Cargo.toml)
-cargo build; cargo test; cargo doc --no-deps; cargo clippy --fix --allow-dirty --allow-staged
-cargo publish --dry-run --allow-dirty --no-verify
-cargo readme > README.md
-git add -A
-git commit -S -m "v0.10.0-core"
-git tag -a v0.10.0-core -m "v0.10.0-core"
-cargo publish --no-verify --allow-dirty
-git push ; git push --tags # Push tags & commits
-cd ..
-
-cd macro
-# Update version in Cargo.toml and this file
-# Update CHANGELOG.md
-# Run "Dependi: Update All dependencies to the latest version" in vscode w/ the Cargo.toml file open
-# - instead of using `cargo-edit` https://github.com/killercup/cargo-edit and the `cargo upgrade` command
-cargo update --verbose # Update Cargo.lock file (not Cargo.toml)
-cargo build; cargo test; cargo doc --no-deps; cargo clippy --fix --allow-dirty --allow-staged
-cargo publish --dry-run --allow-dirty --no-verify
-cargo readme > README.md
-git add -A
-git commit -S -m "v0.10.0-macro"
-git tag -a v0.10.0-macro -m "v0.10.0-macro"
-cargo publish --no-verify --allow-dirty
-git push ; git push --tags # Push tags & commits
-cd ..
-
-cd test_fixtures
-# Update version in Cargo.toml and this file
-# Update CHANGELOG.md
-# Run "Dependi: Update All dependencies to the latest version" in vscode w/ the Cargo.toml file open
-# - instead of using `cargo-edit` https://github.com/killercup/cargo-edit and the `cargo upgrade` command
-cargo update --verbose # Update Cargo.lock file (not Cargo.toml)
-cargo build; cargo test; cargo doc --no-deps; cargo clippy --fix --allow-dirty --allow-staged
-cargo publish --dry-run --allow-dirty --no-verify
-cargo readme > README.md
-git add -A
-git commit -S -m "v0.1.0-test_fixtures"
-git tag -a "v0.1.0-test_fixtures" -m "v0.1.0-test_fixtures"
-cargo publish --no-verify --allow-dirty
-git push ; git push --tags # Push tags & commits
-cd ..
-
-
-cd simple_logger
-# Update version in Cargo.toml and this file
-# Update CHANGELOG.md
-# Run "Dependi: Update All dependencies to the latest version" in vscode w/ the Cargo.toml file open
-# - instead of using `cargo-edit` https://github.com/killercup/cargo-edit and the `cargo upgrade` command
-cargo update --verbose # Update Cargo.lock file (not Cargo.toml)
-cargo build; cargo test; cargo doc --no-deps; cargo clippy --fix --allow-dirty --allow-staged
-cargo publish --dry-run --allow-dirty --no-verify
-cargo readme > README.md
-git add -A
-git commit -S -m "v0.1.4-simple_logger"
-git tag -a v0.1.4-simple_logger -m "v0.1.4-simple_logger"
-cargo publish --no-verify --allow-dirty
-git push ; git push --tags # Push tags & commits
-cd ..
-
-cd redux
-# Update version in Cargo.toml and this file
-# Update CHANGELOG.md
-# Run "Dependi: Update All dependencies to the latest version" in vscode w/ the Cargo.toml file open
-# - instead of using `cargo-edit` https://github.com/killercup/cargo-edit and the `cargo upgrade` command
-cargo update --verbose # Update Cargo.lock file (not Cargo.toml)
-cargo build; cargo test; cargo doc --no-deps; cargo clippy --fix --allow-dirty --allow-staged
-cargo publish --dry-run --allow-dirty --no-verify
-cargo readme > README.md
-git add -A
-git commit -S -m "v0.2.8-redux"
-git tag -a v0.2.8-redux -m "v0.2.8-redux"
-cargo publish --no-verify --allow-dirty
-git push ; git push --tags # Push tags & commits
-cd ..
-
-cd utils
-# Update version in Cargo.toml and this file
-# Update CHANGELOG.md
-# Run "Dependi: Update All dependencies to the latest version" in vscode w/ the Cargo.toml file open
-# - instead of using `cargo-edit` https://github.com/killercup/cargo-edit and the `cargo upgrade` command
-cargo update --verbose # Update Cargo.lock file (not Cargo.toml)
-cargo build; cargo test; cargo doc --no-deps; cargo clippy --fix --allow-dirty --allow-staged
-cargo publish --dry-run --allow-dirty --no-verify
-cargo readme > README.md
-git add -A
-git commit -S -m "v0.9.16-utils"
-git tag -a v0.9.16-utils -m "v0.9.16-utils"
-cargo publish --no-verify --allow-dirty
-git push ; git push --tags # Push tags & commits
-cd ..
-
-# Finally, push the git commit and tag to the remote repo
-git tag -l --sort=-creatordate # Check the tags
-git push ; git push --tags
-```
+Historical release procedures for archived crates (`tuify`, `terminal_async`,
+`ansi_color`, `core`, `macro`, `test_fixtures`, `simple_logger`, `redux`, `utils`) are
+preserved in the
+[r3bl-open-core-archive](https://github.com/r3bl-org/r3bl-open-core-archive) repository.

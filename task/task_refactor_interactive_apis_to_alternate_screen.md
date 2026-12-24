@@ -1,26 +1,5 @@
 # Task: Modernize choose API and readline onto Alternate Screen & Full TUI Primitives
 
-<!-- BEGIN mktoc -->
-
-- [Task: Modernize choose API and readline onto Alternate Screen & Full TUI Primitives](#task-modernize-choose-api-and-readline-onto-alternate-screen--full-tui-primitives)
-- [Overview](#overview)
-    - [Architectural Vision & The `fzf` Illusion](#architectural-vision--the-fzf-illusion)
-    - [Roadmap Alignment & Dependencies](#roadmap-alignment--dependencies)
-- [Design Specifications](#design-specifications)
-    - [1. `choose` Component Design](#1-choose-component-design)
-    - [2. `readline` App & Scrollback Design](#2-readline-app--scrollback-design)
-    - [3. Full TUI Integration](#3-full-tui-integration)
-- [Implementation Plan](#implementation-plan)
-    - [Phase 1: Research & Virtual Scrollback Architecture](#phase-1-research--virtual-scrollback-architecture)
-    - [Phase 2: Refactor `choose` to Alternate-Screen Component](#phase-2-refactor-choose-to-alternate-screen-component)
-    - [Phase 3: Refactor `readline` to Alternate-Screen App](#phase-3-refactor-readline-to-alternate-screen-app)
-    - [Phase 4: Cleanup, Deprecate Legacy Engines, & Validation](#phase-4-cleanup-deprecate-legacy-engines--validation)
-- [Success Criteria](#success-criteria)
-
-<!-- END mktoc -->
-
----
-
 ## Overview
 
 Modernize the `choose` and `readline` APIs, which are the primary interactive entry points

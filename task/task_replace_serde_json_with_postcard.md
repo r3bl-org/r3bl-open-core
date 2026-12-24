@@ -1,21 +1,3 @@
-<!-- BEGIN mktoc -->
-
-- [Replace serde_json with Postcard in Network Protocol](#replace-serde_json-with-postcard-in-network-protocol)
-- [Overview](#overview)
-- [Why Postcard?](#why-postcard)
-- [Implementation Plan](#implementation-plan)
-    - [Step 0: Add Postcard Dependency](#step-0-add-postcard-dependency)
-    - [Step 1: Rename Module](#step-1-rename-module)
-    - [Step 2: Update postcard_serde.rs Implementation](#step-2-update-postcard_serders-implementation)
-    - [Step 3: Update mod.rs](#step-3-update-modrs)
-    - [Step 4: Verification](#step-4-verification)
-- [Run tests](#run-tests)
-- [Check clippy](#check-clippy)
-- [Build docs](#build-docs)
-- [File Changes Summary](#file-changes-summary)
-
-<!-- END mktoc -->
-
 # Replace serde_json with Postcard in Network Protocol
 
 ## Overview

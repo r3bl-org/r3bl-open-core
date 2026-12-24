@@ -1,45 +1,5 @@
 # Task: Remove Tokio from `r3bl_tui`
 
-<!-- BEGIN mktoc -->
-
-- [Task: Remove Tokio from `r3bl_tui`](#task-remove-tokio-from-r3bl_tui)
-- [Overview](#overview)
-    - [Motivation](#motivation)
-    - [Roadmap Alignment](#roadmap-alignment)
-    - [Guiding Principles](#guiding-principles)
-- [Core Async Adapter Algorithms](#core-async-adapter-algorithms)
-    - [Runtime-Agnostic Primitives](#runtime-agnostic-primitives)
-        - [Why `ScopedMutex`](#why-scopedmutex)
-    - [Algorithm 1: One-Shot Thread Future](#algorithm-1-one-shot-thread-future)
-        - [Session vs. Event Stream Boundary](#session-vs-event-stream-boundary)
-        - [`ThreadJoinFuture<T>` Design](#threadjoinfuturet-design)
-        - [Algorithm 1 Lifecycle](#algorithm-1-lifecycle)
-    - [Algorithm 2: Broadcast Channel Future](#algorithm-2-broadcast-channel-future)
-        - [`SubscriberEntry<T>` Design](#subscriberentryt-design)
-        - [Double-Check Poll Algorithm](#double-check-poll-algorithm)
-        - [Algorithm 2 Lifecycle](#algorithm-2-lifecycle)
-    - [Sync vs. Async Callers](#sync-vs-async-callers)
-- [Architecture & Design](#architecture--design)
-    - [1. RRT Broadcast Channel](#1-rrt-broadcast-channel)
-    - [2. `InputDevice` Unification](#2-inputdevice-unification)
-    - [3. `TerminalWindow` Event Loop](#3-terminalwindow-event-loop)
-    - [4. `StdThreadRunner`](#4-stdthreadrunner)
-    - [5. Remaining `tui` Modules](#5-remaining-tui-modules)
-- [Implementation Plan](#implementation-plan)
-    - [Phase 1: RRT Broadcast Channel](#phase-1-rrt-broadcast-channel)
-    - [Phase 2: `InputDevice` & Backends](#phase-2-inputdevice--backends)
-    - [Phase 3: `TerminalWindow` Event Loop](#phase-3-terminalwindow-event-loop)
-    - [Phase 4: `StdThreadRunner`](#phase-4-stdthreadrunner)
-    - [Phase 5: Remaining `tui` Modules](#phase-5-remaining-tui-modules)
-    - [Phase 6: Downstream Crates](#phase-6-downstream-crates)
-    - [Phase 7: Tests & Documentation](#phase-7-tests--documentation)
-- [Success Criteria](#success-criteria)
-- [Future-Proofing: Multi-Socket Servers](#future-proofing-multi-socket-servers)
-
-<!-- END mktoc -->
-
----
-
 ## Overview
 
 ### Motivation

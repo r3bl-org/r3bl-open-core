@@ -1,53 +1,5 @@
 # Task: Build-Infra Spawny Systemd-nspawn Machine Manager
 
-<!-- prettier-ignore-start -->
-<!-- BEGIN mktoc -->
-
-- [Task: Build-Infra Spawny Systemd-nspawn Machine Manager](#task-build-infra-spawny-systemd-nspawn-machine-manager)
-- [Overview](#overview)
-    - [Systemd-nspawn Clean-Room Testing](#systemd-nspawn-clean-room-testing)
-  - [Standardized mkosi Image Pipeline](#standardized-mkosi-image-pipeline)
-  - [Host Network Isolation](#host-network-isolation)
-  - [Privilege Model & Execution Safety](#privilege-model--execution-safety)
-  - [Console Backend Shim](#console-backend-shim)
-    - [Mental Model: Container vs. TTY](#mental-model-container-vs-tty)
-    - [v1 vs. v2 Scope Matrix](#v1-vs-v2-scope-matrix)
-    - [Non-Brokered Workloads (90%)](#non-brokered-workloads-90)
-    - [Persistent Console Backend (10%)](#persistent-console-backend-10)
-    - [v1 Read-Only Console Limitations](#v1-read-only-console-limitations)
-  - [Unified CLI Architecture & Command Overview](#unified-cli-architecture--command-overview)
-    - [Command Overview](#command-overview)
-      - [1. Lifecycle & Image Management](#1-lifecycle--image-management)
-      - [2. Command & Script Execution](#2-command--script-execution)
-      - [3. Interactive Shell & Inspection](#3-interactive-shell--inspection)
-      - [4. Sandbox Maintenance & Recovery](#4-sandbox-maintenance--recovery)
-- [Lifecycle Flowcharts & Mental Model](#lifecycle-flowcharts--mental-model)
-  - [1. Storage & Zygote Mental Model](#1-storage--zygote-mental-model)
-  - [2. Ephemeral Execution Flow (Clean-Room)](#2-ephemeral-execution-flow-clean-room)
-  - [3. Persistent Execution Flow (Living Sandbox)](#3-persistent-execution-flow-living-sandbox)
-    - [4. Interactive TUI Launcher Flow](#4-interactive-tui-launcher-flow)
-- [Architecture](#architecture)
-  - [1. mkosi Image Builder](#1-mkosi-image-builder)
-  - [2. Machine, Zygote & System Info Engine](#2-machine-zygote--system-info-engine)
-  - [3. CLI & Command Hierarchy](#3-cli--command-hierarchy)
-  - [4. Container & Lifecycle Runners](#4-container--lifecycle-runners)
-  - [5. Interactive TUI Integration](#5-interactive-tui-integration)
-  - [6. Spawny Binary Entry Point](#6-spawny-binary-entry-point)
-- [Implementation Plan](#implementation-plan)
-    - [Phase 1: mkosi Configuration, Module Wiring & Prereq Checks](#phase-1-mkosi-configuration-module-wiring--prereq-checks)
-  - [Phase 2: Core nspawn, Zygote & System Info Engine](#phase-2-core-nspawn-zygote--system-info-engine)
-  - [Phase 3: CLI Parser & TUI Layer](#phase-3-cli-parser--tui-layer)
-  - [Phase 4: Container & Command Runners](#phase-4-container--command-runners)
-  - [Phase 5: Binary Integration & Workspace Gating](#phase-5-binary-integration--workspace-gating)
-  - [Phase 6: Comprehensive Verification & Testing](#phase-6-comprehensive-verification--testing)
-  - [Phase 7: Remove Legacy cmdr nspawn Scripts & Update run.fish](#phase-7-remove-legacy-cmdr-nspawn-scripts--update-runfish)
-  - [Phase 8: External Test Suite Migration in ~/github/notes](#phase-8-external-test-suite-migration-in-~githubnotes)
-- [Verification Matrix](#verification-matrix)
-  - [Distro Coverage Matrix](#distro-coverage-matrix)
-  - [Command Verification Checklist](#command-verification-checklist)
-<!-- END mktoc -->
-<!-- prettier-ignore-end -->
-
 ## Overview
 
 Build `spawny`, a native Rust systemd-nspawn machine manager and clean-room test harness
@@ -946,6 +898,11 @@ spawny
 
 - Integrates with `r3bl-build-infra` package suite
   (`cargo install --path build-infra --force`).
+- **v2/v3 Platform-Gating Seam**: Keep `cli/` and `tui/` free of Linux-only imports and
+  assumptions (`sudo -n true`, `spawny0` bridge checks, `/var/lib/machines` paths, and
+  `systemd-nspawn` flags stay strictly inside `nspawn/`) so unlocking macOS/Windows in
+  v2/v3 only lifts `#[cfg(target_os = "linux")]` off shared layers (see
+  [Multi-Backend Roadmap (v1, v2, v3)](#multi-backend-roadmap-v1-v2-v3)).
 - Note: Standalone self-upgrade (`--upgrade`) will be wired across all binaries as part of
   `task/task_binaries_self_upgrade_support.md`.
 
@@ -1394,7 +1351,99 @@ validation**:
 - [ ] Migrate `~/github/notes/files/scripts/tests/` to use `spawny` (unit and E2E
       `00`-`05`) and retire legacy fish test scripts.
 
-<!-- cspell:words postinst Rootfs machinectl nsenter debootstrap userland sysusers -->
-<!-- cspell:words reflink Reflink procs overlayfs Passwordless poweroff passwordless chrooted -->
-<!-- cspell:words resolv chrooted reflinks eperm statvfs ttyname nopasswd cachyos installroot -->
-<!-- cspell:words netns mdns llmnr avahi operstate spawny ptybrokerd ptyctl varlink sulogin journald onlcr autopipe tiocsti -->
+## Multi-Backend Roadmap (v1, v2, v3)
+
+`spawny` v1 stays strictly focused on Linux `systemd-nspawn` as specified above. Longer
+term, `spawny` separates two orthogonal isolation capabilities so each backend satisfies a
+clean contract without leaking unsupported semantics across tiers.
+
+### Two-Tier Capability Model
+
+| Tier                                      | Contract & Workload                                                                                                                                                                   | CLI Surface                                                                                    | Backends                                                                                                                                                |
+| :---------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Tier 1: Machine Backend**               | Full multi-distro Linux OS (`systemd` PID 1, `apt`/`dnf5`/`pacman`, `.raw` GPT zygotes, `--bind`, `shell`, `ps`, `reset`, `--offline`)                                                | `run`, `script`, `shell`, `ps`, `reset`, `setup`, `teardown`, `network`, `copy-*` (`--distro`) | **v1:** `systemd-nspawn` (Linux)<br>**v3:** MicroVMs (macOS `Virtualization.framework`, Windows WSL2 or WHPX/Hyper-V, optional Linux KVM)               |
+| **Tier 2: App / Process Sandbox Backend** | Rootless, VM-free sandboxing of a **single Linux-compiled ELF binary** (ephemeral virtual FS, strict outbound network allowlist, zero host disk mutation, no `systemd` or `--distro`) | Dedicated `spawny sandbox` subcommand (kept separate from Tier 1 `--distro` commands)          | **v2:** [`microsoft/litebox`](https://github.com/microsoft/litebox) (`litebox_shim_linux` + `litebox_syscall_rewriter`), behind a `SandboxBackend` seam |
+
+### Version Roadmap (v1, v2, v3)
+
+- **v1 (This Plan — Linux `systemd-nspawn` Machine Manager):** Ship the full Tier 1
+  `systemd-nspawn` + `mkosi` workflow in `r3bl-build-infra`. Preserve two low-cost seams
+  during v1 implementation:
+    1. Keep the `runner/` ↔ `nspawn/` boundary crisp (no `systemd-nspawn` flags,
+       `sudo -n true`, `spawny0` bridge checks, or `/var/lib/machines` paths leaking into
+       `cli/` or `tui/`) so introducing a `MachineBackend` abstraction in v3 is
+       mechanical.
+    2. Gate only Linux-specific backend internals behind `#[cfg(target_os = "linux")]`
+       rather than baking Linux assumptions into shared CLI/TUI types.
+- **v2 (Tier 2 — Single-Binary Sandboxing via LiteBox):** Add a dedicated `spawny sandbox`
+  subcommand for running Linux-compiled R3BL binaries inside an ephemeral, rootless
+  sandbox across Linux, Windows, and macOS hosts. Keep Tier 2 behind a `SandboxBackend`
+  seam (so OS-native sandboxes like `landlock`/`bwrap`, macOS `sandbox-exec`, or Windows
+  AppContainer can be added later if sandboxing arbitrary native host binaries is ever
+  needed) and keep its core engine self-contained so it can be extracted into a library
+  crate if `r3bl-cmdr` / `agent-runner` / `rust-dojo` / `hook_contract` later embeds it
+  in-process. _(Because Tier 1 and Tier 2 are orthogonal, v2 and v3 can be executed in
+  either order.)_
+- **v3 (Tier 1 Multi-Backend — MicroVMs on macOS, Windows & Optional Linux KVM):**
+  Introduce a `MachineBackend` trait/enum (`Nspawn` | `MicroVm`) so full multi-distro
+  Linux testing works identically across Linux, macOS, and Windows:
+    - **Linux:** `systemd-nspawn` remains the fast default; an optional **KVM MicroVM**
+      backend booting the exact same `mkosi` `.raw` images (`Bootable=yes` / `mkosi vm`)
+      unlocks kernel, initramfs, bootloader, LUKS/`cryptsetup`, and strong-isolation tests
+      that shared-kernel `nspawn` cannot perform.
+    - **macOS:** Apple **`Virtualization.framework`** MicroVM (via `vfkit`, `Lima`, or a
+      thin VF bridge — preferred over single-app `libkrun` for full `systemd` PID 1 `.raw`
+      GPT disks), using `virtiofs` for `--bind`/`--bind-ro`, `vsock` for
+      `run`/`shell`/`ps`/`copy-*`, APFS `clonefile` (`<0.01s` zygote resets), and zero
+      `sudo`.
+    - **Windows:** **WSL2** (`wsl --import` with `systemd=true` — lowest effort, though
+      distros share one utility VM so per-distro `--offline` uses netns inside WSL) or
+      **QEMU (`-accel whpx`) / Hyper-V** (full `.raw`/`qcow2` parity and per-VM NIC
+      isolation).
+
+### Why LiteBox Fits Tier 2 (and Not Tier 1)
+
+Evaluation of [`microsoft/litebox`](https://github.com/microsoft/litebox) (MIT-licensed
+Rust Library OS; v0.2.0 as of Dec 2026, APIs still evolving toward stability):
+
+- **North / South Architecture Clarified:** Core `litebox` is `#![no_std]` and exposes a
+  Rust-y `nix`/`rustix`-inspired internal "North" OS API — **not** a drop-in Rust `std`
+  PAL shim (`rustc` target). Its workspace North shims are `litebox_shim_linux` (Linux
+  syscall ABI) and `litebox_shim_optee`; South platforms include Linux userland, Windows
+  userland, Linux kernel, LVBS, SEV-SNP, and actively developing macOS Apple Silicon
+  (`aarch64`) host support.
+- **Why LiteBox Cannot Replace Tier 1 (`systemd-nspawn`):** LiteBox has no block device,
+  GPT, or ext4/btrfs mount layer (its FS is layered `tar_ro` + `in_mem`), does not boot
+  `systemd` PID 1 or multi-user distro environments, lacks live host bind mounts, and
+  implements a partial Linux syscall subset unsuitable for running `apt`, `dnf5`,
+  `pacman`, `sudo`/PAM, or full Fish/Bash E2E suites.
+- **Guest Binary vs. Host OS Distinction (Why LiteBox Fits Tier 2 for R3BL):**
+    - **Host OS:** LiteBox targets Linux (`litebox_runner_linux_userland`), Windows
+      (`litebox_runner_linux_on_windows_userland`), and macOS Apple Silicon (actively
+      landing in `microsoft/litebox` with AArch64 AOT rewriting).
+    - **Guest Binary:** Its binary-rewriting path (`litebox_syscall_rewriter` +
+      `litebox_shim_linux`) runs **Linux-compiled ELF binaries** matching the host CPU
+      architecture (`x86_64` ELF on Linux/Windows; `aarch64` ELF on Apple Silicon) —
+      **not** arbitrary native macOS Mach-O binaries (rewriting invalidates Apple Silicon
+      code signatures) or arbitrary native Windows `.exe` executables.
+    - Because our Tier 2 goal is sandboxing **Linux-compiled R3BL binaries** (not
+      arbitrary native macOS/Windows host executables), LiteBox's model aligns well: one
+      Linux ELF artifact can run rootless and VM-free across Linux, Windows, and macOS
+      with an in-memory layered FS and explicit TCP allowlist (`--allow-tcp-destination`)
+      once LiteBox stabilizes past v0.2.
+
+### macOS & Windows MicroVM Caveats (v3)
+
+1. **`mkosi` is Linux-only:** macOS and Windows cannot run `mkosi` locally during
+   `spawny setup`. Those hosts must download checksum-verified prebuilt golden
+   `<distro>-<arch>.raw.zst` zygotes (built in Linux CI / GitHub Releases) or bootstrap
+   from official cloud images.
+2. **Apple Silicon is `aarch64`:** Ubuntu ARM64 and Fedora ARM64 run natively at full
+   speed on Apple Silicon, whereas upstream Arch Linux is `x86_64`-only and requires
+   either Arch Linux ARM or Rosetta/QEMU `x86_64` emulation.
+3. **Transport Abstraction:** `nspawn` executes via `nsenter` + `machinectl`; MicroVMs
+   execute via a lightweight guest agent over `vsock` (or SSH) and share host paths via
+   `virtiofs`.
+4. **Rootless Non-Linux Execution:** Keep `sudo -n true` and `spawny0` bridge checks
+   strictly inside the `nspawn` backend's `check_prereqs()` so macOS and Windows backends
+   remain completely unprivileged.

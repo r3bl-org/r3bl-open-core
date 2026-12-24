@@ -1,4 +1,4 @@
-# r3bl-open-core
+# r3bl-open-core (ROC)
 
 <!-- R3BL TUI library & suite of apps focused on developer productivity -->
 
@@ -23,9 +23,9 @@ breaks down during long-horizon agentic workflows and sub-process orchestration.
 **ROC (`r3bl-open-core`) moves the terminal forward (with love & respect) into 2026 and
 beyond. ❤️**
 
-R3BL brings modern web and desktop app design patterns to the terminal, turning it into a
-place of focused productivity to build delightful, ergonomic, and rich text user interface
-(TUI) experiences.
+[R3BL] brings modern web and desktop app design patterns to the terminal, turning it into
+a place of focused productivity to build delightful, ergonomic, and rich text user
+interface (TUI) experiences.
 
 Representing years of systems programming, performance optimization, and production-grade
 infrastructure design in Rust, R3BL re-imagines the terminal for the modern era - making
@@ -74,16 +74,16 @@ terminal multiplexing experiences with deep systems integration.
 
 ### ROC Workspace Architecture: Core Engine, Productivity Apps & Build Tools
 
-With over 2.7M downloads across crates.io, ROC (`r3bl-open-core`) provides
-production-grade systems infrastructure across five specialized crates:
+With over 2.7M downloads across crates.io, ROC provides production-grade systems
+infrastructure across five specialized crates:
 
-| Crate                                 | Purpose                                                                       |
-| :------------------------------------ | :---------------------------------------------------------------------------- |
-| **[`r3bl_tui`]**                      | Core foundational async TUI engine, reactive runtime & PTY primitives         |
-| **[`r3bl-cmdr`]**                     | Suite of productivity apps (`giti`, `edi`, `env-source`)                      |
-| **[`r3bl-build-infra`]**              | Developer infrastructure & build tools (`cargo-rustdoc-fmt`, `spawny`)        |
-| **[`r3bl-rust-analyzer-mcp-server`]** | High-performance std-thread rust-analyzer MCP server for coding agents & IDEs |
-| **[`r3bl_analytics_schema`]**         | Shared schema for privacy-first analytics & upgrade checks                    |
+| Crate                             | Purpose                                                                       |
+| :-------------------------------- | :---------------------------------------------------------------------------- |
+| [`r3bl_tui`]                      | Core foundational async TUI engine, reactive runtime & PTY primitives         |
+| [`r3bl-cmdr`]                     | Suite of productivity apps (`giti`, `edi`, `env-source`)                      |
+| [`r3bl-build-infra`]              | Developer infrastructure & build tools (`cargo-rustdoc-fmt`)                  |
+| [`r3bl-rust-analyzer-mcp-server`] | High-performance std-thread rust-analyzer MCP server for coding agents & IDEs |
+| [`r3bl_analytics_schema`]         | Shared schema for privacy-first analytics & upgrade checks                    |
 
 ### Built-from-Scratch Primitives: The Four Pillars of `r3bl_tui`
 
@@ -120,25 +120,57 @@ subprocesses, all sharing application state without process restarts.
 ### Automated Headless Testing & Benchmarking
 
 The entire framework across all 4 pillars is testable across Linux, macOS, and Windows.
-Powered by our own PTY pillar, real production code runs headlessly in an isolated virtual
-terminal environment, enabling end-to-end testing of interactive apps without requiring
-human interaction:
+Powered by our own PTY pillar, real production code (not mocks) runs headlessly in an
+isolated virtual terminal environment, enabling end-to-end testing of interactive apps
+without requiring human interaction (see [`why-good-docs-and-tests-matter.md`]). These
+test harnesses are part of `r3bl_tui`'s public API so you can use them in your own tests,
+and the workspace runs **thousands of unit and integration tests** alongside **hundreds of
+compiled doctests**:
 
-- **PTY Automated Interactive Testing**: Enables end-to-end testing of interactive apps
-  via headless PTY subprocess orchestration with the `generate_pty_test!` macro. Automate
-  key sequences, window resizing, and screen output verification in completely isolated
-  child processes without someone having to sit and manually type at a keyboard.
+- **PTY & Subprocess Automated Interactive Testing**: Enables end-to-end testing of
+  interactive apps via headless PTY and isolated subprocess orchestration with
+  `generate_pty_test!`, `generate_isolated_process_test!`, and `HermeticExecContext`.
+  Automate key sequences, window resizing, temp environments, and screen output
+  verification in completely isolated child processes without someone having to sit and
+  manually type at a keyboard.
 - **Visual UI Snapshot Testing**: Everything renders to an offscreen buffer (`OfsBuf`),
   providing built-in visual snapshot testing. Easily diff and assert the actual rendered
   terminal screen state headlessly generated in a real PTY environment.
-- **Sans-IO In-Memory Terminal**: Pure functional VT-100 parser verifying virtual terminal
-  screen buffers directly in RAM with zero OS syscalls.
+- **Sans-IO In-Memory Terminal**: Pure functional VT-100 parser (`OfsBufVT100`) verifying
+  virtual terminal screen buffers directly in RAM with zero OS syscalls.
 - **Decoupled I/O Devices**: `InputDevice` and `OutputDevice` abstract terminal I/O away
   from physical `stdin` and `stdout`, allowing input events and output streams to be
   driven and inspected directly in tests without taking over your terminal.
 - **Empirical Benchmarking & Flamegraph Profiling**: Continuous performance measurement
   via Rust's built-in benchmarking suites and automated flamegraph profiling against
   established baselines rather than guesswork.
+
+### Documentation as a Core Feature
+
+We write thorough documentation primarily because it makes the code itself better (see
+[`why-good-docs-and-tests-matter.md`]):
+
+- Remove accidental complexity:
+    - Explaining how code works to someone who doesn't know it uses a different part of
+      the mind than writing it.
+    - That process exposes accidental complexity, design gaps, and edge cases that coding
+      and tests alone miss.
+- Friction and constraints are good for creativity and design:
+    - We use ASCII diagrams exclusively ([`docs/boxes.md`]) because they are hard to draw.
+    - That constraint forces us to prune accidental complexity and simplify the design and
+      code so they fit in clear diagrams.
+- Built for ALL humans (not just some humans):
+    - Not everyone had the same educational opportunities or speaks English as a first
+      language.
+    - Rather than putting the burden on the reader, we explain technical terms and OS
+      constructs directly and link to references ([Pedagogical Links for Inclusivity] in
+      our [machine-enforced] `write-documentation` skill).
+- Docs That Stay in Sync With Code:
+    - Hundreds of compiled doctests keep examples accurate, `--document-private-items`
+      checks public and internal links at compile time, `cargo-rustdoc-fmt` formats
+      rustdoc tables and links, and `lychee` checks external URLs.
+    - We link to types, fields, methods, and symbols in the code itself, so they never go
+      stale.
 
 ### Engineered for Performance, Correctness & Reliability
 
@@ -296,9 +328,9 @@ human interaction:
 
 ## Welcome to the monorepo and workspace
 
-All the crates in the `r3bl-open-core` [monorepo] provide lots of useful functionality to
-help you build TUI (text user interface) apps, along with general niceties & ergonomics
-that all Rustaceans 🦀 can enjoy 🎉.
+All the crates in the ROC [monorepo] provide lots of useful functionality to help you
+build TUI (text user interface) apps, along with general niceties & ergonomics that all
+Rustaceans 🦀 can enjoy 🎉.
 
 Any top-level folder in this repository that contains a `Cargo.toml` file is a Rust
 project, also known as a [crate]. These crates are likely published to [crates.io].
@@ -464,8 +496,9 @@ env-source --version
 
 The [`r3bl-build-infra`] crate provides developer productivity tools:
 
-- `cargo-rustdoc-fmt`: Formats markdown tables and converts inline links to
-  reference-style links in rustdoc comments.
+- `cargo-rustdoc-fmt`: CST rustdoc formatter (zero regex dependencies) that aligns
+  Markdown tables, moves inline links to bottom reference links, links common domain
+  terms, and supports `--lines` and `--fences-only` without touching code blocks.
 
 You can install this binary with:
 
@@ -621,10 +654,10 @@ vague aspiration.
 
 The [`docs/`] folder contains comprehensive documentation for this project, including:
 
-### Documentation Philosophy
+### Documentation and Testing Philosophy
 
-- [`why-good-docs-matter.md`] - Research evidence for why we invest heavily in
-  documentation quality
+- [`why-good-docs-and-tests-matter.md`] - Why good docs and testing real code (not mocks)
+  are core features of how we build software at [R3BL]
 
 ### Release and Contribution Guides
 
@@ -737,106 +770,142 @@ fish run.fish install-cargo-tools
 
 ### R3BL VSCode Extensions
 
-For an optimal development experience with r3bl-open-core in VSCode, we provide a custom
-extension pack specifically designed for Rust development. This extension pack is not
-available on the VSCode marketplace and must be installed manually.
+For an optimal development experience with ROC in VS Code, VSCodium, Antigravity IDE, or
+other VS Code derived IDEs, we provide a custom extension pack specifically designed for
+Rust development. It is published on the [Open VSX Registry] and [VS Code Marketplace].
 
-**What's included:**
+#### What's included
 
-- **Task Spaces** - Organize and switch between collections of editor tabs for different
-  work contexts (e.g., one space for editing features, one for writing documentation, one
-  for debugging). Complements the `./task/` file management system by helping you organize
-  your editor sessions.
-- **R3BL Theme** - A carefully crafted dark theme optimized for Rust and Markdown
-  development
-- **Auto Insert Copyright** - Automatically inserts copyright headers in new files
-- **Semantic Configuration** - Enhanced Rust syntax highlighting with additional semantic
-  tokens
-- **Extension Pack** - Bundles all R3BL extensions for easy installation
+The `R3BL.r3bl-extension-pack` (_R3BL Development Pack_) bundles all 8 R3BL extensions
+plus `rust-analyzer`:
 
-**Benefits for r3bl-open-core development:**
+- _R3BL Task Management_ - Task Spaces (organize and switch editor tab sets by work
+  context), Task Stack, Jump Point Navigation, and automatic `.agents/skills/` sync;
+  complements the `./task/` workflow
+- _R3BL Theme_ - Dark themes (`R3BL Theme`, `R3BL 2026 Theme`, `R3BL 2027 Theme`, plus
+  `No Italic` variants, 6 total) and bundled `R3BL 2027 Icons`
+- _R3BL Semantic Configuration_ - Enhanced Rust semantic highlighting, rustdoc navigation,
+  target switcher, and Rust tooling integration
+- _R3BL Fuzzy Search_ - Interactive fuzzy search and Git Diff Search Editor
+- _R3BL Opened Editors_ - Opened editors dropdown switcher and vertical sidebar panel
+  navigation
+- _R3BL Formatter_ - Native Rust code formatter powered by Oxc's standalone `oxfmt` (zero
+  npm dependencies)
+- _R3BL Copy Selection Path and Range_ - Copy file paths with line ranges in compiler
+  syntax (`path:start-end`)
+- _R3BL Auto Insert Copyright_ - Automatically inserts copyright headers in new files
+- _`rust-analyzer`_ - Bundled automatically as a pack dependency
 
-- Zero manual configuration required
-- Enhanced semantic highlighting for better code readability
-- Automatic copyright header insertion following project standards
-- Seamless integration with rust-analyzer
-- Optimized color scheme for the r3bl codebase
+#### Benefits for ROC development
 
-**Installation:**
+- Zero manual configuration required.
+- Enhanced semantic highlighting for better code readability.
+- Automatic copyright header insertion following project standards.
+- Seamless integration with rust-analyzer.
+- Optimized color scheme for the r3bl codebase.
+
+#### Installation (Marketplace / Open VSX — Recommended)
+
+```bash
+# VS Code / VS Code Insiders
+code --install-extension R3BL.r3bl-extension-pack
+code-insiders --install-extension R3BL.r3bl-extension-pack
+
+# VSCodium / VSCodium Insiders
+codium --install-extension R3BL.r3bl-extension-pack
+codium-insiders --install-extension R3BL.r3bl-extension-pack
+
+# Antigravity IDE
+antigravity-ide --install-extension R3BL.r3bl-extension-pack
+```
+
+Or search for "R3BL Development Pack" (`R3BL.r3bl-extension-pack`) in the [VS Code
+Marketplace] or [Open VSX Registry].
+
+#### Alternative — Install from Source
 
 ```bash
 # Clone the extension repository
 git clone https://github.com/r3bl-org/r3bl-vscode-extensions.git
 cd r3bl-vscode-extensions
 
-# Install extensions (works with both VSCode and VSCode Insiders)
+# Install extensions (works with VS Code, Insiders, VSCodium, and Antigravity IDE)
 ./install.sh
 ```
 
-**Prerequisites:**
+#### Post-installation
 
-- VSCode or VSCode Insiders installed
-- Bash shell (for running install.sh)
-
-**Post-installation:**
-
-1. Restart VSCode
-2. Select the R3BL Theme: `Ctrl+Shift+P` → "Preferences: Color Theme" → "R3BL Theme"
-3. Configure copyright settings if needed
+1. Restart your IDE.
+2. Select an R3BL theme: `Ctrl+Shift+P` → "Preferences: Color Theme" → "R3BL 2027 Theme".
+3. Configure copyright settings if needed.
 
 The R3BL VSCode extensions work seamlessly with the existing development tools mentioned
 in this guide, including `rust-analyzer`, `bacon`, and the comprehensive development
 workflow.
 
+### Recommended Fonts
+
+We publish SIL OFL 1.1 compliant patched Nerd Fonts in [r3bl-org/r3bl-patched-fonts]
+tailored for Rust editors and TUI terminals:
+
+- **`Fantasque Sans Nerd Font R3BL`** (Standard, Mono, Propo) — Patches all 63 Unicode
+  Geometric Shapes (`U+25A0..U+25FF`, e.g., `► ◄ ▲ ▼ ◆ ■ ●`) locked to Fantasque's exact
+  monospaced cell width so TUI box/shape glyphs never clip or misalign.
+- **`Julia Nerd Font R3BL`** (Standard, Mono, Propo) — Patches all 14 TrueType styles of
+  JuliaMono with official Nerd Font glyphs (`--complete --careful`), preserving full math,
+  scientific, and Unicode coverage.
+
+Install on Linux or macOS (or download zips for Windows from [GitHub
+Releases][r3bl-patched-fonts-releases]):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/r3bl-org/r3bl-patched-fonts/main/install.sh | bash
+```
+
+```json
+{
+    "editor.fontFamily": "'Julia Nerd Font R3BL', monospace",
+    "terminal.integrated.fontFamily": "'Fantasque Sans Nerd Font R3BL', monospace"
+}
+```
+
 ### AI (LLM) Coding Agent Integration (Optional)
 
 We believe developers should be empowered to think for themselves, read & understand code,
 and write code. We do not push the use of AI (LLM) coding agents or advocate "vibe
-coding".
+coding". Our primary workflow relies on deterministic local tools ([`check.fish`],
+[`run.fish`][unified-script-architecture], [`bacon`][bacon-development-tools],
+[`bootstrap.sh`][automated-setup-recommended], and `cargo-rustdoc-fmt` in
+[`build-infra/`]), so no LLM is required.
 
-**Comprehensive Non-AI (LLM) Tooling:**
+#### How It Works
 
-Our primary development experience is built around robust tools and scripts which don't
-require LLMs. These tools are deterministic (not probabilistic), don't hallucinate, are
-fast & efficient, and only consume your local compute and energy resources:
-
-- [`./check.fish`]: Your go-to tool for builds, tests, and linting.
-- [`run.fish`][unified-script-architecture]: Orchestrates workspace-wide commands.
-- [`bacon`][bacon-development-tools]: Provides real-time background feedback.
-- [`bootstrap.sh`][automated-setup-recommended]: Automated OS-level and toolchain setup.
-- **`cargo-rustdoc-fmt`**: Custom rustdoc formatter located in the [`build-infra/`]
-  folder.
-- [R3BL VSCode Extensions]: Enhancements for the developer's environment (Themes,
-  Copyright management, etc).
-- **Core Rust Stack**: `rustup`, `cargo`, `rust-analyzer`, `clippy`, `rustfmt`.
-- **CLI Power Tools**: `fzf` (fuzzy finding), `btop` (monitoring), `tmux` (multiplexing),
-  `flamegraph` (profiling), `inferno` (stack collapse), `lychee` (link checking).
-- **Workspace Utilities**: `cargo-binstall`, `cargo-deny`, `cargo-expand`, `cargo-update`,
-  `cargo-workspaces`, `cargo-cache`, `cargo-outdated`, `cargo-unmaintained`,
-  `cargo-readme`, `cargo-warloc` (count lines of code).
-
-For those who choose to use AI (LLM) coding agents, this project is agent-agnostic and
-provides structured guidance to support you in using your tool of choice. This ensures
-that you can:
+Using an AI coding agent is completely optional. For those who choose to use AI (LLM)
+coding agents, this project is agent-agnostic and provides structured guidance to support
+you in using your tool of choice (such as `Antigravity CLI` (`agy`), or any other agent).
+Point it to [`AGENTS.md`] for our design philosophy, coding standards, and crate-specific
+guidance so you can:
 
 1. Explore the existing codebase with confidence.
 2. Run tests, do profiling, and measure optimizations.
 3. Refactor code or generate new code that adheres to our engineering standards. There are
    manual review steps and many other guardrails in place in the [`skills`] themselves.
 
-**How it works:**
+#### Rust-analyzer MCP Server
 
-Using an AI coding agent is completely optional. If you do choose to use an AI/LLM coding
-agent (such as `Antigravity CLI` (`agy`), or any tool of your choice), point it to the
-instructions in [`AGENTS.md`]. This file contains our design philosophy, coding standards,
-and crate-specific guidance.
+To equip your AI coding agent with AST-aware code navigation, hover, definitions,
+references, code actions, and compiler diagnostics via `rust-analyzer`, connect it to our
+[`r3bl-rust-analyzer-mcp-server`] ([crates.io][crates.io: r3bl-rust-analyzer-mcp-server])
+Model Context Protocol (MCP) server. It is built with Rust standard library threads (no
+Tokio runtime overhead) and a deadlock-free 3-thread architecture:
 
-To equip your AI coding agent with AST-aware code navigation, compiler diagnostics, and
-automated quick-fixes via `rust-analyzer`, connect it to our
-[`r3bl-rust-analyzer-mcp-server`] ([crates.io: r3bl-rust-analyzer-mcp-server]) Model
-Context Protocol (MCP) server.
+```bash
+cargo install r3bl-rust-analyzer-mcp-server
+# Or from local source within this workspace:
+fish run.fish install-rust-analyzer-mcp-server
+```
 
-**Available Repo Skills (`.agents/skills/`):**
+#### Available Repo Skills (`.agents/skills/`)
 
 When used, AI (LLM) coding agents automatically discover the repo-local and task workflow
 skills defined in `.agents/skills/`:
@@ -849,18 +918,30 @@ skills defined in `.agents/skills/`:
 | `analyze-performance` | Flamegraph-based performance baselines and regression detection                  |
 | `release-crate`       | Publish crate releases with changelogs, release notes, tags, and GitHub releases |
 
-**Shared Rust & Engineering Skill Pack ([`r3bl-code-style-guide-skills`]):**
+#### R3BL Coding Style Guide & Agent Skills
 
-Our broader coding style guide and Rust engineering skills (`check-code-quality`,
-`run-clippy`, `write-documentation`, `design-errors`, `design-cli-args`,
-`organize-modules`, `organize-file`, `organize-tests`, `check-bounds-safety`,
-`concurrency-safety`, `fast-string-allocations`, `design-philosophy`, and more) are
-published as a standalone installable skill pack in [`r3bl-code-style-guide-skills`].
+Our broader coding style guide and Rust engineering skills are published in
+[`r3bl-code-style-guide-skills`]:
+
+- `check-code-quality`
+- `run-clippy`
+- `write-documentation`
+- `design-errors`
+- `design-cli-args`
+- `organize-modules`
+- `organize-file`
+- `organize-tests`
+- `check-bounds-safety`
+- `concurrency-safety`
+- `fast-string-allocations`
+- `design-philosophy`
+- and more
+
 Contributors using an AI coding agent can optionally install it (via `agy plugin install`,
-`skills.json`, or copying skills into `.agents/skills/`) to get the slash commands below
-and follow R3BL's engineering standards easily.
+`~/.gemini/config/skills.json`, or copying skills into `.agents/skills/`) to use the slash
+commands below and follow R3BL's engineering standards.
 
-**Slash Commands:**
+#### Slash Commands
 
 Invoke `skills` directly in your AI (LLM) coding agent:
 
@@ -874,7 +955,7 @@ Invoke `skills` directly in your AI (LLM) coding agent:
 | `/analyze-logs`       | Analyze log files (strips ANSI codes)                                  |
 | `/r3bl-task`          | [Task management][R3BL VSCode Extensions] (create, update, load, done) |
 
-**AI (LLM) Coding Agent Synergy: R3BL VSCode Extensions**
+#### AI (LLM) Coding Agent Synergy: R3BL VSCode Extensions
 
 For the best experience, install the [R3BL VSCode Extensions]. They boost your
 productivity whether you use them standalone or hand-in-hand with AI (LLM) coding agents.
@@ -883,7 +964,7 @@ Here are some highlights:
 | Extension                    | AI (LLM) Coding Agent Synergy                                                                                                                |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | **R3BL Theme**               | Optimized dark theme for long coding sessions with AI (LLM) coding agents                                                                    |
-| **R3BL Task Spaces**         | Organize editor tabs by task context — switch between feature work, debugging, and documentation while the agent tracks your `./task/` files |
+| **R3BL Task Management**     | Organize editor tabs by task context — switch between feature work, debugging, and documentation while the agent tracks your `./task/` files |
 | **R3BL Copy Selection Path** | Press `Alt+O` to copy file paths with line ranges — paste directly into your agent for precise code references                               |
 
 ## Build the workspace and run tests
@@ -917,7 +998,7 @@ fish run.fish
 | `fish run.fish examples-flamegraph-svg`                | Generate SVG flamegraph for performance analysis                                        |
 | `fish run.fish examples-flamegraph-fold [--benchmark]` | Generate perf-folded format for analysis (use `--benchmark` for reproducible profiling) |
 | `fish run.fish bench`                                  | Run benchmarks                                                                          |
-| `fish run.fish binaries`                               | Run `cmdr` binaries (`edi`, `giti`, `rc`, `env-source`) interactively                   |
+| `fish run.fish binaries`                               | Run `cmdr` binaries (`edi`, `giti`, `env-source`) interactively                         |
 | `fish run.fish dev-dashboard`                          | Start 2-pane `tmux` development dashboard (tests, docs, checks)                         |
 | `fish run.fish check-full`                             | Run comprehensive checks (tests, doctests, docs, toolchain validation)                  |
 | `fish run.fish check-windows-build`                    | Verify Windows cross-compilation (platform `cfg` gates)                                 |
@@ -941,12 +1022,12 @@ IDE instances (`rust-analyzer`), and Git worktrees.
 
 #### 1. Git Worktree Isolation
 
-When working concurrently across multiple Git worktrees (e.g. `roc`, `roc-build-spawny`,
+When working concurrently across multiple Git worktrees (e.g. `roc`, `roc-feature-branch`,
 `roc-fix-shift-home-lockup`), each worktree operates in its own isolated tmpfs workspace:
 
 ```text
 /home/user/github/roc/target                       -> /tmp/check-fish-$USER-roc-<hash>/target
-/home/user/github/roc-build-spawny/target          -> /tmp/check-fish-$USER-roc-build-spawny-<hash>/target
+/home/user/github/roc-feature-branch/target        -> /tmp/check-fish-$USER-roc-feature-branch-<hash>/target
 /home/user/github/roc-fix-shift-home-lockup/target -> /tmp/check-fish-$USER-roc-fix-shift-home-lockup-<hash>/target
 ```
 
@@ -1004,7 +1085,7 @@ Incremental compilation is disabled globally (`incremental = false` in
 ```toml
 # .cargo/config.toml
 [build]
-incremental = false  # Disable to avoid rustc dep graph ICE on nightly
+incremental = false # Disable to avoid rustc dep graph ICE on nightly
 ```
 
 **Why disable incremental compilation?**
@@ -1768,21 +1849,20 @@ All commands work from the root directory, eliminating the need to navigate betw
 subdirectories. This architecture ensures no redundancy - each tool is installed in
 exactly one place with clear ownership.
 
-## Star History
-
-![Star History](./.github/assets/star-history.svg)
-
 ## Origin Story
 
-After leaving Google in 2021, I ([Nazmul Idris]) embarked on a journey to create
-infrastructure for modern, powerful, async CLI and TUI experiences.
+After leaving Google in 2021, I ([Nazmul Idris]) founded [R3BL] to create infrastructure
+for modern, powerful, async CLI and TUI experiences.
 
 I initially tried [`Node.js`] with [`ink`], but encountered fundamental limitations:
 
 - Module incompatibilities and dependency conflicts.
 - Limited control over keybindings and terminal behavior.
-- High resource consumption for simple tasks.
+- High resource consumption (CPU and RAM) for very simple tasks.
 - Screen flickering and poor rendering performance.
+- Lack of stability and reliability required to orchestrate many processes (and handling
+  their input and output using PTY).
+- Exposure to supply chain vulnerabilities from NodeJS and npm registry.
 
 Since I couldn't find the framework and toolkit of my dreams, I decided to build it myself
 from scratch in Rust.
@@ -1795,6 +1875,25 @@ on Linux/macOS or Windows [`ReadConsole()`].
 This fully async, responsive framework works seamlessly across Linux, macOS, and Windows.
 It's optimized for use over SSH connections by painting only diffs, and handles complex
 concurrent operations with low latency while ensuring no thread blocking.
+
+### The R3BL Ethos
+
+Everything we build at [R3BL] is anchored in the belief that technology should serve
+humans and all living things, unlocking human potential while preserving your **agency,
+data sovereignty, privacy, and local first computing** so you always own your work and
+digital workspace.
+
+- **Open core in balance:** Our foundational primitives (this Rust async TUI engine,
+  terminal virtualization, developer tools, and educational content) are **open source and
+  freely given**. To remain independent and sustainable, our upcoming end user products
+  use **perpetual licensing** (you buy software, you don't rent it), with zero SaaS lock
+  in, zero ad tracking, and zero surveillance economy incentives.
+- **Engineering craft:** That same respect for users shows up in how we engineer this
+  codebase: owning our core dependencies, keeping designs simple through plain English
+  docs and ASCII diagrams, and testing real code rather than mocks
+  ([`why-good-docs-and-tests-matter.md`]).
+
+Read the full ethos at [r3bl.com/ethos][R3BL Ethos]. Rebels race on! 🏁
 
 ## Archive
 
@@ -1812,6 +1911,10 @@ know.
    makes sense.
 2. Or we can even work out and arrangements to move ownership of the code & crate to you
    if you would like to commit to maintaining it.
+
+## Star History
+
+![Star History](./.github/assets/star-history.svg)
 
 <!-- Ref Def Links -->
 
@@ -1870,20 +1973,28 @@ know.
 [`./task/AGENTS.md`]: https://github.com/r3bl-org/r3bl-open-core/blob/main/task/AGENTS.md
 [`AGENTS.md: task-tracking-system`]:
     https://github.com/r3bl-org/r3bl-open-core/blob/main/AGENTS.md#task-tracking-system
+[R3BL]: https://r3bl.com
+[R3BL Ethos]: https://r3bl.com/ethos/
 [R3BL VSCode Extensions]: #r3bl-vscode-extensions
+[Open VSX Registry]: https://open-vsx.org/extension/R3BL/r3bl-extension-pack
+[VS Code Marketplace]:
+    https://marketplace.visualstudio.com/items?itemName=R3BL.r3bl-extension-pack
+[r3bl-org/r3bl-patched-fonts]: https://github.com/r3bl-org/r3bl-patched-fonts
+[r3bl-patched-fonts-releases]:
+    https://github.com/r3bl-org/r3bl-patched-fonts/releases/latest
 [research shows]:
-    https://github.com/r3bl-org/r3bl-open-core/blob/main/docs/why-good-docs-matter.md
+    https://github.com/r3bl-org/r3bl-open-core/blob/main/docs/why-good-docs-and-tests-matter.md
 [RFC 1824]: https://rust-lang.github.io/rfcs/1824-crates.io-default-ranking.html
 [2024 study]: https://arxiv.org/html/2403.03819v1
 [machine-enforced]:
     https://github.com/r3bl-org/r3bl-code-style-guide-skills/blob/main/skills/write-documentation/SKILL.md
 [Pedagogical Links for Inclusivity]:
     https://github.com/r3bl-org/r3bl-code-style-guide-skills/blob/main/skills/write-documentation/SKILL.md#pedagogical-links-for-inclusivity
-[`r3bl-code-style-guide-skills`]:
-    https://github.com/r3bl-org/r3bl-code-style-guide-skills
+[`r3bl-code-style-guide-skills`]: https://github.com/r3bl-org/r3bl-code-style-guide-skills
 [`docs/`]: https://github.com/r3bl-org/r3bl-open-core/tree/main/docs
-[`why-good-docs-matter.md`]:
-    https://github.com/r3bl-org/r3bl-open-core/blob/main/docs/why-good-docs-matter.md
+[`docs/boxes.md`]: https://github.com/r3bl-org/r3bl-open-core/blob/main/docs/boxes.md
+[`why-good-docs-and-tests-matter.md`]:
+    https://github.com/r3bl-org/r3bl-open-core/blob/main/docs/why-good-docs-and-tests-matter.md
 [`release-guide.md`]:
     https://github.com/r3bl-org/r3bl-open-core/blob/main/docs/release-guide.md
 [`CONTRIBUTING.md`]: https://github.com/r3bl-org/r3bl-open-core/blob/main/CONTRIBUTING.md
@@ -1891,7 +2002,7 @@ know.
 [subscribing]: https://www.youtube.com/channel/UCMcsxfCwzwDevc3NRqFgfEg?sub_confirmation=1
 [`bootstrap.sh`]: https://github.com/r3bl-org/r3bl-open-core/blob/main/bootstrap.sh
 [automated-setup-recommended]: #automated-setup-recommended
-[`./check.fish`]: #automated-development-monitoring
+[`check.fish`]: #automated-development-monitoring
 [unified-script-architecture]: #unified-script-architecture
 [bacon-development-tools]: #bacon-development-tools
 [`build-infra/`]: build-infra/README.md

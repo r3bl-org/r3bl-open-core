@@ -1,35 +1,3 @@
-<!-- START doctoc generated TOC please keep comment here to allow auto update -->
-<!-- DON'T EDIT THIS SECTION, INSTEAD RE-RUN doctoc TO UPDATE -->
-
-**Table of Contents** _generated with [DocToc](https://github.com/thlorenz/doctoc)_
-
-- [Fork Syntect and Remove Bincode Dependency](#fork-syntect-and-remove-bincode-dependency)
-    - [Overview](#overview)
-    - [Why Fork?](#why-fork)
-    - [Why Postcard?](#why-postcard)
-    - [Implementation Plan](#implementation-plan)
-        - [Step 0: Vendor Syntect Source](#step-0-vendor-syntect-source)
-        - [Step 1: Add to Workspace](#step-1-add-to-workspace)
-        - [Step 2: Modify Syntect's Cargo.toml](#step-2-modify-syntects-cargotoml)
-        - [Step 3: Modify dumps.rs](#step-3-modify-dumpsrs)
-            - [3.1 Update Imports](#31-update-imports)
-            - [3.2 Update dump_to_uncompressed_file](#32-update-dump_to_uncompressed_file)
-            - [3.3 Update from_uncompressed_dump_file](#33-update-from_uncompressed_dump_file)
-            - [3.4 Update dump_to_file (compressed)](#34-update-dump_to_file-compressed)
-            - [3.5 Update from_dump_file (compressed)](#35-update-from_dump_file-compressed)
-            - [3.6 Update from_binary (for embedded assets)](#36-update-from_binary-for-embedded-assets)
-            - [3.7 Update from_uncompressed_data](#37-update-from_uncompressed_data)
-        - [Step 4: Regenerate Embedded Assets](#step-4-regenerate-embedded-assets)
-            - [4.1 Create Asset Regeneration Script](#41-create-asset-regeneration-script)
-            - [4.2 Run Regeneration](#42-run-regeneration)
-        - [Step 5: Update tui/Cargo.toml](#step-5-update-tuicargotoml)
-        - [Step 6: Verification](#step-6-verification)
-    - [File Changes Summary](#file-changes-summary)
-    - [Risks and Mitigations](#risks-and-mitigations)
-    - [Future Considerations](#future-considerations)
-
-<!-- END doctoc generated TOC please keep comment here to allow auto update -->
-
 # Fork Syntect and Remove Bincode Dependency
 
 ## Overview

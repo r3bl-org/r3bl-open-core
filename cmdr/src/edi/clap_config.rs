@@ -1,13 +1,17 @@
 // Copyright (c) 2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use crate::{AnalyticsCLIArgs, LoggingCLIArgs};
+use crate::{AnalyticsCLIArgs, LoggingCLIArgs, bin_emojis, bin_names};
 use clap::Parser;
+use const_format::formatcp;
 
 /// More info: <https://docs.rs/clap/latest/clap/_derive/_tutorial/index.html>
 #[derive(Debug, Parser)]
-#[command(bin_name = "edi")]
+#[command(bin_name = bin_names::EDI)]
 #[command(
-    about = "🦜 Edit Markdown with style 💖\n\x1b[38;5;206mEarly access preview \x1b[0m🐣"
+    about = formatcp!(
+        "{emoji} Edit Markdown with style 💖\n\x1b[38;5;206mEarly access preview \x1b[0m🐣",
+        emoji = bin_emojis::EDI
+    )
 )]
 #[command(version)]
 #[command(next_line_help = true)]

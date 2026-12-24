@@ -1,189 +1,3 @@
-<!-- BEGIN mktoc -->
-
-- [Changelog](#changelog)
-- [Rust Development Power Tools](#rust-development-power-tools)
-    - [Rust Development Power Tools (2026-01-23)](#rust-development-power-tools-2026-01-23)
-    - [Rust Development Power Tools (2025-08-04)](#rust-development-power-tools-2025-08-04)
-    - [Rust Development Power Tools (2025-07-22)](#rust-development-power-tools-2025-07-22)
-    - [Rust Development Power Tools (2025-04-21)](#rust-development-power-tools-2025-04-21)
-    - [Rust Development Power Tools (2025-03-24)](#rust-development-power-tools-2025-03-24)
-    - [Rust Development Power Tools (2025-03-19)](#rust-development-power-tools-2025-03-19)
-    - [Rust Development Power Tools (2024-12-04)](#rust-development-power-tools-2024-12-04)
-- [`r3bl_tui`](#r3bl_tui)
-    - [v0.8.0 (2026-09-18)](#v080-2026-09-18)
-    - [v0.7.8 (2026-01-23)](#v078-2026-01-23)
-    - [v0.7.7 (2026-01-23)](#v077-2026-01-23)
-    - [v0.7.6 (2025-08-16)](#v076-2025-08-16)
-    - [v0.7.5 (2025-08-15)](#v075-2025-08-15)
-    - [v0.7.4 (2025-08-15)](#v074-2025-08-15)
-    - [v0.7.3 (2025-08-04)](#v073-2025-08-04)
-    - [v0.7.2 (2025-07-23)](#v072-2025-07-23)
-    - [v0.7.1 (2025-05-10)](#v071-2025-05-10)
-    - [v0.7.0 (2025-05-10)](#v070-2025-05-10)
-    - [v0.6.0 (2024-10-21)](#v060-2024-10-21)
-    - [v0.5.9 (2024-09-12)](#v059-2024-09-12)
-    - [v0.5.8 (2024-09-07)](#v058-2024-09-07)
-    - [v0.5.7 (2024-08-13)](#v057-2024-08-13)
-    - [v0.5.6 (2024-06-29)](#v056-2024-06-29)
-    - [v0.5.5 (2024-05-20)](#v055-2024-05-20)
-    - [v0.5.4 (2024-05-20)](#v054-2024-05-20)
-    - [v0.5.3 (2024-04-15)](#v053-2024-04-15)
-    - [v0.5.2 (2024-01-14)](#v052-2024-01-14)
-    - [v0.5.1 (2024-01-09)](#v051-2024-01-09)
-    - [v0.5.0 (2023-12-31)](#v050-2023-12-31)
-    - [v0.4.0 (2023-12-22)](#v040-2023-12-22)
-    - [v0.3.10 (2023-10-29)](#v0310-2023-10-29)
-    - [v0.3.9 (2023-10-29)](#v039-2023-10-29)
-    - [v0.3.7 (2023-10-21)](#v037-2023-10-21)
-    - [v0.3.6 (2023-10-17)](#v036-2023-10-17)
-    - [v0.3.5 (2023-10-14)](#v035-2023-10-14)
-    - [v0.3.3 (2023-04-20)](#v033-2023-04-20)
-    - [v0.3.2 (2023-03-06)](#v032-2023-03-06)
-    - [v0.3.1 (2023-03-06)](#v031-2023-03-06)
-- [`r3bl-cmdr`](#r3bl-cmdr)
-    - [v0.0.27 (2026-09-18)](#v0027-2026-09-18)
-    - [v0.0.26 (2026-01-23)](#v0026-2026-01-23)
-    - [v0.0.25 (2026-01-23)](#v0025-2026-01-23)
-    - [v0.0.24 (2025-08-16)](#v0024-2025-08-16)
-    - [v0.0.23 (2025-08-15)](#v0023-2025-08-15)
-    - [v0.0.22 (2025-08-15)](#v0022-2025-08-15)
-    - [v0.0.21 (2025-08-04)](#v0021-2025-08-04)
-    - [v0.0.20 (2025-07-23)](#v0020-2025-07-23)
-    - [v0.0.19 (2025-05-10)](#v0019-2025-05-10)
-    - [v0.0.18 (2025-05-10)](#v0018-2025-05-10)
-    - [v0.0.17 (2025-05-10)](#v0017-2025-05-10)
-    - [v0.0.16 (2024-09-13)](#v0016-2024-09-13)
-    - [v0.0.15 (2024-09-12)](#v0015-2024-09-12)
-    - [v0.0.14 (2024-06-29)](#v0014-2024-06-29)
-    - [v0.0.13 (2024-05-20)](#v0013-2024-05-20)
-    - [v0.0.12 (2024-05-12)](#v0012-2024-05-12)
-    - [v0.0.11 (2024-01-14)](#v0011-2024-01-14)
-    - [v0.0.10 (2024-01-02)](#v0010-2024-01-02)
-    - [v0.0.9 (2023-12-31)](#v009-2023-12-31)
-    - [v0.0.8 (2023-12-22)](#v008-2023-12-22)
-- [`r3bl-build-infra`](#r3bl-build-infra)
-    - [v0.0.6 (2026-09-18)](#v006-2026-09-18)
-    - [v0.0.5 (2026-02-17)](#v005-2026-02-17)
-    - [v0.0.4 (2026-02-16)](#v004-2026-02-16)
-    - [v0.0.3 (2026-02-15)](#v003-2026-02-15)
-    - [v0.0.2 (2026-01-27)](#v002-2026-01-27)
-    - [v0.0.1 (2026-01-23)](#v001-2026-01-23)
-- [`r3bl_analytics_schema`](#r3bl_analytics_schema)
-    - [v0.0.3 (2025-05-10)](#v003-2025-05-10)
-    - [v0.0.2 (2024-09-12)](#v002-2024-09-12)
-    - [v0.0.1 (2023-12-31)](#v001-2023-12-31)
-- [`r3bl-rust-analyzer-mcp-server`](#r3bl-rust-analyzer-mcp-server)
-    - [v1.2.0 (2026-09-18)](#v120-2026-09-18)
-    - [v1.1.4 (2026-08-25)](#v114-2026-08-25)
-    - [v1.1.3 (2026-08-25)](#v113-2026-08-25)
-    - [v1.1.2 (2026-08-25)](#v112-2026-08-25)
-    - [v1.1.1 (2026-08-18)](#v111-2026-08-18)
-    - [v1.1.0 (2026-08-17)](#v110-2026-08-17)
-    - [v1.0.0 (2026-08-16)](#v100-2026-08-16)
-- [Archived](#archived)
-- [`r3bl_rs_utils_macro`](#r3bl_rs_utils_macro)
-    - [Archived (formerly renamed to `r3bl_macro`)](#archived-formerly-renamed-to-r3bl_macro)
-    - [v0.9.10 (2024-09-12)](#v0910-2024-09-12)
-    - [v0.9.9 (2024-04-16)](#v099-2024-04-16)
-    - [v0.9.8 (2023-12-22)](#v098-2023-12-22)
-    - [v0.9.7 (2023-10-21)](#v097-2023-10-21)
-    - [v0.9.6 (2023-10-17)](#v096-2023-10-17)
-    - [v0.9.5 (2023-10-14)](#v095-2023-10-14)
-- [`r3bl_rs_utils_core`](#r3bl_rs_utils_core)
-    - [Archived (formerly renamed to `r3bl_core`)](#archived-formerly-renamed-to-r3bl_core)
-    - [v0.9.16 (2024-09-12)](#v0916-2024-09-12)
-    - [v0.9.15 (2024-09-07)](#v0915-2024-09-07)
-    - [v0.9.14 (2024-08-13)](#v0914-2024-08-13)
-    - [v0.9.13 (2024-04-15)](#v0913-2024-04-15)
-    - [v0.9.12 (2024-01-07)](#v0912-2024-01-07)
-    - [v0.9.11 (2024-01-02)](#v0911-2024-01-02)
-    - [v0.9.10 (2023-12-22)](#v0910-2023-12-22)
-    - [v0.9.9 (2023-10-21)](#v099-2023-10-21)
-    - [v0.9.8 (2023-10-21)](#v098-2023-10-21)
-    - [v0.9.7 (2023-10-17)](#v097-2023-10-17)
-    - [v0.9.6 (2023-10-17)](#v096-2023-10-17-1)
-    - [v0.9.5 (2023-10-14)](#v095-2023-10-14-1)
-    - [v0.9.1 (2023-03-06)](#v091-2023-03-06)
-- [`r3bl_terminal_async`](#r3bl_terminal_async)
-    - [Archived (2025-04-05)](#archived-2025-04-05)
-    - [v0.6.0 (2024-10-21)](#v060-2024-10-21-1)
-    - [v0.5.7 (2024-09-12)](#v057-2024-09-12)
-    - [v0.5.6 (2024-08-13)](#v056-2024-08-13)
-    - [v0.5.5 (2024-07-13)](#v055-2024-07-13)
-    - [v0.5.4 (2024-07-12)](#v054-2024-07-12)
-    - [v0.5.3 (2024-05-22)](#v053-2024-05-22)
-    - [v0.5.2 (2020-05-06)](#v052-2020-05-06)
-    - [v0.5.1 (2024-04-28)](#v051-2024-04-28)
-    - [v0.5.0 (2024-04-22)](#v050-2024-04-22)
-    - [v0.4.0 (2024-04-21)](#v040-2024-04-21)
-    - [v0.3.1 (2024-04-17)](#v031-2024-04-17)
-    - [v0.3.0 (2024-04-15)](#v030-2024-04-15)
-- [`md_parser_ng`](#md_parser_ng)
-    - [Archived (2025-07-22)](#archived-2025-07-22)
-- [`r3bl_core`](#r3bl_core)
-    - [Archived (2025-04-21)](#archived-2025-04-21)
-    - [v0.10.0 (2024-10-20)](#v0100-2024-10-20)
-- [`r3bl_tuify`](#r3bl_tuify)
-    - [Archived (2025-04-05)](#archived-2025-04-05-1)
-    - [v0.2.0 (2024-10-21)](#v020-2024-10-21)
-    - [v0.1.27 (2024-09-12)](#v0127-2024-09-12)
-    - [v0.1.26 (2024-04-15)](#v0126-2024-04-15)
-    - [v0.1.25 (2024-01-14)](#v0125-2024-01-14)
-    - [v0.1.24 (2023-12-31)](#v0124-2023-12-31)
-    - [v0.1.23 (2023-12-22)](#v0123-2023-12-22)
-    - [v0.1.22 (2023-12-20)](#v0122-2023-12-20)
-    - [v0.1.21 (2023-10-21)](#v0121-2023-10-21)
-    - [v0.1.20 (2023-10-21)](#v0120-2023-10-21)
-    - [v0.1.19 (2023-10-17)](#v0119-2023-10-17)
-    - [v0.1.18 (2023-10-17)](#v0118-2023-10-17)
-    - [v0.1.17 (2023-10-14)](#v0117-2023-10-14)
-- [`r3bl_script`](#r3bl_script)
-    - [Archived (2025-03-31)](#archived-2025-03-31)
-- [`r3bl_log`](#r3bl_log)
-    - [Archived (2025-03-30)](#archived-2025-03-30)
-- [`r3bl_test_fixtures`](#r3bl_test_fixtures)
-    - [Archived (2025-03-29)](#archived-2025-03-29)
-    - [v0.1.0 (2024-10-21)](#v010-2024-10-21)
-    - [v0.0.3 (2024-09-12)](#v003-2024-09-12)
-    - [v0.0.2 (2024-07-13)](#v002-2024-07-13)
-    - [v0.0.1 (2024-07-12)](#v001-2024-07-12)
-- [`r3bl_ansi_color`](#r3bl_ansi_color)
-    - [Archived (2025-03-28)](#archived-2025-03-28)
-    - [v0.7.0 (2024-10-18)](#v070-2024-10-18)
-    - [v0.6.10 (2024-09-12)](#v0610-2024-09-12)
-    - [v0.6.9 (2023-10-21)](#v069-2023-10-21)
-    - [v0.6.8 (2023-10-16)](#v068-2023-10-16)
-    - [v0.6.7 (2023-09-12)](#v067-2023-09-12)
-- [`r3bl_macro`](#r3bl_macro)
-    - [Archived (2025-03-11)](#archived-2025-03-11)
-    - [v0.10.0 (2024-10-20)](#v0100-2024-10-20-1)
-- [`r3bl_simple_logger`](#r3bl_simple_logger)
-    - [Archived (2024-09-27)](#archived-2024-09-27)
-    - [v0.1.4 (2024-09-12)](#v014-2024-09-12)
-    - [v0.1.3 (2023-10-21)](#v013-2023-10-21)
-    - [v0.1.2 (2023-10-21)](#v012-2023-10-21)
-    - [v0.1.1 (2023-10-17)](#v011-2023-10-17)
-    - [v0.1.0 (2023-10-14)](#v010-2023-10-14)
-- [`r3bl_redux`](#r3bl_redux)
-    - [Archived (2024-09-29)](#archived-2024-09-29)
-    - [v0.2.8 (2024-09-12)](#v028-2024-09-12)
-    - [v0.2.7 (2024-09-07)](#v027-2024-09-07)
-    - [v0.2.6 (2023-10-21)](#v026-2023-10-21)
-    - [v0.2.5 (2023-10-17)](#v025-2023-10-17)
-    - [v0.2.4 (2023-10-14)](#v024-2023-10-14)
-- [`r3bl_rs_utils`](#r3bl_rs_utils)
-    - [Archived (2024-09-30)](#archived-2024-09-30)
-    - [v0.9.16 (2024-09-12)](#v0916-2024-09-12-1)
-    - [v0.9.15 (2023-12-22)](#v0915-2023-12-22)
-    - [v0.9.14 (2023-10-29)](#v0914-2023-10-29)
-    - [v0.9.13 (2023-10-29)](#v0913-2023-10-29)
-    - [v0.9.12 (2023-10-29)](#v0912-2023-10-29)
-    - [v0.9.11 (2023-10-28)](#v0911-2023-10-28)
-    - [v0.9.10 (2023-10-21)](#v0910-2023-10-21)
-    - [v0.9.9](#v099)
-- [More info on changelogs](#more-info-on-changelogs)
-    <!-- END mktoc -->
-
 # Changelog
 
 <!-- Rust Development Power Tools section -->
@@ -193,6 +7,48 @@
 This section covers build scripts, toolchain management, and developer productivity tools
 for the `r3bl-open-core` monorepo. Changes here affect how you build, test, and
 develop—not the library APIs themselves.
+
+### Rust Development Power Tools (2026-12-24)
+
+This release hardens `check.fish` and toolchain automation for multi-worktree,
+cross-platform, and RAM-constrained development, adds automated link-rot verification, and
+migrates the repo's AI coding agent workflow to tool-agnostic `AGENTS.md` + `.agents/`
+alongside the standalone `r3bl-code-style-guide-skills` pack and the in-workspace
+`r3bl-rust-analyzer-mcp-server`.
+
+**Added:**
+
+- **Git Worktree & RAM-Aware `check.fish` Architecture**:
+    - Split `check.fish` into modular components (`check_cargo.fish`, `check_cli.fish`,
+      `check_constants.fish`, `check_detection.fish`, `check_docs.fish`,
+      `check_lock.fish`, `check_orchestrators.fish`, `check_recovery.fish`,
+      `check_toolchain.fish`, `check_watch.fish`).
+    - Added Git worktree support with folder-scoped target cache isolation across
+      `check.fish` and `rust-toolchain-update.fish`.
+    - Added RAM-aware build storage selection (choosing tmpfs vs disk automatically to
+      respect 16 GB systems), staging-then-copy doc builds, orphan process/watcher
+      hardening, and auto-recovery from stale or corrupted build artifacts.
+- **Automated Link-Rot Checking (`lychee.toml`)**: Integrated `lychee` link verification
+  into `./check.fish --full` and standalone release checks to catch dead external and
+  repository URLs automatically.
+- **Consolidated Manifesto & AI Discovery (`llms.txt`)**: Added root `llms.txt` and
+  consolidated documentation and real-code testing principles in
+  `docs/why-good-docs-and-tests-matter.md`.
+
+**Changed:**
+
+- **Tool-Agnostic AI Agent Workflow**: Migrated from Claude-specific `CLAUDE.md` /
+  `.claude/` to `AGENTS.md` + `.agents/` (2-tier skill model with repo-local skills and
+  the global `r3bl-code-style-guide-skills` pack) paired with
+  [`r3bl-rust-analyzer-mcp-server`](#r3bl-rust-analyzer-mcp-server) for AST-level Rust
+  code intelligence.
+- **Nightly Toolchain Automation (`rust-toolchain-update.fish`)**: Bumped pinned nightly
+  to `nightly-2026-12-20`, sets the validated nightly as the global `rustup` default, and
+  preserves `target` symlinks and `rust-toolchain.toml` cleanly across worktrees.
+- **Cross-Platform Script Compatibility & Uniform `cargo readme`**: Added macOS and
+  Windows compatibility improvements across fish scripts, removed stale `rc` binary
+  references from `run.fish`, standardized all 5 workspace crates uniformly on Rust
+  nightly and `cargo readme > README.md`, and removed manual TOCs across the repository.
 
 ### Rust Development Power Tools (2026-01-23)
 
@@ -382,18 +238,27 @@ This [PR][PR370] contains the details for the following:
 
 ## `r3bl_tui`
 
-### v0.8.0 (2026-09-18)
+### v0.8.0 (2026-12-24)
 
 > 🔗 **Release Notes & Migration Guide**: [v0.8.0-tui]
 
 This major milestone release introduces mathematically and empirically validated zero-cost
 type safety across the coordinate hierarchy, massive cache-locality and throughput
 breakthroughs with `Flat2DArray`, a complete in-memory VT100 PTY multiplexing engine
-(`pty_mux`), 0ms zero-latency ESC disambiguation, and Kitty Keyboard Protocol progressive
-enhancements.
+(`pty_mux`), 0ms zero-latency ESC disambiguation, Kitty Keyboard Protocol progressive
+enhancements, bidirectional OSC color querying, typed errors with `try_*` API
+normalization, and a Nightly Rust toolchain requirement.
 
 **Breaking Changes:**
 
+- **Nightly Rust Toolchain Required**: Requires Rust nightly (`adt_const_params`,
+  `custom_inner_attributes`, `associated_type_defaults`; tested on `nightly-2026-12-20`).
+- **Typed Error Hierarchy & `try_*` Normalization**: Replaced `miette::Result` across
+  library APIs with typed `thiserror::Error` + `miette::Diagnostic` errors, renamed
+  fallible methods to follow `try_*` conventions (e.g., `try_setup_full_screen_tui()`,
+  `OscSender::try_send_*`), and added `r3bl_tui::report_unrecoverable_error`.
+- **OSC Subsystem Reorganization**: Moved `core::osc` into `core::ansi::osc` (items
+  re-exported at `r3bl_tui::*` and `r3bl_tui::core::ansi::*`).
 - Renamed `Pos` and `Size` to `VPPos` and `VPSize`.
 - Renamed `RowIndex`, `ColIndex`, `RowHeight`, and `ColWidth` to `VPRow`, `VPCol`,
   `VPHeight`, and `VPWidth`.
@@ -418,6 +283,12 @@ enhancements.
     - Strict `ScreenCoordinate` (`u16`) vs `StorageCoordinate` (`usize`) trait hierarchy.
     - Complete elimination of raw primitive `as` casts in favor of `WideningCastTo` and
       `NarrowingCastTo`.
+- **Documentation & Real-Code Testing Infrastructure**:
+    - Consolidated documentation and real-code testing principles in
+      `docs/why-good-docs-and-tests-matter.md`, backed by 4,100+ passing tests (3,740+
+      unit and integration tests plus 360+ compiled doctests).
+    - Added `[package.metadata.docs.rs]` with `--document-private-items` and
+      Linux/macOS/Windows multi-target doc builds.
 
 **Added:**
 
@@ -428,13 +299,16 @@ enhancements.
 - **`fast_strings` Engine**: Zero-allocation ANSI escape sequence generation engine.
 - **`MaybeMore` Stream State Machine**: Disambiguation state machine enabling 0ms
   zero-latency ESC key handling.
-- **OSC Reply Scanner (`OscScanState` & `scan_osc_sequence`)**: Robust state machine
-  parsing and absorbing terminal query responses (such as OSC 10/11 color queries and OSC
-  52 clipboard).
+- **Bidirectional OSC Subsystem & Color Querying (`OscSender` & `OscScanResult::scan`)**:
+  Outbound OSC 10/11/12 color querying across platforms, inbound
+  `InputEvent::TerminalColorReport` decoding on Linux (`DirectToAnsiInputDevice`),
+  machine-level sequence absorption (including OSC 52), and the `osc_diagnostics.rs`
+  interactive demo (16 total examples).
 - **Kitty Keyboard Protocol Progressive Enhancement**: Decodes `CSI u` sequences,
   resolving `Alt+[`, `Shift+Enter`, `Ctrl+Tab`, and `Alt+Escape`.
-- **Sans-IO Byte Stream Architecture**: Pure functional byte stream parser architecture
-  separating protocol decoding from I/O.
+- **Sans-IO Byte Stream Architecture & Headless Testing Harnesses**: Pure functional byte
+  stream parser (`OfsBufVT100`), plus public-API real-code testing harnesses
+  (`generate_pty_test!`, `generate_isolated_process_test!`, `HermeticExecContext`).
 - **`FullScreenTuiModeGuard`**: RAII guard ensuring panic-safe terminal mode restoration.
 
 **Fixed:**
@@ -1209,9 +1083,25 @@ exhaustively tested and is able to handle many more corner cases.
 
 ## `r3bl-cmdr`
 
-### v0.0.27 (2026-09-18)
+### v0.0.27 (2026-12-24)
 
 > 🔗 **Release Notes**: [v0.0.27-cmdr]
+
+**Breaking Changes:**
+
+- **Nightly Rust Toolchain Required**: Installing or building `r3bl-cmdr` from source now
+  requires Rust nightly (`cargo +nightly install r3bl-cmdr --force`; tested on
+  `nightly-2026-12-20`).
+- **Removed `rc` Binary**: Removed the legacy `rc` binary and `default-run = "rc"` in
+  favor of `env-source`.
+- **Uniform Long-Only CLI Flags**: Standardized `edi`, `giti`, and `env-source` on
+  long-only CLI flags enforced by schema tests (`assert_no_custom_short_flags`):
+    - Removed custom short flags (`-l`, `-n`, and short flag aliases).
+    - Split shared logging and analytics arguments into reusable `LoggingCLIArgs`
+      (`--enable-logging`, `--log-file <PATH>` requiring `--enable-logging`) and
+      `AnalyticsCLIArgs` (`--no-analytics`).
+    - `env-source` uses `--input-file <SCRIPT_FILE>` and
+      `--output-format <fish|powershell|json|dotenv>`.
 
 **Added:**
 
@@ -1241,8 +1131,18 @@ exhaustively tested and is able to handle many more corner cases.
     - Migrated to `r3bl_tui 0.8.0` with enhanced keyboard handling (including modified
       navigation keys like `Shift+Home` and `Shift+End`).
     - Clean terminal mode restorations ensuring clean exits on all platforms.
-- **Dependency Upgrades**:
-    - Updated workspace dependency to `r3bl_tui = "0.8.0"`.
+- **Unified XDG Config/Cache Paths & Error Reporting**:
+    - Consolidated `~/.config/r3bl/` and `~/.cache/r3bl/` path helpers into
+      `r3bl_cmdr::r3bl_file_paths` (removing legacy `config_folder.rs`).
+    - Updated binary entry points to return `ExitCode` via `run_in_main_with_safe_stack!`
+      and route fatal errors through `r3bl_tui::report_unrecoverable_error`.
+    - Replaced legacy analytics HTTP plumbing with deterministic `mockito`-tested helpers
+      and atomic opt-out state (`--no-analytics`).
+- **Documentation & Workspace Dependencies**:
+    - Added `[package.metadata.docs.rs]` with `--document-private-items` and
+      Linux/macOS/Windows multi-target doc builds.
+    - Updated workspace dependencies to `r3bl_analytics_schema = "0.0.4"` and
+      `r3bl_tui = "0.8.0"`.
 
 **Fixed:**
 
@@ -1412,7 +1312,7 @@ release.
     - Upgrade all deps to their latest versions in `Cargo.toml` and `Cargo.lock`.
     - Improve docs in `lib.rs` and `README.md`.
     - Update `UPDATE_IF_NOT_THIS_VERSION` to `0.0.15`. This is kept in sync w/ the
-      deployed backend `r3bl-base`.
+      deployed R3BL backend.
 
 ### v0.0.14 (2024-06-29)
 
@@ -1433,7 +1333,7 @@ in a text editor.
     - Clean up `main_event_loop` and get rid of needless `'static` in `AS` trait bound.
     - Fix cargo clippy doc warnings.
     - Update `UPDATE_IF_NOT_THIS_VERSION` to `0.0.14`. This is kept in sync w/ the
-      deployed backend `r3bl-base`.
+      deployed R3BL backend.
 
 - Updated:
     - Dependencies for `syntect`, `strum`, `strum-macros`, `reedline`, `serial_test`
@@ -1447,7 +1347,7 @@ in a text editor.
       and not just github.com).
     - `lib.rs` has the same URL for the hero image as `README.md`.
     - Update `UPDATE_IF_NOT_THIS_VERSION` to `0.0.13`. This is kept in sync w/ the
-      deployed backend `r3bl-base`.
+      deployed R3BL backend.
 
 ### v0.0.12 (2024-05-12)
 
@@ -1462,16 +1362,16 @@ in a text editor.
       `r3bl_tui = { path = "../tui", version = "0.5.3" }` -
       `r3bl_tuify = { path = "../tuify", version = "0.1.26" }`
     - Update the `UPDATE_IF_NOT_THIS_VERSION` to `0.0.12`. This is kept in sync w/ the
-      deployed backend `r3bl-base`.
+      deployed R3BL backend.
 
 ### v0.0.11 (2024-01-14)
 
 - Added:
     - `edi`, `giti`: Add checks to see if binary needs to be upgraded. - Search for
-      `UPDATE_IF_NOT_THIS_VERSION` in `r3bl-open-core` repo (in `cmdr` folder), and in
-      `r3bl-base` repo. `UPDATE_IF_NOT_THIS_VERSION` is set to `0.0.11` for this
-      release. - If upgrade is needed, then display a message to the user asking them to
-      run `cargo install r3bl-cmdr` again.
+      `UPDATE_IF_NOT_THIS_VERSION` in `r3bl-open-core` repo (in `cmdr` folder), and in the
+      R3BL backend. `UPDATE_IF_NOT_THIS_VERSION` is set to `0.0.11` for this release. - If
+      upgrade is needed, then display a message to the user asking them to run
+      `cargo install r3bl-cmdr` again.
     - `giti` add feature: `giti branch checkout`
     - `giti` add feature: `giti branch new`
     - Add `reedline` version `0.28.0` dependency in `Cargo.toml`.
@@ -1521,9 +1421,29 @@ in a text editor.
 
 ## `r3bl-build-infra`
 
-### v0.0.6 (2026-09-18)
+### v0.0.6 (2026-12-24)
 
 > 🔗 **Release Notes**: [v0.0.6-build-infra]
+
+**Breaking Changes:**
+
+- **Nightly Rust Toolchain Required**: Installing or building `r3bl-build-infra` from
+  source now requires Rust nightly (`cargo +nightly install r3bl-build-infra --force`;
+  tested on `nightly-2026-12-20`).
+- **Uniform Long-Only CLI Flags**: Standardized `cargo-rustdoc-fmt` on long-only flags
+  enforced by schema tests (`assert_no_custom_short_flags`):
+    - Removed short flags `-c`, `-w`, `-d`, and `-v` (use `--check`, `--workspace`, and
+      `--dry-run`).
+    - Removed `--verbose` / `-v` and the `Verbosity` enum in favor of shared
+      `LoggingCLIArgs` (`--enable-logging`, `--log-file <PATH>`) and `AnalyticsCLIArgs`
+      (`--no-analytics`) from `r3bl-cmdr`.
+- **Typed Error Hierarchy & Library Surface**:
+    - Replaced `miette::Result` across internal library APIs with typed
+      `thiserror::Error` + `miette::Diagnostic` errors (`CliValidationError`, formatter
+      and `cargo fmt` runner errors in `run_cargo_fmt.rs`, replacing
+      `cargo_fmt_runner.rs`).
+    - Binary entry point returns `ExitCode` and formats fatal errors through
+      `r3bl_tui::report_unrecoverable_error`.
 
 **Added:**
 
@@ -1532,7 +1452,8 @@ in a text editor.
       (`SourceFileCst` / `DocBlockCst` / `DocNode`) in `cst/` and modular formatters in
       `formatters/` (`table.rs`, `link.rs`, `code_fence.rs`, `technical_term/`) using
       direct byte/slice scanners with zero regex dependencies, replacing the legacy
-      `extractor.rs`, `RustdocBlock`, and `ContentProtector` sentinel placeholder pipeline.
+      `extractor.rs`, `RustdocBlock`, and `ContentProtector` sentinel placeholder
+      pipeline.
     - Guarantees 100% byte-for-byte preservation of `FileChunk::Code` and unmodified
       `DocNode`s (`FormatStatus::Unchanged`), preserving exact `LineEndings` (`Unix` LF vs
       `Windows` CRLF) and `TrailingNewline` (`Present` vs `Absent`).
@@ -1540,41 +1461,38 @@ in a text editor.
       `RangeOverlapResult`, `ArrayBoundsCheck::overflows`) and 1-based `EditorLineNum`
       boundary parsing ("Parse, don't validate"), and replaced raw booleans in
       `FormatOptions` / `ProcessingResult` with domain witness enums (`PassPolicy`,
-      `ExecutionMode`, `Verbosity`, `FormatStatus`).
+      `ExecutionMode`, `FormatStatus`).
 - **`cargo-rustdoc-fmt` Surgical Line-Range Formatting (`--lines-force` / `--lines`)**:
     - Added `--lines-force <RANGE>` (with `--lines` alias) supporting 1-indexed inclusive
       range syntax (`10:20`, `10..20`, `10..=20`, `10-20`, or single line `42`) to
       surgically format only CST nodes overlapping the target range while keeping
       reference definition aggregation doc-block-wide.
-    - Automatic `// rustdoc-fmt: skip` bypass when `--lines-force` / `--lines` is supplied.
+    - Automatic `// rustdoc-fmt: skip` bypass when `--lines-force` / `--lines` is
+      supplied.
     - Decoupled `#![rustfmt::skip]` from `cargo-rustdoc-fmt` (`cargo-rustdoc-fmt` only
       checks `// rustdoc-fmt: skip`, while `cargo fmt` natively handles
       `#![rustfmt::skip]`).
-    - Strict single-file target validation for line-range mode (`paths.len() == 1`, `.rs`
-      extension, no `--workspace`).
+    - Strict single-file target validation via `CLIArg::try_validate()`
+      (`paths.len() == 1`, `.rs` extension, no `--workspace`).
 - **`cargo-rustdoc-fmt` Code Fence Normalization (`--fences-only`)**:
     - Strips redundant `rust` language tags from opening code fences in rustdoc comments
       (` ```rust ` → ` ``` ` and ` ```rust,<attr> ` → ` ```<attr> `, such as
       ` ```rust,no_run ` → ` ```no_run ` and ` ```rust,ignore ` → ` ```ignore `) since
       rustdoc treats unlabeled code fences as Rust by default.
-- **`cargo-rustdoc-fmt` Expanded Technical Term Auto-Linker (`--terms-only` & `--terms-file`)**:
-    - Rebuilt the technical term auto-linker on top of `DocBlockCst` into 5 focused
-      submodules under `formatters/technical_term/` and simplified
-      `known_technical_term_link_dictionary.jsonc` into a flat term-to-target registry
-      with 49 canonical terms.
-    - Added 19 new seed terms across stdlib I/O (`stdout`, `stderr`, `stdin`, `stdio`),
-      crate dependencies (`tokio`, `crossterm`, `mio`, `portable_pty`), internal/external
-      PTY targets (`pty`, `PTY`), and OS signals/protocols (`EOF`, `SIGWINCH`, `SIGINT`,
-      `SIGTERM`, `grapheme`, `Unicode`, `RGB`, `epoll`, `kqueue`, `Bracketed paste`,
-      `truecolor`, `termios`).
+- **`cargo-rustdoc-fmt` Technical Term Auto-Linker (`--terms-only` & `--terms-file`)**:
+    - Net-new since `v0.0.5`: CST-based technical term auto-linker with 5 focused
+      submodules under `formatters/technical_term/` and an embedded flat JSONC registry
+      (`known_technical_term_link_dictionary.jsonc`) containing 54 canonical terms across
+      terminal/wire protocols, stdlib I/O and OS primitives, crate dependencies, and
+      Unicode/terminal emulators.
     - Added qualified path guards (`std::io::stdout()`, `crossterm::event::read()`,
       `mio::Poll::new()`) to prevent corrupting already-qualified symbol references, and
       added `--terms-file <PATH>` to support custom seed dictionary overrides.
 - **New CLI Flags & Standalone Crate Discovery**:
     - `--skip-folder-matches <PATTERN>` argument (comma-separated, defaults to
       `test_data`) to configure excluded folder substrings during file discovery.
-    - `--dry-run` (`-d`), `--skip-cargo-fmt`, `--terms-only`, and `--fences-only` CLI flags
-      for previewing output and isolating formatting passes.
+    - `--fences-only`, `--terms-only`, `--terms-file <PATH>`, `--enable-logging`,
+      `--log-file <PATH>`, and `--no-analytics` CLI flags.
     - Added standalone `[package]` root fallback in `workspace_utils::get_workspace_root`.
 
 **Fixed:**
@@ -1589,15 +1507,18 @@ in a text editor.
 
 **Changed:**
 
-- **Dependency Removal & ~50x Test Suite Speedup**:
-    - Removed `pulldown-cmark`, `regex`, `once_cell`, `serde_json`, and
-      `pretty_assertions` dependencies in favor of zero-regex byte/slice scanners in
-      `cst/`.
+- **Dependency Changes, `docs.rs` Parity & ~50x Test Suite Speedup**:
+    - Dropped 5 legacy dependencies: `pulldown-cmark`, `pulldown-cmark-to-cmark`, `regex`,
+      `pretty_assertions`, and `tempfile` (migrated tests to `r3bl_tui::TempDir`).
+    - Added `r3bl-cmdr = "0.0.27"` (shared CLI flags), `thiserror`, `tracing`, `json5`
+      (JSONC dictionary), and `similar` (`[dev-dependencies]`); updated `r3bl_tui` to
+      `0.8.0`.
+    - Added `[package.metadata.docs.rs]` with `--document-private-items` and
+      Linux/macOS/Windows multi-target doc builds.
     - Centralized syntax delimiters and UI strings in `constants.rs` and `ui_str.rs`.
-    - Consolidated all 23 end-to-end golden-file fixtures under
+    - Consolidated end-to-end golden-file fixtures under
       `validation_tests/test_data/complete_file/`, reducing crate test suite execution
       time by ~50x (from ~3.6s to ~0.07s).
-    - Updated workspace dependency to `r3bl_tui = "0.8.0"`.
 
 ### v0.0.5 (2026-02-17)
 
@@ -1687,6 +1608,37 @@ and converts inline links to reference-style in rustdoc comments.
 
 ## `r3bl_analytics_schema`
 
+### v0.0.4 (2026-12-24)
+
+> 🔗 **Release Notes**: [v0.0.4-analytics_schema]
+
+**Breaking Changes:**
+
+- **Nightly Rust Toolchain**: All `r3bl-open-core` workspace crates uniformly target Rust
+  nightly (tested on `nightly-2026-12-20`).
+
+**Changed:**
+
+- **Documentation & `docs.rs` Parity**:
+    - Added `[package.metadata.docs.rs]` with `--document-private-items` and multi-target
+      builds (`x86_64-unknown-linux-gnu`, `x86_64-apple-darwin`,
+      `x86_64-pc-windows-msvc`).
+    - Fixed the crate's `documentation` URL in `Cargo.toml`
+      (`https://docs.rs/r3bl_analytics_schema`) and fixed the broken `r3bl-cmdr` crates.io
+      link in `src/lib.rs` and `README.md`.
+    - Added comprehensive rustdoc documentation and compiled doctests across
+      `AnalyticsRecord`, `AnalyticsEvent`, and `AnalyticsEventNoTimestamp`.
+- **Ergonomics & Type Cleanups**:
+    - Derived `Debug` on `AnalyticsRecord`, `AnalyticsEvent`, and
+      `AnalyticsEventNoTimestamp`.
+    - Made `AnalyticsEventNoTimestamp::new` a `const fn` and added `#[must_use]` on
+      constructors.
+- **Leaner Dependencies & Workspace Lints**:
+    - Dropped unused `smallstr` dependency and moved `serde_json` from `[dependencies]` to
+      `[dev-dependencies]`.
+    - Updated `serde` (`1.0.228`) and `uuid` (`1.18.1`), and enabled
+      `[lints] workspace = true`.
+
 ### v0.0.3 (2025-05-10)
 
 - Updated:
@@ -1702,24 +1654,48 @@ and converts inline links to reference-style in rustdoc comments.
 ### v0.0.1 (2023-12-31)
 
 - Added:
-    - Initial support structs for use by `r3bl-base` and `r3bl-cmdr`.
+    - Initial support structs for use by the R3BL backend and `r3bl-cmdr`.
 
 ## `r3bl-rust-analyzer-mcp-server`
 
-### v1.2.0 (2026-09-18)
+### v1.2.0 (2026-12-24)
 
 > 🔗 **Release Notes**: [v1.2.0-rust-analyzer-mcp-server]
 
+**Breaking Changes:**
+
+- **Nightly Rust Toolchain Required**: Installing or building
+  `r3bl-rust-analyzer-mcp-server` from source now requires Rust nightly
+  (`cargo +nightly install r3bl-rust-analyzer-mcp-server --force`; tested on
+  `nightly-2026-12-20`).
+- **Uniform Long-Only CLI Flags**: Standardized on long-only CLI flags enforced by schema
+  tests (`assert_no_custom_short_flags`), sharing `LoggingCLIArgs` and `AnalyticsCLIArgs`
+  from `r3bl-cmdr`:
+    - Removed short flag `-w` (use `--workspace <PATH>` or positional `[WORKSPACE_PATH]`).
+    - Removed `-l` / `--log-level` and the `LogLevel` enum in favor of `--enable-logging`,
+      `--log-file <PATH>` (requires `--enable-logging`), and `--no-analytics`.
+- **Library API Encapsulation & `try_*` Prefixes**:
+    - Renamed fallible methods to follow `try_*` conventions
+      (`RustAnalyzerMCPServer::try_enter_main_event_loop`,
+      `RustAnalyzerClient::try_start`).
+    - Encapsulated internal fields on `RustAnalyzerMCPServer` and `RustAnalyzerClient` and
+      routed fatal CLI errors through `r3bl_tui::report_unrecoverable_error` → `ExitCode`.
+
+**Added:**
+
+- **MCP Conformance Test Harness**: Added automated `@modelcontextprotocol/inspector` CLI
+  conformance tests (`tests/mcp_conformance.rs`) alongside unit tests.
+
 **Changed:**
 
-- **Framework Update**:
-    - Updated workspace dependency to `r3bl_tui = "0.8.0"`.
-    - Inherits core memory efficiencies, SIMD-friendly layout improvements, and stability
-      enhancements from `r3bl_tui 0.8.0`.
-- **Pure Std-Thread Architecture**:
-    - Delivers zero-runtime-overhead MCP integration for `rust-analyzer` using Rust
-      standard library threads, providing sub-millisecond tool execution for AI coding
-      agents without async runtime contention.
+- **Workspace Dependency Updates**:
+    - Updated `r3bl_tui` to `0.8.0` and added `r3bl-cmdr = "0.0.27"` for shared CLI
+      logging and analytics arguments.
+    - Inherits core memory efficiencies, typed errors, and stability enhancements from
+      `r3bl_tui 0.8.0`.
+- **Documentation & `docs.rs` Coverage**:
+    - Enabled `--document-private-items` in `[package.metadata.docs.rs]` alongside Linux,
+      macOS, and Windows multi-target doc builds.
 
 ### v1.1.4 (2026-08-25)
 
@@ -3018,6 +2994,8 @@ is no longer maintained.
 
 <!-- Reference link definitions -->
 
+[v0.0.4-analytics_schema]:
+    https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.0.4-analytics_schema
 [v0.8.0-tui]: https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.8.0-tui
 [v0.0.27-cmdr]: https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.0.27-cmdr
 [v0.0.6-build-infra]:
@@ -3036,16 +3014,16 @@ is no longer maintained.
     https://lexi-lambda.github.io/blog/2019/11/05/parse-don-t-validate/
 [Stanford CS 242]: https://stanford-cs242.github.io/f19/
 [DirectToAnsiInputDevice docs]:
-    https://docs.rs/r3bl_tui/latest/r3bl_tui/core/ansi/struct.DirectToAnsiInputDevice.html
-[rrt_module_doc]: https://docs.rs/r3bl_tui/latest/r3bl_tui/core/ansi/rrt/
-[ansi module]: https://docs.rs/r3bl_tui/latest/r3bl_tui/core/ansi/index.html
+    https://docs.rs/r3bl_tui/0.7.7/r3bl_tui/tui/terminal_lib_backends/direct_to_ansi/input/struct.DirectToAnsiInputDevice.html
+[rrt_module_doc]:
+    https://docs.rs/r3bl_tui/0.7.7/r3bl_tui/core/resilient_reactor_thread/index.html
+[ansi module]: https://docs.rs/r3bl_tui/0.7.7/r3bl_tui/core/ansi/index.html
 [`OffscreenBuffer`]:
-    https://docs.rs/r3bl_tui/latest/r3bl_tui/core/ansi/offscreen_buffer/struct.OffscreenBuffer.html
-[`generate_pty_test!]:
-    https://docs.rs/r3bl_tui/latest/r3bl_tui/core/ansi/macro.generate_pty_test.html
-[readline_async module]:
-    https://docs.rs/r3bl_tui/latest/r3bl_tui/readline_async/index.html
-[pty_mux module]: https://docs.rs/r3bl_tui/latest/r3bl_tui/core/pty_mux/index.html
+    https://docs.rs/r3bl_tui/0.7.7/r3bl_tui/tui/terminal_lib_backends/offscreen_buffer/struct.OffscreenBuffer.html
+[`generate_pty_test!`]:
+    https://docs.rs/r3bl_tui/0.7.7/r3bl_tui/macro.generate_pty_test.html
+[readline_async module]: https://docs.rs/r3bl_tui/0.7.7/r3bl_tui/readline_async/index.html
+[pty_mux module]: https://docs.rs/r3bl_tui/0.7.7/r3bl_tui/core/pty_mux/index.html
 [cargo-monitor-plan]:
     https://github.com/r3bl-org/r3bl-open-core/blob/v0.7.7-tui/task/pending/build_infra_cargo_monitor.md
 [ch_video_preview]:
@@ -3090,7 +3068,7 @@ is no longer maintained.
     https://github.com/r3bl-org/r3bl-open-core/tree/5b9c6a00/test_fixtures
 [async `tokio::mpsc` channels]: https://docs.rs/tokio/latest/tokio/sync/mpsc/index.html
 [design doc]:
-    https://github.com/r3bl-org/r3bl-open-core/blob/main/docs/memory_architecture.md
+    https://github.com/r3bl-org/r3bl-open-core/blob/v0.4.0-tui/docs/memory-architecture.drawio.svg
 [commit 3ba4ff821]:
     https://github.com/r3bl-org/r3bl-open-core/commit/3ba4ff821373361bedcd0b7185a4b6ba15b745c8
 [issue76]: https://github.com/r3bl-org/r3bl-open-core/issues/76

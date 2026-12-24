@@ -14,17 +14,6 @@ productivity</span>
 Please read the main [README.md] of the `r3bl-open-core` monorepo and workspace to get
 a better understanding of the context in which this crate is meant to exist.
 
-## Table of contents
-
-<!-- TOC -->
-
-- [Introduction](#introduction)
-- [Changelog](#changelog)
-- [Learn how these crates are built, provide
-  feedback](#learn-how-these-crates-are-built-provide-feedback)
-
-<!-- /TOC -->
-
 ## Introduction
 
 This crate is a shared dependency of a few crates in the R3BL ecosystem. It describes
@@ -53,12 +42,6 @@ To learn how we built this crate, please take a look at the following resources.
   [subscribing].
 - If you like consuming written content, here's our developer [site].
 
-[`r3bl-cmdr`]: https://crates.io/crates/r3bl-cmdr
-[changelog]: https://github.com/r3bl-org/r3bl-open-core/blob/main/CHANGELOG.md#r3bl_analytics_schema
-[README.md]: https://github.com/r3bl-org/r3bl-open-core/blob/main/README.md
-[site]: https://developerlife.com/
-[subscribing]: https://www.youtube.com/channel/UCMcsxfCwzwDevc3NRqFgfEg?sub_confirmation=1
-[YT channel]: https://www.youtube.com/@developerlifecom
 ## Analytics Schema
 
 This crate defines the data structures used for analytics collection within
@@ -91,5 +74,12 @@ let event = AnalyticsEventNoTimestamp {
 };
 record.events.push(event.into());
 ```
+
+[`r3bl-cmdr`]: https://crates.io/crates/r3bl-cmdr
+[changelog]: https://github.com/r3bl-org/r3bl-open-core/blob/main/CHANGELOG.md#r3bl_analytics_schema
+[README.md]: https://github.com/r3bl-org/r3bl-open-core/blob/main/README.md
+[site]: https://developerlife.com/
+[subscribing]: https://www.youtube.com/channel/UCMcsxfCwzwDevc3NRqFgfEg?sub_confirmation=1
+[YT channel]: https://www.youtube.com/@developerlifecom
 
 License: Apache-2.0

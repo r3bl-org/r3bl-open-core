@@ -25,8 +25,8 @@ Standardize exclusively on `AGENTS.md`, `.agents/skills/`, and LLM coding agents
       `run-clippy`, `check-code-quality`, `check-test-coverage`, `safe-renaming`, and
       `batch-refactor-with-sub-agents`.
     - **3 repo-local skills left solely in `roc-binaries/.agents/skills/`**:
-      `release-crate`, `analyze-performance`, and `test-cross-platform` (`r3bl-base`
-      continues inheriting ROC skills via its own `.agents/skills.json`).
+      `release-crate`, `analyze-performance`, and `test-cross-platform` (private R3BL
+      repos continue inheriting ROC skills via their own `.agents/skills.json`).
 - **Portability & zero token waste across languages**:
     - Every Rust-specific skill includes `Rust` in its YAML frontmatter `description` so
       agents leave it dormant (zero body tokens loaded) in non-Rust repos.

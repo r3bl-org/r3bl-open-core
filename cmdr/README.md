@@ -10,21 +10,6 @@ height="256px">
 
 <span style="color: #FD2F53; background: linear-gradient(90deg, #FD2F53, #285BFB); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;">R3BL TUI library &amp; suite of apps focused on developer productivity</span>
 
-## Table of contents
-
-<!-- TOC -->
-
-- [Introduction](#introduction)
-- [Installation](#installation)
-- [Run `giti` binary target](#run-giti-binary-target)
-- [Run `edi` binary target](#run-edi-binary-target)
-- [Run `env-source` binary target](#run-env-source-binary-target)
-- [Changelog](#changelog)
-- [Learn how these crates are built, provide
-  feedback](#learn-how-these-crates-are-built-provide-feedback)
-
-<!-- /TOC -->
-
 ## Introduction
 
 `r3bl-cmdr` is a suite of fully async TUI & CLI developer productivity tools built on

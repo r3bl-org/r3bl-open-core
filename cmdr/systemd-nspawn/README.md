@@ -1,35 +1,7 @@
-<!-- START doctoc generated TOC please keep comment here to allow auto update -->
-<!-- DON'T EDIT THIS SECTION, INSTEAD RE-RUN doctoc TO UPDATE -->
-
-- [Testing r3bl-cmdr Installation](#testing-r3bl-cmdr-installation)
-  - [Supported Distributions](#supported-distributions)
-  - [Quick Start](#quick-start)
-  - [Understanding systemd-nspawn](#understanding-systemd-nspawn)
-    - [What Is It?](#what-is-it)
-    - [The Mental Model](#the-mental-model)
-    - [Key Differences from Docker](#key-differences-from-docker)
-    - [Key Differences from QEMU/VMs](#key-differences-from-qemuvms)
-    - [Why systemd-nspawn for This Use Case?](#why-systemd-nspawn-for-this-use-case)
-  - [How the Scripts Work](#how-the-scripts-work)
-    - [create-containers.fish](#create-containersfish)
-    - [run-test.fish](#run-testfish)
-    - [cleanup.fish](#cleanupfish)
-    - [Entry Point: run.fish](#entry-point-runfish)
-  - [Commands Reference](#commands-reference)
-    - [Create Containers](#create-containers)
-    - [Run Tests](#run-tests)
-    - [Clean Up](#clean-up)
-    - [Direct systemd-nspawn Commands](#direct-systemd-nspawn-commands)
-  - [What Gets Tested](#what-gets-tested)
-  - [Requirements](#requirements)
-  - [Disk Usage](#disk-usage)
-
-<!-- END doctoc generated TOC please keep comment here to allow auto update -->
-
 # Testing r3bl-cmdr Installation
 
-This directory contains scripts to test `r3bl-cmdr` installation on multiple Linux distributions
-using systemd-nspawn containers.
+This directory contains scripts to test `r3bl-cmdr` installation on multiple Linux
+distributions using systemd-nspawn containers.
 
 ## Supported Distributions
 
@@ -64,9 +36,9 @@ If you're familiar with Docker or QEMU/VMs, here's how systemd-nspawn fits in:
 
 ### What Is It?
 
-systemd-nspawn is a lightweight container tool built into systemd. Think of it as a "chroot on
-steroids" - it provides process and filesystem isolation without the overhead of full virtualization
-or a container daemon.
+systemd-nspawn is a lightweight container tool built into systemd. Think of it as a
+"chroot on steroids" - it provides process and filesystem isolation without the overhead
+of full virtualization or a container daemon.
 
 | Aspect              | QEMU/VM             | Docker           | systemd-nspawn        |
 | ------------------- | ------------------- | ---------------- | --------------------- |
@@ -81,8 +53,8 @@ or a container daemon.
 
 ### The Mental Model
 
-Unlike Docker's layered images or QEMU's disk images, systemd-nspawn containers are just **plain
-directories** containing a complete Linux filesystem:
+Unlike Docker's layered images or QEMU's disk images, systemd-nspawn containers are just
+**plain directories** containing a complete Linux filesystem:
 
 ```
 Your Host System (e.g., Ubuntu 25.10)
@@ -171,7 +143,8 @@ sudo debootstrap \
     http://archive.ubuntu.com/ubuntu     # Mirror
 ```
 
-**Fedora/Arch**: After extraction, the script runs setup commands _inside_ the new container:
+**Fedora/Arch**: After extraction, the script runs setup commands _inside_ the new
+container:
 
 ```fish
 # Install build dependencies in Fedora container
@@ -208,9 +181,9 @@ sudo systemd-nspawn \
 | `--bind=src:dest`    | Read-write bind mount               | `-v src:dest`        |
 | `--bind-ro=src:dest` | Read-only bind mount                | `-v src:dest:ro`     |
 
-**Ephemeral mode** creates an overlay filesystem - all writes go to a temporary layer that's
-discarded when the container exits. The base container remains unchanged, making it perfect for
-repeatable testing.
+**Ephemeral mode** creates an overlay filesystem - all writes go to a temporary layer
+that's discarded when the container exits. The base container remains unchanged, making it
+perfect for repeatable testing.
 
 ### cleanup.fish
 

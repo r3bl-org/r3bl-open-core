@@ -24,25 +24,6 @@
 //!
 //! <span style="color: #FD2F53; background: linear-gradient(90deg, #FD2F53, #285BFB); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;">R3BL TUI library &amp; suite of apps focused on developer productivity</span>
 //!
-//! # Table of contents
-//!
-//! <!-- TOC -->
-//!
-//! - [Introduction](#introduction)
-//! - [cargo-rustdoc-fmt](#cargo-rustdoc-fmt)
-//!   - [Features](#features)
-//!   - [Installation](#installation)
-//!   - [Usage Examples](#usage-examples)
-//!   - [What It Does](#what-it-does)
-//!   - [Git Integration](#git-integration)
-//!   - [CI Integration](#ci-integration)
-//! - [Architecture](#architecture)
-//! - [Changelog](#changelog)
-//! - [Learn how these crates are built, provide
-//!   feedback](#learn-how-these-crates-are-built-provide-feedback)
-//!
-//! <!-- /TOC -->
-//!
 //! # Introduction
 //!
 //! Build tools and utilities designed for R3BL projects, but usable in any Rust project.

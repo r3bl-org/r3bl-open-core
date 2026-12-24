@@ -1,6 +1,7 @@
 // Copyright (c) 2023-2025 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use crate::{common::R3BL_OPEN_CORE_ISSUES_URL, edi::State};
+use crate::{bin_emojis, bin_names, common::R3BL_OPEN_CORE_ISSUES_URL, edi::State};
+use const_format::formatcp;
 use r3bl_tui::{Ansi256GradientIndex, App, BoxedSafeApp, ColorWheel, ColorWheelConfig,
                ColorWheelSpeed, ComponentRegistry, ComponentRegistryMap, DEBUG_TUI,
                DialogBuffer, DialogChoice, DialogComponent, DialogEngineConfig,
@@ -619,7 +620,11 @@ mod status_bar {
     pub fn render_status_bar(pipeline: &mut RenderPipeline, size: VPSize) {
         let separator_style = new_style!(dim color_fg: {tui_color!(dark_gray)});
 
-        let app_text = "edi 🦜 ✶early access✶";
+        let app_text = formatcp!(
+            "{name} {emoji} ✶early access✶",
+            name = bin_names::EDI,
+            emoji = bin_emojis::EDI
+        );
 
         let mut color_wheel = ColorWheel::new(smallvec![
             ColorWheelConfig::Rgb(

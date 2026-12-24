@@ -2,10 +2,10 @@ Task: Standardize Long-Only CLI Args
 
 ## Overview
 
-Standardize all published binaries in `r3bl-open-core` (and future binaries in
-`~/github/r3bl-base/`) on long-only CLI flags (`--flag-name`), dropping all custom
-single-letter short flags without deprecation shims or backward-compatibility aliases
-ahead of the v0.8.0 breaking release.
+Standardize all published binaries in `r3bl-open-core` (and future binaries in private
+R3BL repos) on long-only CLI flags (`--flag-name`), dropping all custom single-letter
+short flags without deprecation shims or backward-compatibility aliases ahead of the
+v0.8.0 breaking release.
 
 ### Architectural Rationale
 
@@ -117,16 +117,15 @@ the schema guard, update docs, and reinstall both local binaries.
 - [x] Run `./check.fish --quick` and targeted tests for `r3bl-rust-analyzer-mcp-server`
       and `r3bl-build-infra`.
 
-### Phase 4: Mirror Policy to `r3bl-base`
+### Phase 4: Mirror Policy to Private R3BL Repos
 
-Propagate the exact same rule and test guard to the separate `~/github/r3bl-base/`
-repository.
+Propagate the exact same rule and test guard to separate private R3BL repositories.
 
-- [x] Add the **Long-Only CLI Flags (Mandatory)** rule to `~/github/r3bl-base/AGENTS.md`.
-- [x] Audit any existing or planned binaries in `~/github/r3bl-base/` to remove custom
-      short flags and add `assert_no_custom_short_flags` in `verify_cli_schema()`.
-- [x] Search `~/github/r3bl-base/` scripts, configs, and docs for short-flag invocations
-      of `r3bl-open-core` binaries (e.g., `env-source -i/-o`,
+- [x] Add the **Long-Only CLI Flags (Mandatory)** rule to private repo `AGENTS.md`.
+- [x] Audit any existing or planned binaries in private repos to remove custom short flags
+      and add `assert_no_custom_short_flags` in `verify_cli_schema()`.
+- [x] Search private repo scripts, configs, and docs for short-flag invocations of
+      `r3bl-open-core` binaries (e.g., `env-source -i/-o`,
       `cargo rustdoc-fmt -c/-v/-w/-d`, `rust-analyzer-mcp-server -w/-l`) and update them
       to long flags.
 
@@ -176,7 +175,7 @@ events, and codify the binary logging convention into `.agents/skills/`.
       `cargo install --path build-infra --force`.
 - [x] Codify compile-time `DEBUG_*` vs. runtime CLI tracing and the standard binary
       logging/entry-point convention in `.agents/skills/write-structured-tracing/SKILL.md`
-      (automatically pulled into `~/github/r3bl-base/`).
+      (automatically pulled into private R3BL repos).
 
 ### Phase 7: Split `LoggingCLIArgs` / `AnalyticsCLIArgs` and Standardize Across All 5 Binaries
 
@@ -224,8 +223,8 @@ Separate library domain types in `r3bl_tui` from `clap` CLI boundary adapters, r
 - [x] Extract all CLI argument design rules (long-only flags, `verify_cli_schema()` guard,
       flattened `Args` help hygiene, domain-vs-`clap` adapter separation, `CLI*` naming,
       `maybe_*` overrides, and `global = true` scoping) into
-      `.agents/skills/design-cli-args/SKILL.md`, slim `AGENTS.md` and
-      `~/github/r3bl-base/AGENTS.md` down to concise pointers, and cross-reference in
+      `.agents/skills/design-cli-args/SKILL.md`, slim `AGENTS.md` and private repo
+      `AGENTS.md` down to concise pointers, and cross-reference in
       `write-structured-tracing` and `design-philosophy`.
 
 ### Phase 9: Quality Checks and Final Verification
@@ -247,7 +246,7 @@ Verify every file modified across Phases 1 through 9 before moving this task fil
     - [ ] `.agents/skills/design-cli-args/SKILL.md`
     - [ ] `.agents/skills/design-philosophy/SKILL.md`
     - [ ] `.agents/skills/write-structured-tracing/SKILL.md`
-    - [ ] `~/github/r3bl-base/AGENTS.md`
+    - [ ] Private repo `AGENTS.md`
 - [x] **`tui/`:**
     - [x] `tui/Cargo.toml`
     - [x] `tui/src/core/log/rolling_file_appender_impl.rs`

@@ -52,8 +52,8 @@ exclude = [
     "^https?://doi\\.org/10\\.1145/",
     # invisible-island.net (XTerm docs) blocks automated link checkers (returns 403 to bots).
     "^https?://invisible-island\\.net/",
-    # Release tags not yet pushed to GitHub during release prep.
-    "^https?://github\\.com/r3bl-org/r3bl-open-core/blob/v[0-9].*-tui/CHANGELOG\\.md",
+    # TEMPORARY (remove in Phase 6 post-wave housekeeping): unreleased v0.8.0 wave tags.
+    "^https?://(github\\.com/r3bl-org/r3bl-open-core/(blob|tree|releases/tag)|raw\\.githubusercontent\\.com/r3bl-org/r3bl-open-core)/(v0\\.0\\.4-analytics_schema|v0\\.8\\.0-tui|v0\\.0\\.27-cmdr|v0\\.0\\.6-build-infra|v1\\.2\\.0-rust-analyzer-mcp-server)(/|$)",
     # Base URL prefix for binary release downloads.
     "^https?://github\\.com/r3bl-org/r3bl-binaries/releases/download$",
     # Planned version manifest endpoint not yet published.
@@ -62,12 +62,6 @@ exclude = [
     "^https?://r3bl\\.com/add_analytics_event$",
 ]
 
-# Exclude specific files from link checking.
-exclude_path = [
-    # Exclude files which contain dummy and mock URLs in unit tests (these are regexes).
-    "build-infra/src/cargo_rustdoc_fmt/link_converter\\.rs",
-    "build-infra/src/cargo_rustdoc_fmt/technical_term_linker\\.rs",
-    # Unreleased release notes contain blob/main links to code not yet merged to main.
-    "docs/release-notes/.*",
-]
+# Exclude specific files from link checking (regexes).
+exclude_path = []
 

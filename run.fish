@@ -224,7 +224,7 @@ function print-help
         echo "    "$c_green"install-rust-analyzer-mcp-server"$c_reset" Install rust-analyzer MCP server from source"
         echo ""
         echo $c_cyan"cmdr-specific commands:"$c_reset
-        echo "    "$c_green"binaries"$c_reset"             Run edi, giti, rc, or env-source"
+        echo "    "$c_green"binaries"$c_reset"             Run edi, giti, or env-source"
         echo "    "$c_green"test-cmdr-install-on-all-linux-distros"$c_reset
         echo "                             Test install on Ubuntu/Fedora/Arch (Linux only)"
         echo ""
@@ -291,7 +291,7 @@ end
 # - typos-lsp: Language server protocol for typos source-code spell checker
 # - typos-cli: Source code spell checker CLI (typos)
 # - cargo-llvm-cov: Source-based code coverage data generator
-# - cmdr: CLI apps (edi, giti, rc, env-source)
+# - cmdr: CLI apps (edi, giti, env-source)
 # - rust-analyzer: Language server component
 # - rust-src: Rust standard library source component
 # - llvm-tools: LLVM profiling and instrumentation tools
@@ -818,7 +818,7 @@ end
 # - And all other cargo-installed tools
 #
 # Local source packages rebuilt:
-# - cmdr: edi, giti, rc, env-source binaries
+# - cmdr: edi, giti, env-source binaries
 # - build-infra: cargo-rustdoc-fmt
 # - rust-analyzer-mcp-server: rust-analyzer-mcp-server
 #
@@ -1100,7 +1100,7 @@ function binaries
     set original_dir $PWD
     cd cmdr
 
-    set binaries edi giti rc env-source
+    set binaries edi giti env-source
     set selection (string join \n $binaries | fzf --prompt 'Select a binary to run: ')
     set fzf_status $status
 

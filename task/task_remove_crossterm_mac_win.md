@@ -1,19 +1,5 @@
 # Task: Remove Crossterm on macOS & Windows
 
-<!-- BEGIN mktoc -->
-
-- [Task: Remove Crossterm on macOS & Windows](#task-remove-crossterm-on-macos--windows)
-- [Overview](#overview)
-    - [Prerequisite: Linux DirectToAnsi Complete](#prerequisite-linux-directtoansi-complete)
-- [Implementation Plan](#implementation-plan)
-- [Step 1: macOS Native Drivers & Validation [PENDING]](#step-1-macos-native-drivers--validation-pending)
-- [Step 2: Windows Native Drivers & Validation [PENDING]](#step-2-windows-native-drivers--validation-pending)
-- [Step 3: Resolve TODOs and Stubs [PENDING]](#step-3-resolve-todos-and-stubs-pending)
-- [Step 4: Crossterm Dependency Removal [PENDING]](#step-4-crossterm-dependency-removal-pending)
-- [Implementation Checklist](#implementation-checklist)
-
-<!-- END mktoc -->
-
 ## Overview
 
 Linux `DirectToAnsi` (both the `RenderOp` output pipeline and the `mio`-based

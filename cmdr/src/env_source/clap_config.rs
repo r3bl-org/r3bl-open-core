@@ -1,14 +1,15 @@
 // Copyright (c) 2026 R3BL LLC. Licensed under Apache License, Version 2.0.
 
-use crate::{AnalyticsCLIArgs, LoggingCLIArgs};
+use crate::{AnalyticsCLIArgs, LoggingCLIArgs, bin_emojis, bin_names};
 use clap::{Parser, ValueEnum};
+use const_format::formatcp;
 use r3bl_tui::OutputFormat;
 use std::path::PathBuf;
 
 #[derive(Debug, Parser)]
 #[command(
-    name = "env-source",
-    about = "📜 Fast environment loader in native Rust 🚀",
+    name = bin_names::ENV_SOURCE,
+    about = constants::ABOUT,
     version
 )]
 pub struct CLIArg {
@@ -57,6 +58,15 @@ impl From<OutputFormatCLIValue> for OutputFormat {
     }
 }
 
+mod constants {
+    use super::*;
+
+    pub const ABOUT: &str = formatcp!(
+        "{emoji} Fast environment loader in native Rust 🚀",
+        emoji = bin_emojis::ENV_SOURCE
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -73,7 +83,7 @@ mod tests {
         );
         let long_help = cmd.render_long_help().to_string();
         assert!(
-            long_help.starts_with("📜 Fast environment loader in native Rust 🚀"),
+            long_help.starts_with(constants::ABOUT),
             "env-source --help must start with its own about text, got:\n{long_help}"
         );
         assert!(
@@ -86,7 +96,7 @@ mod tests {
     #[test]
     fn test_cli_arg_parsing() {
         let args = CLIArg::parse_from([
-            "env-source",
+            bin_names::ENV_SOURCE,
             "--input-file",
             "test.sh",
             "--output-format",
@@ -122,7 +132,7 @@ mod tests {
     #[test]
     fn test_log_file_requires_enable_logging_in_env_source() {
         let res_without_enable_logging = CLIArg::try_parse_from([
-            "env-source",
+            bin_names::ENV_SOURCE,
             "--input-file",
             "test.sh",
             "--output-format",
@@ -136,7 +146,7 @@ mod tests {
         );
 
         let parsed = CLIArg::try_parse_from([
-            "env-source",
+            bin_names::ENV_SOURCE,
             "--input-file",
             "test.sh",
             "--output-format",

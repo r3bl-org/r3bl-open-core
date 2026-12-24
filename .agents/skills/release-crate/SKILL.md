@@ -10,42 +10,61 @@ description:
 ## When to Use
 
 - When the user says "release", "publish", or invokes `/release <crate>`
-- The argument is the crate directory name: `build-infra`, `tui`, `cmdr`,
-  `rust-analyzer-mcp-server`, `analytics_schema`
-    - The crate name begins with `r3bl-` prefix for binary crates and `r3bl_` prefix for
-      library crates - the prefix is applied to the folder name of the crate (e.g.,
-      `r3bl_tui` crate is in `tui` folder, `r3bl-cmdr` crate is in the `cmdr` folder, and
-      `r3bl-rust-analyzer-mcp-server` is in the `rust-analyzer-mcp-server` folder).
-    - Always check the `Cargo.toml` file of the crate to verify the crate name and current
-      version before executing the release workflow.
+- The argument is the crate directory name: `analytics_schema`, `tui`, `cmdr`,
+  `build-infra`, `rust-analyzer-mcp-server`
+    - The crate name begins with `r3bl-` for binary crates and `r3bl_` for library crates,
+      applied to the crate directory name (e.g., `r3bl_tui` in `tui/`, `r3bl-cmdr` in
+      `cmdr/`, and `r3bl-rust-analyzer-mcp-server` in `rust-analyzer-mcp-server/`).
+    - Always check `<crate>/Cargo.toml` to verify the exact crate name and current version
+      before executing the release workflow.
 
 ## Prerequisites
 
 Before starting a release, verify:
 
 - All code changes are complete and tested
-- Local branch is `main` and working tree is clean
-- `./check.fish --full` (or `./check.fish --quick` + `./check.fish --test`) passes cleanly
+- Local branch is `main` and working tree is clean (`git status`)
 - You know the new version number (ask the user if not specified)
 
 ---
 
 ## Standardized Discoverability Intro Blocks
 
-Every release note must begin with a standardized introductory block to maximize
-discoverability across social and community channels (Hacker News, Reddit `r/rust`,
-LinkedIn, GitHub Releases):
+Every standalone release note begins with a standardized introductory block for
+discoverability across community channels (Hacker News, Reddit `r/rust`, Rust Users Forum,
+LinkedIn, and GitHub Releases). All 5 workspace crates target **Rust nightly**
+(`r3bl_analytics_schema`, `r3bl_tui`, `r3bl-cmdr`, `r3bl-build-infra`, and
+`r3bl-rust-analyzer-mcp-server`).
 
-### `r3bl_tui` (Core Library)
+### `r3bl_analytics_schema` (Leaf Schema Library — Nightly Rust Required)
 
 ````markdown
-> **r3bl_tui** is a fully async, immediate-mode TUI framework for Rust inspired by React,
-> Elm, and web technologies. It features flexbox layouts, CSS-like styling, reactive state
-> architecture, a custom Markdown renderer with syntax highlighting, gradient colors,
-> emoji/grapheme clustering, modal dialogs, mouse support, async non-blocking readline,
-> and diff-based rendering optimized for SSH. Built with zero-copy gap buffers,
-> SIMD-friendly offscreen buffers (`Flat2DArray`), zero-allocation ANSI string generation,
-> and VT100 PTY multiplexing primitives.
+**r3bl_analytics_schema** provides the shared, privacy-first analytics schema definitions
+used by `r3bl-cmdr` and the R3BL backend.
+
+> ⚠️ **Nightly Rust Required**: All `r3bl-open-core` workspace crates target Rust nightly
+> (e.g. `rust-toolchain.toml` or `cargo +nightly`).
+
+Add to your project with:
+
+```bash
+cargo add r3bl_analytics_schema
+```
+````
+
+### `r3bl_tui` (Core Library — Nightly Rust Required)
+
+````markdown
+**r3bl_tui** is a fully async, immediate-mode TUI framework for Rust inspired by React,
+Elm, and web technologies. It features flexbox layouts, CSS-like styling, reactive state
+architecture, a custom Markdown renderer with syntax highlighting, gradient colors,
+emoji/grapheme clustering, modal dialogs, mouse support, async non-blocking readline, and
+diff-based rendering optimized for SSH. Built with zero-copy gap buffers, SIMD-friendly
+offscreen buffers (`Flat2DArray`), zero-allocation ANSI string generation, and VT-100 PTY
+multiplexing primitives.
+
+> ⚠️ **Nightly Rust Required**: `r3bl_tui` requires Rust nightly (e.g.
+> `rust-toolchain.toml` or `cargo +nightly`).
 
 Add to `Cargo.toml`:
 
@@ -55,146 +74,194 @@ r3bl_tui = "<version>"
 ```
 ````
 
-````
+### `r3bl-cmdr` (CLI & Productivity Apps — Nightly Rust Required)
 
-### `r3bl-cmdr` (CLI & Productivity Apps)
-```markdown
-> **r3bl-cmdr** is a suite of fast, fully async TUI & CLI developer productivity tools built on `r3bl_tui`.
->
-> - 🌿 **`giti`**: Interactive Git CLI with visual branch selection and streamlined commit workflows.
-> - 📝 **`edi`**: Terminal Markdown editor featuring syntax highlighting, gradient colors, emoji support, SSH-optimized diff-rendering, and a high-performance zero-copy gap buffer.
-> - ⚡ **`env-source`**: Cross-platform environment loader that evaluates shell scripts across POSIX sh, Fish, PowerShell, and cmd.exe without blocking.
+````markdown
+**r3bl-cmdr** is a suite of fast, fully async TUI & CLI developer productivity tools built
+on `r3bl_tui`:
 
-Install with:
+- 😺 **`giti`**: Interactive Git CLI with visual branch selection and streamlined commit
+  workflows.
+- 🦜 **`edi`**: Terminal Markdown editor featuring syntax highlighting, gradient colors,
+  emoji support, SSH-optimized diff-rendering, and a high-performance zero-copy gap
+  buffer.
+- 📜 **`env-source`**: Blazing fast cross-platform environment loader (100x faster Rust
+  replacement for Fish `bass` on Unix and `.bat` loader for PowerShell on Windows).
+
+Install with (requires Rust nightly):
+
 ```bash
-cargo install r3bl-cmdr --force
+cargo +nightly install r3bl-cmdr --force
+```
 ````
 
-````
+### `r3bl-build-infra` (Tooling & Formatting — Nightly Rust Required)
 
-### `r3bl-build-infra` (Tooling & Formatting)
-```markdown
-> **r3bl-build-infra** provides developer tools and utilities for Rust projects and documentation automation.
->
-> - 📐 **`cargo-rustdoc-fmt`**: CLI tool that formats Markdown tables, converts inline links into sorted reference-style links, auto-links known technical terms, and normalizes code fence language tags in rustdoc comments (`///` and `//!`).
+````markdown
+**r3bl-build-infra** provides developer tools and utilities for Rust projects and
+documentation automation:
 
-Install with:
+- 📐 **`cargo-rustdoc-fmt`**: Lossless CST-based CLI tool that formats Markdown tables,
+  converts inline links into sorted reference-style links, auto-links known technical
+  terms, and normalizes code fence language tags in rustdoc comments (`///` and `//!`).
+
+Install with (requires Rust nightly):
+
 ```bash
-cargo install r3bl-build-infra --force
+cargo +nightly install r3bl-build-infra --force
+```
 ````
 
-````
+### `r3bl-rust-analyzer-mcp-server` (AI Coding Agent MCP Server — Nightly Rust Required)
 
-### `r3bl-rust-analyzer-mcp-server` (AI Coding Agent MCP Server)
-```markdown
-> **r3bl-rust-analyzer-mcp-server** is a high-performance Model Context Protocol (MCP) server for `rust-analyzer`. Built with pure Rust standard library threads (no async runtime overhead) to provide lightning-fast AST code navigation, type hover, definition lookup, code actions, and compiler diagnostics directly to LLM coding agents (`agy-cli`, Antigravity IDE, etc.).
+````markdown
+**r3bl-rust-analyzer-mcp-server** is a high-performance Model Context Protocol (MCP)
+server for `rust-analyzer`. Built with pure Rust standard library threads (no async
+runtime overhead) to provide fast AST code navigation, type hover, definition lookup, code
+actions, and compiler diagnostics directly to AI coding agents (`agy-cli`, Antigravity
+IDE, Claude Code, Cursor, etc.).
 
-Install with:
+Install with (requires Rust nightly):
+
 ```bash
-cargo install r3bl-rust-analyzer-mcp-server --force
-````
-
+cargo +nightly install r3bl-rust-analyzer-mcp-server --force
+```
 ````
 
 ---
 
 ## Release Workflow
 
-Follow these steps in exact sequential order. Reference `docs/release-guide.md` for canonical examples.
+Follow these steps in exact sequential order. Reference `docs/release-guide.md` for
+canonical examples.
 
 ### Step 1. Determine Crate and Version
 
-- Identify the crate directory from the argument: `tui`, `build-infra`, `cmdr`, `rust-analyzer-mcp-server`, `analytics_schema`
-- Read `<crate>/Cargo.toml` to find the current version
-- Determine the new version (ask the user if not specified)
-- Identify if this is a **binary crate** (`build-infra`, `cmdr`, `rust-analyzer-mcp-server`) or **library crate** (`tui`, `analytics_schema`)
+- Identify the crate directory from the argument: `analytics_schema`, `tui`, `cmdr`,
+  `build-infra`, `rust-analyzer-mcp-server`.
+- Read `<crate>/Cargo.toml` to verify the exact crate name and current version.
+- Determine the new version (ask the user if not specified).
+- Identify whether the crate is a **binary crate** (`cmdr`, `build-infra`,
+  `rust-analyzer-mcp-server`) or **library crate** (`analytics_schema`, `tui`).
 
 ### Step 2. Bump Version in `<crate>/Cargo.toml`
 
-- Update the `version` field to the new version
-- If releasing a dependent crate, update its internal dependency on other workspace crates (e.g., `r3bl_tui = { path = "../tui", version = "X.Y.Z" }`)
+- Update the `version` field to the new version.
+- Update any dependent workspace crates' `Cargo.toml` version pins if releasing in a wave
+  (e.g., `r3bl_tui = { path = "../tui", version = "X.Y.Z" }`).
 
 ### Step 3. Update `CHANGELOG.md` with Bi-Directional Link
 
-- Add the new version entry under the crate's section in `CHANGELOG.md` (before existing entries)
-- Add the bi-directional link callout to the top of the version header pointing to the GitHub Release page:
-  ```markdown
-  ### vX.Y.Z (YYYY-MM-DD)
-  > 🔗 **Release Notes & Migration Guide**: [vX.Y.Z-<crate>](https://github.com/r3bl-org/r3bl-open-core/releases/tag/vX.Y.Z-<crate>)
-````
+- Add the new version entry under the crate's section in `CHANGELOG.md` (before existing
+  entries).
+- Add the bi-directional link callout below the version header pointing to the GitHub
+  Release page:
 
-- Document summary, Breaking Changes, Added, Fixed, and Performance sections
-- Update the Table of Contents at the top of `CHANGELOG.md` to include the new entry by
-  running `mktoc CHANGELOG.md` and `prettier --write CHANGELOG.md`
+```markdown
+### vX.Y.Z (YYYY-MM-DD)
 
-### Step 4. Create Standalone Release Notes in `docs/release-notes/<crate>/vX.Y.Z.md`
+> 🔗 **Release Notes & Migration Guide**:
+> [vX.Y.Z-<crate>](https://github.com/r3bl-org/r3bl-open-core/releases/tag/vX.Y.Z-<crate>)
+```
 
-- Ensure directory exists: `mkdir -p docs/release-notes/<crate>`
-- Create `docs/release-notes/<crate>/vX.Y.Z.md` containing:
-    1. Standardized Discoverability Intro block (from above)
-    2. Motivation and "Why" behind the release
-    3. Migration Guide (for major breaking releases with before/after snippets)
-    4. Performance & Benchmark Highlights (with developerlife.com article/video links if
-       applicable)
-    5. Bi-directional link back to `CHANGELOG.md`:
-        ```markdown
-        ## 📄 Full Changelog
+- Document Breaking Changes, Added, Changed, Fixed, and Performance sections.
+- Pin any repo file/asset links inside `CHANGELOG.md` to a release tag (`vX.Y.Z-<crate>`)
+  or commit SHA rather than `main`.
+- Format `CHANGELOG.md`:
 
-        - [<crate> vX.Y.Z Changelog Entry](https://github.com/r3bl-org/r3bl-open-core/blob/vX.Y.Z-<crate>/CHANGELOG.md#anchor)
-        ```
+```bash
+prettier --write CHANGELOG.md
+```
+
+### Step 4. Create Standalone Release Notes in `docs/release-notes/<crate>/vX_Y_Z.md`
+
+- Use **underscores** in the Markdown filename (`vX_Y_Z.md`) so VS Code tab titles render
+  cleanly, while keeping SemVer dots in git tags and GitHub Release titles
+  (`vX.Y.Z-<crate>`).
+- Ensure directory exists: `mkdir -p docs/release-notes/<crate>`.
+- Create `docs/release-notes/<crate>/vX_Y_Z.md` containing:
+    1. Standardized Discoverability Intro block (from above, with nightly notice where
+       applicable).
+    2. Motivation, highlights, and Breaking Changes / Migration Guide (with before/after
+       snippets for breaking releases).
+    3. Performance & benchmark highlights (with deep-dive links if applicable).
+    4. **Tag-Pinned Repo Links**: Always pin repository file/asset URLs (`blob/`, `tree/`,
+       `raw.githubusercontent.com/`) to this crate's release tag (`vX.Y.Z-<crate>`) rather
+       than `main` so historical release notes never rot when files move or are deleted.
+    5. Bi-directional link back to `CHANGELOG.md` (only the `CHANGELOG.md` anchor link
+       stays on `main`):
+
+```markdown
+## 📄 Full Changelog
+
+- [<crate> vX.Y.Z Changelog Entry]
+
+<!-- Ref Def Links -->
+
+[<crate> vX.Y.Z Changelog Entry]:
+    https://github.com/r3bl-org/r3bl-open-core/blob/main/CHANGELOG.md#vxyz-yyyy-mm-dd
+```
 
 ### Step 5. Update `docs/release-guide.md`
 
-- Update the version number in the script block for the crate being released
-- Update the git commit and tag lines to reflect the new version
+- Update the crate's version, commit message, tag, and release notes path in
+  `docs/release-guide.md`.
 
-### Step 6. Run Build, Test, Docs, Clippy, Fmt
+### Step 6. Format & Generate `README.md` (Before Validation)
+
+Run workspace lockfile refresh and formatting, then regenerate `README.md` **before**
+running validation checks so link checkers and doc checks verify the final `README.md`:
 
 ```bash
 cargo update --workspace
 ./check.fish --fmt
-./check.fish --clippy
-./check.fish --quick-doc
-./check.fish --test
 ```
 
-### Step 7. Generate README
+Regenerate `README.md` from `src/lib.rs`:
 
 ```bash
 cd <crate> && cargo readme > README.md && cd ..
 ```
 
-_Note: Only run this for crates where `README.md` is generated from `src/lib.rs` (`tui`,
-`build-infra`, `cmdr`). Do NOT run this for `rust-analyzer-mcp-server` where `README.md`
-is hand-crafted and maintained directly for crates.io._
+### Step 7. Validate Build, Clippy, Docs, Tests & Package Tarball
 
-### Step 8. Dry-Run Publish
+Run validation checks as separate invocations (`check.fish` only parses `$argv[1]`), plus
+doctests (`--test` skips doctests, while `--full` includes them):
 
 ```bash
-cd <crate> && cargo publish --dry-run --allow-dirty --no-verify && cd ..
+./check.fish --clippy
+./check.fish --quick-doc
+./check.fish --test
+cargo test --doc -q
 ```
 
-The `--no-verify` flag skips re-compilation of the packaged tarball, which fails with the
-`wild` linker configured in `.cargo/config.toml`. The build/test/clippy checks in Step 6
-already verify correctness.
+For major `r3bl_tui` releases, run `./check.fish --full` and `/test-cross-platform`.
 
-Verify that the dry-run succeeds before proceeding.
+Verify the packaged tarball file list and compile-verify the unpacked `.crate` tarball
+**without** `--no-verify`:
 
-### Step 9. Ask User Permission Before Publishing
+```bash
+cargo package --list --allow-dirty --manifest-path <crate>/Cargo.toml
+cd <crate> && cargo publish --dry-run --allow-dirty && cd ..
+```
 
-**CRITICAL:** Use `AskUserQuestion` (or request confirmation) before running
-`cargo publish`. This is a non-reversible action that publishes to crates.io.
+### Step 8. Audit `git diff`, Mandatory Manual Review & Publish Approval (Before Commit/Tag/Publish)
+
+**CRITICAL:** Complete the `git diff` audit, Mandatory Manual Review of all modified
+files, and explicit user permission **before** committing, tagging, or running
+irreversible `cargo publish`.
 
 Present:
 
-- The crate name and version being published
-- A summary of changes from the changelog entry
-- Ask: "Ready to publish to crates.io?"
+- The crate name, version, and tag (`vX.Y.Z-<crate>`)
+- Summary of changes and verified `cargo package --list` / dry-run status
+- Full list of modified files for manual review
+- Ask: "Ready to commit, tag, and publish `<crate> <version>` to crates.io?"
 
-### Step 10. Git Commit and Tag
+### Step 9. Git Commit and Tag
 
-Stage only the modified files for this crate release explicitly (avoid blanket
-`git add -A`):
+Stage only the modified files for this crate release explicitly (never `git add -A`),
+commit without `-S`, and create an annotated tag:
 
 ```bash
 git add <modified-crate-files>
@@ -202,36 +269,38 @@ git commit -m "vX.Y.Z-<crate>"
 git tag -a vX.Y.Z-<crate> -m "vX.Y.Z-<crate>"
 ```
 
-_Note: Do NOT use `-S` for signing - follow the project's git workflow conventions._
+Verify `git status` is completely clean before publishing.
 
-### Step 11. Publish to crates.io
+### Step 10. Publish to crates.io (Clean Tree, Verified)
+
+Run `cargo publish` on the clean tree **without** `--no-verify` or `--allow-dirty`:
 
 ```bash
-cd <crate> && cargo publish --no-verify --allow-dirty && cd ..
+cd <crate> && cargo publish && cd ..
 ```
 
-### Step 12. Verify Crates.io Registry Index (For Multi-Crate Releases)
+### Step 11. Verify Crates.io Registry Index (For Multi-Crate Releases)
 
-If downstream workspace crates depend on this newly published version:
+If downstream workspace crates depend on this newly published version, wait until
+`cargo search <crate>` reports the new version before publishing dependent crates.
 
-- Verify that `cargo search <crate>` reports the new version before proceeding to publish
-  dependent crates.
+### Step 12. Push to Remote
 
-### Step 13. Push to Remote
+Push `main` and the specific annotated tag (never `git push --tags`):
 
 ```bash
 git push origin main && git push origin vX.Y.Z-<crate>
 ```
 
-### Step 14. Create GitHub Release via `--notes-file`
+### Step 13. Create GitHub Release via `--notes-file`
 
 ```bash
-gh release create vX.Y.Z-<crate> --title "vX.Y.Z-<crate>" --notes-file docs/release-notes/<crate>/vX.Y.Z.md
+gh release create vX.Y.Z-<crate> --title "vX.Y.Z-<crate>" --notes-file docs/release-notes/<crate>/vX_Y_Z.md
 ```
 
-### Step 15. Install Binary Locally (Binary Crates Only)
+### Step 14. Install Binary Locally (Binary Crates Only)
 
-For binary crates (`build-infra`, `cmdr`, `rust-analyzer-mcp-server`):
+For binary crates (`cmdr`, `build-infra`, `rust-analyzer-mcp-server`):
 
 ```bash
 cargo install --path <crate> --force
@@ -241,24 +310,26 @@ cargo install --path <crate> --force
 
 ## Checklist Summary
 
-1. [ ] Version bumped in `<crate>/Cargo.toml` (and dependency versions updated)
-2. [ ] `CHANGELOG.md` updated (entry with tag-pinned release notes link +
-       `mktoc CHANGELOG.md` + `prettier --write CHANGELOG.md`)
-3. [ ] `docs/release-notes/<crate>/vX.Y.Z.md` created with intro, highlights, and
-       changelog link
-4. [ ] `docs/release-guide.md` updated (version in script block)
-5. [ ] Build/test/docs/clippy/fmt pass cleanly
-6. [ ] README generated via `cargo readme`
-7. [ ] Dry-run publish succeeds
-8. [ ] **User permission obtained** for `cargo publish`
-9. [ ] Git commit + tag created (`vX.Y.Z-<crate>`)
-10. [ ] Published to crates.io
-11. [ ] Crates.io propagation verified (`cargo search <crate>`) if other crates depend on
-        it
-12. [ ] Pushed to remote (`main` + tag)
-13. [ ] GitHub release created using `--notes-file`
-14. [ ] Binary installed locally via `cargo install --path <crate> --force` (if
-        applicable)
+1. [ ] Version bumped in `<crate>/Cargo.toml` (and workspace dependency versions updated)
+2. [ ] `CHANGELOG.md` updated (entry with release notes link +
+       `prettier --write CHANGELOG.md`)
+3. [ ] `docs/release-notes/<crate>/vX_Y_Z.md` created with intro, highlights, tag-pinned
+       repo links, and `CHANGELOG.md` anchor link
+4. [ ] `docs/release-guide.md` updated
+5. [ ] `cargo update --workspace`, `./check.fish --fmt`, and `cargo readme > README.md`
+       completed
+6. [ ] Clippy, docs, tests, doctests, `cargo package --list --allow-dirty`, and
+       `cargo publish --dry-run --allow-dirty` (without `--no-verify`) pass cleanly
+7. [ ] `git diff` audited, Mandatory Manual Review completed, and **explicit user
+       permission obtained** before commit, tag, and publish
+8. [ ] Explicitly staged, committed (`vX.Y.Z-<crate>`, no `-S`), and tagged on clean tree
+9. [ ] Published to crates.io (`cargo publish` on clean tree, no `--no-verify` or
+       `--allow-dirty`)
+10. [ ] Crates.io propagation verified (`cargo search <crate>`) for upstream crates
+11. [ ] Pushed `origin main` and `origin vX.Y.Z-<crate>`
+12. [ ] GitHub Release created via `--notes-file docs/release-notes/<crate>/vX_Y_Z.md`
+13. [ ] Binary installed locally via `cargo install --path <crate> --force` (binary
+        crates)
 
 ## Related Commands
 

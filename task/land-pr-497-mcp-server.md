@@ -9,7 +9,7 @@ launch `rust-analyzer-mcp-server` against an alternative Rust LSP server (such a
 or `lspmux`) via startup CLI flags (`--lsp-server`, `--lsp-arg`) instead of hardcoding
 `rust-analyzer`, and then release `r3bl-rust-analyzer-mcp-server` **`1.3.0`**
 (`v1.3.0-rust-analyzer-mcp-server`) using
-`docs/release-notes/r3bl-rust-analyzer-mcp-server/v1.3.0.md`.
+`docs/release-notes/r3bl-rust-analyzer-mcp-server/v1_3_0.md`.
 
 Without these flags, the bridge preserves existing `rust-analyzer` discovery and behavior.
 The PR also fixes protocol assumptions that previously only worked with `rust-analyzer`:
@@ -159,11 +159,11 @@ diagnostics.
 Document the new flags, verify quality and cross-platform behavior, and commit cleanly on
 `main`.
 
-- [ ] Update hand-crafted `rust-analyzer-mcp-server/README.md` with `--lsp-server` /
-      `--lsp-arg` usage examples (`ridx`, `lspmux`, default `rust-analyzer`), default
-      behavior, and readiness/tool compatibility notes, and update `description` in
-      `rust-analyzer-mcp-server/Cargo.toml` to reflect pluggable Rust LSP servers. Do NOT
-      run `cargo readme` (`README.md` is hand-crafted).
+- [ ] Update `rust-analyzer-mcp-server/src/lib.rs` with `--lsp-server` / `--lsp-arg`
+      usage examples (`ridx`, `lspmux`, default `rust-analyzer`), default behavior, and
+      readiness/tool compatibility notes, regenerate `rust-analyzer-mcp-server/README.md`
+      via `cargo readme`, and update `description` in
+      `rust-analyzer-mcp-server/Cargo.toml` to reflect pluggable Rust LSP servers.
 - [ ] Run `cargo test -p r3bl-rust-analyzer-mcp-server --all-targets`,
       `cargo test -p r3bl-rust-analyzer-mcp-server --doc`, clippy, rustdoc checks,
       `cargo fmt --all`, and reinstall the local binary via
@@ -188,13 +188,13 @@ committed to `main` (`r3bl_tui 0.8.0`, `r3bl-cmdr 0.0.27`, and
       `r3bl_tui = "0.8.0"`, `r3bl-cmdr = "0.0.27"`, and
       `exclude = ["AGENTS.md", "package.json"]`).
 - [ ] Update `CHANGELOG.md` (`r3bl-rust-analyzer-mcp-server` `### v1.3.0`) and create
-      `docs/release-notes/r3bl-rust-analyzer-mcp-server/v1.3.0.md`:
+      `docs/release-notes/r3bl-rust-analyzer-mcp-server/v1_3_0.md`:
     - Document PR #497 pluggable Rust LSP support (`--lsp-server` / `--lsp-arg` for
       `ridx`, `lspmux`, etc., capability-driven readiness & diagnostics, versioned
       document sync, crediting `alex09x`).
     - Sync release date and bottom `#v130-YYYY-MM-DD` anchor.
-    - Run `mktoc CHANGELOG.md` and `prettier --write CHANGELOG.md`.
-- [ ] Do NOT run `cargo readme` (`rust-analyzer-mcp-server/README.md` is hand-crafted).
+    - Run `prettier --write CHANGELOG.md`.
+- [ ] Regenerate `rust-analyzer-mcp-server/README.md` via `cargo readme > README.md`.
 - [ ] Update `docs/release-guide.md` for `v1.3.0-rust-analyzer-mcp-server`.
 - [ ] Run `cargo update --workspace`, then run `./check.fish --fmt`,
       `./check.fish --clippy`, `./check.fish --quick-doc`, `./check.fish --test` (separate
@@ -209,7 +209,7 @@ committed to `main` (`r3bl_tui 0.8.0`, `r3bl-cmdr 0.0.27`, and
     - [ ] `rust-analyzer-mcp-server/Cargo.toml`
     - [ ] `Cargo.lock`
     - [ ] `CHANGELOG.md`
-    - [ ] `docs/release-notes/r3bl-rust-analyzer-mcp-server/v1.3.0.md`
+    - [ ] `docs/release-notes/r3bl-rust-analyzer-mcp-server/v1_3_0.md`
     - [ ] `docs/release-guide.md`
 - [ ] Obtain explicit user confirmation before publishing
       `r3bl-rust-analyzer-mcp-server 1.3.0` to crates.io.
@@ -222,7 +222,7 @@ committed to `main` (`r3bl_tui 0.8.0`, `r3bl-cmdr 0.0.27`, and
       `--allow-dirty`).
     - Verify crates.io shows `1.3.0` (`cargo search r3bl-rust-analyzer-mcp-server`).
     - `git push origin main && git push origin v1.3.0-rust-analyzer-mcp-server`.
-    - `gh release create v1.3.0-rust-analyzer-mcp-server --title "v1.3.0-rust-analyzer-mcp-server" --notes-file docs/release-notes/r3bl-rust-analyzer-mcp-server/v1.3.0.md`.
+    - `gh release create v1.3.0-rust-analyzer-mcp-server --title "v1.3.0-rust-analyzer-mcp-server" --notes-file docs/release-notes/r3bl-rust-analyzer-mcp-server/v1_3_0.md`.
     - Reinstall locally: `cargo install --path rust-analyzer-mcp-server --force`.
 - [ ] **Post-release housekeeping:** Move `task/land-pr-497-mcp-server.md` →
       `task/done/land-pr-497-mcp-server.md`, check off and update its link

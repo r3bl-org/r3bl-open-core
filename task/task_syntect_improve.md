@@ -1,25 +1,5 @@
 # Syntect Improvement Plan: Adding Missing Language Support
 
-<!-- START doctoc generated TOC please keep comment here to allow auto update -->
-<!-- DON'T EDIT THIS SECTION, INSTEAD RE-RUN doctoc TO UPDATE -->
-
-- [Overview](#overview)
-  - [Task Description](#task-description)
-  - [Current State](#current-state)
-  - [Goals](#goals)
-- [Implementation plan](#implementation-plan)
-  - [Step 0: Add Custom .sublime-syntax Files [PENDING]](#step-0-add-custom-sublime-syntax-files-pending)
-    - [Approach Overview](#approach-overview)
-    - [Implementation Steps](#implementation-steps)
-    - [Detailed Tasks](#detailed-tasks)
-  - [Step 1: Backup Approach - Alternative Crates [PENDING]](#step-1-backup-approach---alternative-crates-pending)
-  - [Success Criteria](#success-criteria)
-    - [Must Have](#must-have)
-    - [Should Have](#should-have)
-    - [Nice to Have](#nice-to-have)
-
-<!-- END doctoc generated TOC please keep comment here to allow auto update -->
-
 # Overview
 
 ## Task Description

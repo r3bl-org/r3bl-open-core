@@ -1,33 +1,5 @@
 Task: HTTP Testing in ROC (`MockHttpServer` Archival & `mockito` Migration)
 
-<!-- BEGIN mktoc -->
-
-- [Overview](#overview)
-    - [Target Types & Signatures](#target-types--signatures)
-        - [Phase 1 (`tui/src/core/test_fixtures/http_server_fixtures.rs`)](#phase-1-tuisrccoretest_fixtureshttp_server_fixturesrs)
-        - [Phase 3 (`cmdr/.../test_fixtures/http_server.rs` backed by `mockito`)](#phase-3-cmdrtest_fixtureshttp_serverrs-backed-by-mockito)
-        - [Phase 4: `StartGate` & `StartOutcome` Types](#phase-4-startgate--startoutcome-types)
-        - [Phase 5: Deferred Exit & `Skipped` Types](#phase-5-deferred-exit--skipped-types)
-        - [Phase 6: Cooldown & Test Fixtures](#phase-6-cooldown--test-fixtures)
-        - [Phase 7: Script URL Helpers](#phase-7-script-url-helpers)
-        - [Phase 8: High-Fidelity Typed Errors (Zero String Squashing)](#phase-8-high-fidelity-typed-errors-zero-string-squashing)
-- [Implementation plan](#implementation-plan)
-    - [Phase 1: Extract to `r3bl_tui`](#phase-1-extract-to-r3bl_tui)
-    - [Phase 2: Archive to `r3bl-open-core-archive`](#phase-2-archive-to-r3bl-open-core-archive)
-    - [Phase 3: Migrate `r3bl-cmdr` to `mockito`](#phase-3-migrate-r3bl-cmdr-to-mockito)
-    - [Phase 4: Linear `StartOutcome` & `StartGate`](#phase-4-linear-startoutcome--startgate)
-    - [Phase 5: Deferred Exit & `Skipped`](#phase-5-deferred-exit--skipped)
-    - [Phase 6: Use-Case Integration Tests](#phase-6-use-case-integration-tests)
-    - [Phase 7: Add `mockito` Tests Across ROC](#phase-7-add-mockito-tests-across-roc)
-    - [Phase 8: Eliminate Lossy Error Squashing Across ROC](#phase-8-eliminate-lossy-error-squashing-across-roc)
-        - [Sub-phase 8.1: Typed `r3bl_tui::script` Errors](#sub-phase-81-typed-r3bl_tuiscript-errors)
-        - [Sub-phase 8.2: `JsoncParseError`, `FetchManifestError` & `!Eq` Check Outcomes](#sub-phase-82-jsoncparseerror-fetchmanifesterror--eq-check-outcomes)
-        - [Sub-phase 8.3: `TokioRuntimeOutcome` & `ThreadRunnerError`](#sub-phase-83-tokioruntimeoutcome--threadrunnererror)
-        - [Sub-phase 8.4: `UpgradeError` Overhaul (Delete `Other(String)`)](#sub-phase-84-upgradeerror-overhaul-delete-otherstring)
-    - [Mandatory Manual Review](#mandatory-manual-review)
-
-<!-- END mktoc -->
-
 ## Overview
 
 `cmdr/src/self_upgrade/upgrade_journey/integration_tests/test_fixtures/http_server.rs`

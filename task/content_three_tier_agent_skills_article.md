@@ -11,7 +11,7 @@ multiple repositories, git worktrees, and fleet machines.
 across [`r3bl-open-core`](https://github.com/r3bl-org/r3bl-open-core) (plus git worktrees
 like `roc-binaries`),
 [`r3bl-vscode-extensions`](https://github.com/r3bl-org/r3bl-vscode-extensions), and
-private monorepos (`r3bl-base`). Initially, bundling all 26 reusable skills inside the
+private monorepos. Initially, bundling all 26 reusable skills inside the
 `r3bl-task-management` VS Code extension and syncing them into every repo's
 `.agents/skills/` seemed convenient. At multi-repo and worktree scale, that single-bucket
 approach caused skill drift between worktrees, brittle cross-repo pointers
@@ -66,7 +66,7 @@ abstract theory:
 
 - **Git worktree drift:** Separate worktrees (`roc` vs. `roc-binaries`) diverged in
   `.agents/skills/` and `AGENTS.md`.
-- **Cross-repo pointer fragility:** Sharing skills across distinct repos (`r3bl-base`
+- **Cross-repo pointer fragility:** Sharing skills across distinct repos (private repos
   pointing at `../roc/.agents/skills/` via `.agents/skills.json`) broke when layouts or
   tooling shifted.
 - **Extension scope bloat:** External IDE users installing a task-management extension

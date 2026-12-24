@@ -12,17 +12,6 @@ The `readline_async` implementation currently supports 6 keyboard shortcuts. Thi
 2. Implement 36 missing keyboard shortcuts used in standard shells (bash/zsh)
 3. Achieve feature parity with common readline implementations
 
-## Table of Contents
-
-- [Current State](#current-state)
-- [Problem Statement](#problem-statement)
-- [Proposed Solution](#proposed-solution)
-  - [Part 1: Reorganize Existing Tests](#part-1-reorganize-existing-tests)
-  - [Part 2: Add Master Documentation](#part-2-add-master-documentation)
-  - [Part 3: Implement Missing Shortcuts](#part-3-implement-missing-shortcuts)
-- [Implementation Phases](#implementation-phases)
-- [Acceptance Criteria](#acceptance-criteria)
-
 ---
 
 ## Current State

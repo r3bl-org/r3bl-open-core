@@ -2,170 +2,17 @@
 
 ## Why R3BL?
 
-<img
-src="https://r3bl.com/images/logos/r3bl-tui-with-wordmark.svg"
-height="256px">
+<img src="https://r3bl.com/images/logos/r3bl-tui-with-wordmark.svg" height="256px">
 
 <!-- R3BL TUI library & suite of apps focused on developer productivity -->
 
-<span style="color: #FD2F53; background: linear-gradient(90deg, #FD2F53, #057FF1); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;">R3BL TUI library allows you to create apps to enhance developer productivity.</span>
+<span style="color: #FD2F53; background: linear-gradient(90deg, #FD2F53, #057FF1);
+-webkit-background-clip: text; background-clip: text; -webkit-text-fill-color:
+transparent;">R3BL TUI library allows you to create apps to enhance developer
+productivity.</span>
 
 Please read the main [README.md] of the `r3bl-open-core` monorepo and workspace to get
 a better understanding of the context in which this crate is meant to exist.
-
-## Table of contents
-
-<!-- TOC -->
-- [Modernizing the Terminal: Taking Inspiration From Web and Desktop
-  Apps](#modernizing-the-terminal-taking-inspiration-from-web-and-desktop-apps)
-- [Framework highlights](#framework-highlights)
-- [Full TUI, Partial TUI, and async
-  readline](#full-tui-partial-tui-and-async-readline)
-  - [Partial TUI for simple choice](#partial-tui-for-simple-choice)
-  - [Partial TUI for REPL](#partial-tui-for-repl)
-  - [Full TUI for immersive apps](#full-tui-for-immersive-apps)
-  - [Terminal multiplexer](#terminal-multiplexer)
-  - [Power via composition](#power-via-composition)
-- [Changelog](#changelog)
-- [Learn how these crates are built, provide
-  feedback](#learn-how-these-crates-are-built-provide-feedback)
-- [Getting started: Add `r3bl_tui` to your
-  project](#getting-started-add-r3bl_tui-to-your-project)
-- [Run the demo locally](#run-the-demo-locally)
-  - [Prerequisites](#prerequisites)
-  - [Running examples](#running-examples)
-- [TUI Development Workflow](#tui-development-workflow)
-  - [TUI-Specific Commands](#tui-specific-commands)
-  - [Testing and Development](#testing-and-development)
-    - [`VT-100` ANSI Conformance Testing](#vt-100-ansi-conformance-testing)
-    - [Markdown Parser Conformance Testing](#markdown-parser-conformance-testing)
-    - [Next-Level PTY-Based Integration
-      Testing](#next-level-pty-based-integration-testing)
-  - [Performance Analysis Features](#performance-analysis-features)
-    - [Automated Performance Regression
-      Detection](#automated-performance-regression-detection)
-- [Examples to get you started](#examples-to-get-you-started)
-  - [Video of the demo in action](#video-of-the-demo-in-action)
-- [Type-safe bounds checking](#type-safe-bounds-checking)
-  - [The Problem](#the-problem)
-  - [The Solution](#the-solution)
-  - [Screen vs Storage Coordinates](#screen-vs-storage-coordinates)
-- [Safe Numeric Casting: Widening and
-  Saturating](#safe-numeric-casting-widening-and-saturating)
-- [Canvas vs Viewport Architecture](#canvas-vs-viewport-architecture)
-  - [Canvas Concepts](#canvas-concepts)
-  - [Viewport Concepts](#viewport-concepts)
-  - [Panning / Scrolling and Component
-    Integration](#panning--scrolling-and-component-integration)
-  - [Academic Research on Type Safety at
-    Scale](#academic-research-on-type-safety-at-scale)
-- [Zero-Allocation String Formatting](#zero-allocation-string-formatting)
-  - [The Performance Challenge](#the-performance-challenge)
-  - [The `fast_strings` Solution](#the-fast_strings-solution)
-- [Terminal Restoration: Panic, Drop, and Mutex
-  Poison-Safety](#terminal-restoration-panic-drop-and-mutex-poison-safety)
-  - [Panic vs. Drop handling](#panic-vs-drop-handling)
-  - [Mutex Locking: Fail-Fast vs.
-    Poison-Safe](#mutex-locking-fail-fast-vs-poison-safe)
-  - [Deadlock Prevention: Scoped Access vs. Chain of
-    Custody](#deadlock-prevention-scoped-access-vs-chain-of-custody)
-- [Grapheme support](#grapheme-support)
-  - [The Challenge](#the-challenge)
-  - [The Solution: Three Index Types](#the-solution-three-index-types)
-    - [Visual Example](#visual-example)
-  - [Type-Safe String Handling](#type-safe-string-handling)
-  - [Key Features](#key-features-1)
-  - [Learn More](#learn-more-1)
-- [Layout, rendering, and event handling](#layout-rendering-and-event-handling)
-- [Architecture overview, is message passing, was shared
-  memory](#architecture-overview-is-message-passing-was-shared-memory)
-- [I/O devices for full TUI, choice, and
-  REPL](#io-devices-for-full-tui-choice-and-repl)
-- [Life of an input event for a Full TUI
-  app](#life-of-an-input-event-for-a-full-tui-app)
-- [Life of a signal (aka "out of band
-  event")](#life-of-a-signal-aka-out-of-band-event)
-- [The window](#the-window)
-- [Layout and styling](#layout-and-styling)
-- [Component registry, event routing, focus
-  mgmt](#component-registry-event-routing-focus-mgmt)
-- [Input event specificity](#input-event-specificity)
-- [Rendering and painting](#rendering-and-painting)
-  - [Dual Rendering Paths](#dual-rendering-paths)
-    - [Path 1: Composed Component Pipeline (Complex, Responsive Layouts and Full
-      TUI)](#path-1-composed-component-pipeline-complex-responsive-layouts-and-full-tui)
-    - [Path 2: Direct Interactive Path (Simple CLI,
-      Hybrid/Partial-TUI)](#path-2-direct-interactive-path-simple-cli-hybridpartial-tui)
-  - [Unified ANSI Generation:
-    `PixelCharRenderer`](#unified-ansi-generation-pixelcharrenderer)
-  - [`CliTextInline`: Styled Text Fragments](#clitextinline-styled-text-fragments)
-  - [`OutputDevice`: Thread-Safe Terminal
-    Output](#outputdevice-thread-safe-terminal-output)
-  - [Offscreen buffer](#offscreen-buffer)
-    - [SIMD-Accelerated Memory Layout](#simd-accelerated-memory-layout)
-  - [Complete Rendering Pipeline Architecture (Path 1: Composed Component
-    Pipeline)](#complete-rendering-pipeline-architecture-path-1-composed-component-pipeline)
-  - [Render pipeline (Path 1: Composed Component
-    Pipeline)](#render-pipeline-path-1-composed-component-pipeline)
-  - [First render (Path 1)](#first-render-path-1)
-  - [Subsequent render (Path 1)](#subsequent-render-path-1)
-- [Platform-specific backends](#platform-specific-backends)
-  - [Backend selection](#backend-selection)
-  - [Crossterm backend (cross-platform)](#crossterm-backend-cross-platform)
-  - [`direct_to_ansi` backend (Linux-native)](#direct_to_ansi-backend-linux-native)
-  - [Architecture](#architecture-2)
-- [Resilient Reactor Thread (RRT) pattern](#resilient-reactor-thread-rrt-pattern)
-  - [The problem](#the-problem-1)
-  - [How it works](#how-it-works)
-  - [Key components](#key-components)
-  - [Key benefits](#key-benefits-1)
-- [`VT-100`/ANSI escape sequence handling](#vt-100ansi-escape-sequence-handling)
-  - [Input parsing](#input-parsing)
-  - [Output parsing](#output-parsing)
-  - [In-memory terminal emulation](#in-memory-terminal-emulation)
-  - [Key `VT-100` references](#key-vt-100-references)
-- [Raw mode implementation](#raw-mode-implementation)
-  - [Raw mode vs cooked mode](#raw-mode-vs-cooked-mode)
-  - [Platform implementations](#platform-implementations)
-  - [Usage](#usage)
-  - [Terminal state management](#terminal-state-management)
-- [PTY testing infrastructure](#pty-testing-infrastructure)
-  - [Why PTY testing?](#why-pty-testing)
-  - [Architecture](#architecture-3)
-  - [The `generate_pty_test!` macro](#the-generate_pty_test-macro)
-  - [Controller and controlled functions](#controller-and-controlled-functions)
-  - [When to use each approach](#when-to-use-each-approach)
-  - [Running PTY tests](#running-pty-tests)
-  - [PTY testing examples](#pty-testing-examples)
-- [How does the editor component work?](#how-does-the-editor-component-work)
-  - [Zero-Copy Gap Buffer for High
-    Performance](#zero-copy-gap-buffer-for-high-performance)
-    - [Key Performance Features](#key-performance-features)
-    - [Storage Architecture](#storage-architecture)
-    - [UTF-8 Safety Strategy](#utf-8-safety-strategy)
-    - [Optimization: Append Detection](#optimization-append-detection)
-    - [Learn More](#learn-more-2)
-- [Markdown Parser with R3BL Extensions](#markdown-parser-with-r3bl-extensions)
-  - [Key Features](#key-features-1)
-  - [Architecture and Parser Priority](#architecture-and-parser-priority)
-  - [Integration with Syntax Highlighting](#integration-with-syntax-highlighting)
-  - [Performance Characteristics](#performance-characteristics)
-  - [Learn More](#learn-more-3)
-- [Terminal Multiplexer with `VT-100` ANSI
-  Parsing](#terminal-multiplexer-with-vt-100-ansi-parsing)
-  - [Core Capabilities](#core-capabilities)
-  - [Architecture: The Virtual Terminal
-    Pipeline](#architecture-the-virtual-terminal-pipeline)
-  - [`VT-100` ANSI Parser Implementation](#vt-100-ansi-parser-implementation)
-  - [Usage Example](#usage-example)
-  - [Learn More](#learn-more-4)
-- [Painting the caret](#painting-the-caret)
-- [How do modal dialog boxes work?](#how-do-modal-dialog-boxes-work)
-  - [Two callback functions](#two-callback-functions)
-  - [Async Autocomplete Provider](#async-autocomplete-provider)
-- [Lolcat support](#lolcat-support)
-- [Issues and PRs](#issues-and-prs)
-<!-- /TOC -->
 
 ## Modernizing the Terminal: Taking Inspiration From Web and Desktop Apps
 
@@ -204,14 +51,14 @@ natively embraces multithreaded execution and multi-process orchestration.
   terminal interfaces and execution harnesses for AI/LLM coding agents in pure Rust.
   While popular agent tools are written in [`Node.js`] and [`ink`] (see [origin
   story]), Node-based runtimes struggle with runaway memory consumption, fragile
-  sub-process control, and unstable [`PTY`] session management when orchestrating heavy,
-  long-running tools in sandboxed environments (containers, microVMs, systemd-nspawn
-  machines, etc.). Furthermore, Node-based runtimes struggle with terminal input
-  decoding, frequently dropping modifier keys, mangling keyboard chords, and
-  introducing sluggish [`ESC`] key disambiguation lag. **`r3bl_tui`** provides a
-  rock-solid, pure Rust foundation engineered for native [`PTY`] orchestration,
-  zero-latency [`ANSI`] input decoding, deterministic process lifecycles, flicker-free
-  diff rendering, and minimal resource overhead.
+  sub-process control, and unstable [`PTY`] session management when orchestrating
+  heavy, long-running tools in sandboxed environments (containers, microVMs,
+  systemd-nspawn machines, etc.). Furthermore, Node-based runtimes struggle with
+  terminal input decoding, frequently dropping modifier keys, mangling keyboard
+  chords, and introducing sluggish [`ESC`] key disambiguation lag. **`r3bl_tui`**
+  provides a rock-solid, pure Rust foundation engineered for native [`PTY`]
+  orchestration, zero-latency [`ANSI`] input decoding, deterministic process
+  lifecycles, flicker-free diff rendering, and minimal resource overhead.
 
 - ☁️ **DevOps & Cloud Workflows**: Administering modern cloud infrastructure shouldn't
   feel like using stone-age tools to build a satellite. Juggling remote VMs,
@@ -239,9 +86,10 @@ ground up in pure Rust:
    non-blocking, allowing background tasks and spinners to print concurrently without
    pausing line editing or blocking your main thread.
 
-2. 📑 **Inline / Partial TUI ([`try_choose()`])**: Single-shot interactive multi-select
-   dialogs that enter raw mode and render inline in terminal scrollback without taking
-   over the screen or disrupting the back buffer (similar to `fzf` in spirit).
+2. 📑 **Inline / Partial TUI ([`try_choose()`])**: Single-shot interactive
+   multi-select dialogs that enter raw mode and render inline in terminal scrollback
+   without taking over the screen or disrupting the back buffer (similar to `fzf` in
+   spirit).
 
 3. 🖥️ **Full-Screen TUI**: Complete raw mode with alternate screen support, fully
    async and panic-safe terminal restoration. Build [React] and [Elm] inspired apps
@@ -250,10 +98,10 @@ ground up in pure Rust:
    asynchronous autocomplete, and a full-featured Markdown editor component with
    custom parser, custom syntax highlighter, and fast zero-copy gap buffer.
 
-4. 🔀 **Terminal Multiplexing & [`PTY`]**: In-memory virtual terminals, virtual terminal
-   tabs, deterministic process orchestration, and multiplexing primitives (build your
-   own [`tmux`] or sandboxed AI/LLM coding agent execution harness) featuring 2D
-   horizontal viewport panning and decoupled throughput.
+4. 🔀 **Terminal Multiplexing & [`PTY`]**: In-memory virtual terminals, virtual
+   terminal tabs, deterministic process orchestration, and multiplexing primitives
+   (build your own [`tmux`] or sandboxed AI/LLM coding agent execution harness)
+   featuring 2D horizontal viewport panning and decoupled throughput.
 
 **Power via Composition**: Designed to be [loosely coupled and strongly coherent], you
 can pick and choose only what you need or compose them seamlessly within a single
@@ -267,21 +115,26 @@ application state without process restarts.
 ### Automated Headless Testing & Benchmarking
 
 The entire framework across all 4 pillars is testable across Linux, macOS, and
-Windows. Powered by our own [`PTY`] pillar, real production code runs headlessly in an
-isolated virtual terminal environment, enabling end-to-end testing of interactive apps
-without requiring human interaction:
+Windows. Powered by our own [`PTY`] pillar, real production code (not mocks) runs
+headlessly in an isolated virtual terminal environment, enabling end-to-end testing of
+interactive apps without requiring human interaction (see
+[`why-good-docs-and-tests-matter.md`]). These test harnesses are part of `r3bl_tui`'s
+public API so you can use them in your own tests, and the workspace runs **thousands
+of unit and integration tests** alongside **hundreds of compiled doctests**:
 
-- **[`PTY`] Automated Interactive Testing**: Enables end-to-end testing of interactive
-  apps via headless [`PTY`] subprocess orchestration with the [`generate_pty_test!`]
-  macro. Automate key sequences, window resizing, and screen output verification in
-  completely isolated child processes without someone having to sit and manually type
-  at a keyboard.
+- **[`PTY`] & Subprocess Automated Interactive Testing**: Enables end-to-end testing
+  of interactive apps via headless [`PTY`] and isolated subprocess orchestration with
+  [`generate_pty_test!`], [`generate_isolated_process_test!`], and
+  [`HermeticExecContext`]. Automate key sequences, window resizing, temp environments,
+  and screen output verification in completely isolated child processes without
+  someone having to sit and manually type at a keyboard.
 - **Visual UI Snapshot Testing**: Everything renders to an offscreen buffer
   ([`OfsBuf`]), providing built-in visual snapshot testing. Easily diff and assert the
   actual rendered terminal screen state headlessly generated in a real [`PTY`]
-  environment.H
-- **Sans-IO In-Memory Terminal**: Pure functional [`VT-100`] parser verifies virtual
-  terminal screen state buffers directly in RAM with zero OS syscalls.
+  environment.
+- **Sans-IO In-Memory Terminal**: Pure functional [`VT-100`] parser ([`OfsBufVT100`])
+  verifies virtual terminal screen state buffers directly in RAM with zero OS
+  syscalls.
 - **Decoupled I/O Devices**: [`InputDevice`] and [`OutputDevice`] abstract terminal
   I/O away from physical [`stdin`] and [`stdout`], allowing input events and output
   streams to be driven and inspected directly in tests without taking over your
@@ -294,6 +147,34 @@ without requiring human interaction:
   - **Flamegraph Profiling**: Automated flamegraph profiling infrastructure to
     establish performance baselines and eliminate CPU hotspots before code reaches
     production.
+
+### Documentation as a Core Feature
+
+We write thorough documentation primarily because it makes the code itself better (see
+[`why-good-docs-and-tests-matter.md`]):
+
+- Remove accidental complexity:
+  - Explaining how code works to someone who doesn't know it uses a different part of
+    the mind than writing it.
+  - That process exposes accidental complexity, design gaps, and edge cases that
+    coding and tests alone miss.
+- Friction and constraints are good for creativity and design:
+  - We use [`ASCII`] diagrams exclusively ([`docs/boxes.md`]) because they are hard to
+    draw.
+  - That constraint forces us to prune accidental complexity and simplify the design
+    and code so they fit in clear diagrams.
+- Built for ALL humans (not just some humans):
+  - Not everyone had the same educational opportunities or speaks English as a first
+    language.
+  - Rather than putting the burden on the reader, we explain technical terms and OS
+    constructs directly and link to references ([Pedagogical Links for Inclusivity] in
+    our [write-documentation skill]).
+- Docs That Stay in Sync With Code:
+  - Hundreds of compiled doctests keep examples accurate, `--document-private-items`
+    checks public and internal links at compile time, `cargo-rustdoc-fmt` formats
+    rustdoc tables and links, and `lychee` checks external URLs.
+  - We link to types, fields, methods, and symbols in the code itself, so they never
+    go stale.
 
 ### Engineered for Production Performance, Robustness, Correctness and Reliability
 
@@ -743,8 +624,8 @@ fish run.fish examples
 
 #### [`VT-100`] [`ANSI`] Conformance Testing
 
-The TUI library includes comprehensive [`VT-100`]/[`ANSI`] escape sequence conformance tests
-that validate the terminal emulation pipeline:
+The TUI library includes comprehensive [`VT-100`]/[`ANSI`] escape sequence conformance
+tests that validate the terminal emulation pipeline:
 
 ```bash
 # Run all VT-100 ANSI conformance tests
@@ -761,13 +642,13 @@ cargo test test_sgr_and_character_sets   # text styling & colors
   [`SgrCode`] builders instead of hardcoded escape strings
 - **Real-world scenarios**: Tests realistic terminal applications (vim, emacs, tmux)
   with authentic 80x25 terminal dimensions
-- **[`VT-100` spec] compliance**: Comprehensive coverage of [`ANSI`] escape sequences with
-  proper bounds checking and edge case handling
+- **[`VT-100` spec] compliance**: Comprehensive coverage of [`ANSI`] escape sequences
+  with proper bounds checking and edge case handling
 - **Conformance data modules**: Organized sequence patterns for different terminal
   applications and use cases
 
-The conformance tests ensure the [`ANSI`] parser correctly processes sequences from real
-terminal applications and maintains compatibility with [`VT-100` spec].
+The conformance tests ensure the [`ANSI`] parser correctly processes sequences from
+real terminal applications and maintains compatibility with [`VT-100` spec].
 
 #### Markdown Parser Conformance Testing
 
@@ -1238,8 +1119,8 @@ Viewport space ([`VPPos`], [`VPCaret`], [`VPCol`], [`VPRow`], [`VPWidth`]) using
 Rust type system prevents accidental mixing of Canvas and Viewport coordinates at
 compile time.
 
-For comprehensive details, design patterns, [`ASCII`] visual diagrams, and code examples,
-see the detailed [`bounds_check`] and [`canvas`] module documentation.
+For comprehensive details, design patterns, [`ASCII`] visual diagrams, and code
+examples, see the detailed [`bounds_check`] and [`canvas`] module documentation.
 
 ### Academic Research on Type Safety at Scale
 
@@ -1275,8 +1156,8 @@ module documentation ([academic research on type safety at scale]).
 ## Zero-Allocation String Formatting
 
 When rendering terminal UIs, especially at high frame rates or when parsing
-high-volume [`VT-100`] [`PTY`] output, generating strings and formatting [`ANSI`] escape
-sequences can quickly become a performance bottleneck due to excessive heap
+high-volume [`VT-100`] [`PTY`] output, generating strings and formatting [`ANSI`]
+escape sequences can quickly become a performance bottleneck due to excessive heap
 allocations and the overhead of the [`std::fmt::Formatter`] state machine.
 
 ### The Performance Challenge
@@ -1574,8 +1455,7 @@ For comprehensive documentation including:
 - Performance optimization details (memory latency considerations)
 - Complete API reference for [`GCStringOwned`]
 
-See the extensive and detailed [`graphemes` module
-documentation] documentation.
+See the extensive and detailed [`graphemes` module documentation] documentation.
 
 ## Layout, rendering, and event handling
 
@@ -1640,10 +1520,10 @@ The current render pipeline flow is:
 
 Versions of this crate <= `0.3.10` used shared memory to communicate between the
 background threads and the main thread. This was done using the async `Arc<RwLock<T>>`
-from [`tokio`]. The state storage, mutation, subscription (on change handlers) were all
-managed by the [`r3bl_redux`] crate. The use of the Redux pattern, inspired by React,
-brought with it a lot of overhead both mentally and in terms of performance (since
-state changes needed to be cloned every time a change was made, and `memcpy` or
+from [`tokio`]. The state storage, mutation, subscription (on change handlers) were
+all managed by the [`r3bl_redux`] crate. The use of the Redux pattern, inspired by
+React, brought with it a lot of overhead both mentally and in terms of performance
+(since state changes needed to be cloned every time a change was made, and `memcpy` or
 `clone` is expensive).
 
 Versions > `0.3.10` use message passing to communicate between the background threads
@@ -1906,9 +1786,10 @@ use cases and complexity levels:
 
 - **Use Case**: Simple interactive prompts, CLI tools with basic interaction,
   partial-TUI
-- **Example**: Readline input, interactive selection menus ([`try_choose()`]), form inputs
-- **Pipeline**: [`CliTextInline`] → [`PixelChar`] array → [`PixelCharRenderer`] → [`ANSI`]
-  bytes → Terminal
+- **Example**: Readline input, interactive selection menus ([`try_choose()`]), form
+  inputs
+- **Pipeline**: [`CliTextInline`] → [`PixelChar`] array → [`PixelCharRenderer`] →
+  [`ANSI`] bytes → Terminal
 - **Benefits**:
   - **Simple, straightforward architecture** - easy to understand and maintain
   - **Minimal setup cost** - no buffer allocation or diff machinery
@@ -1924,8 +1805,8 @@ both paths:
 - **Input**: [`PixelChar`] (array of styled characters).
 - **Output**: Raw [`ANSI`] escape sequence bytes.
 - **Features**:
-  - Smart style diffing (~30% output reduction by only emitting [`ANSI`] codes when styles
-    change).
+  - Smart style diffing (~30% output reduction by only emitting [`ANSI`] codes when
+    styles change).
   - Proper handling of [`Unicode`]/emoji width.
   - Used by both composed and direct rendering paths.
 
@@ -1946,8 +1827,8 @@ global modes:
   raw mode calls to [`terminal_raw_mode`] and writes [`ANSI`] mode-setting bytes
   directly.
 - **Panic-Safety**: Global setups like `enter_raw_mode` and alternate screen are
-  wrapped in [RAII] guards (e.g., [`RawModeGuard`] and [`FullScreenTuiModeGuard`])
-  to ensure the terminal state is always correctly restored upon exit or panic.
+  wrapped in [RAII] guards (e.g., [`RawModeGuard`] and [`FullScreenTuiModeGuard`]) to
+  ensure the terminal state is always correctly restored upon exit or panic.
 
 ### [`CliTextInline`]: Styled Text Fragments
 
@@ -2227,8 +2108,8 @@ The [`paint`] module contains the [`paint()`] function, which is the entry point
 all rendering in the composed component pipeline (Path 1). Once the first render
 occurs, the [`OfsBuf`] that is generated is saved to [`GlobalData`]. The following
 table shows the various tasks that have to be performed in order to render to an
-[`OfsBuf`]. There is a different code path that is taken for [`ANSI`] text and plain text
-(which includes [`TuiStyledText`] which is just plain text with a color). Syntax
+[`OfsBuf`]. There is a different code path that is taken for [`ANSI`] text and plain
+text (which includes [`TuiStyledText`] which is just plain text with a color). Syntax
 highlighted text is also just [`TuiStyledText`].
 
 | [`UTF-8`] | Task                                                                                           |
@@ -2300,8 +2181,8 @@ terminal libraries. It provides:
 ### Terminal Input Capabilities: Legacy [`VT-100`] vs. [`Kitty`] Keyboard Protocol
 
 In terminal applications, input handling is inherently split between traditional
-legacy [`VT-100`] conventions (which date back to 1978 and lack distinction for many key
-combinations) and modern enhanced protocols like the [Kitty Keyboard Protocol].
+legacy [`VT-100`] conventions (which date back to 1978 and lack distinction for many
+key combinations) and modern enhanced protocols like the [Kitty Keyboard Protocol].
 
 #### Sans-IO Protocol Architecture
 
@@ -2311,42 +2192,98 @@ Crucially, input parsing in `r3bl_tui` follows a **Sans-IO architecture**:
   representations ([`VT100InputEventIR`]) with zero knowledge of threads, file
   descriptors, or operating system I/O syscalls.
 - The I/O layer ([`direct_to_ansi`]) uses an asynchronous [`mio`] poller thread to
-  read from non-blocking [`stdin`], buffering bytes into [`ChunkFramer`]
-  before passing them to the Sans-IO parser.
+  read from non-blocking [`stdin`], buffering bytes into [`ChunkFramer`] before
+  passing them to the Sans-IO parser.
 - This decoupling means [`vt_100_terminal_input_parser`] is fully reusable across
   multiple consumers, including [`pty_mux`] multiplexer sessions, headless test
   harnesses, session replay tools, and future platform backends.
 
 #### Capability Matrix
 
-The following matrix establishes the ground truth for input handling capabilities
-across both modes in `r3bl_tui`:
+The following list establishes the ground truth for input handling capabilities across
+Legacy [`VT-100`] / [`xterm`] (default) and the [`Kitty`] Keyboard Protocol (`CSI u`)
+in `r3bl_tui`:
 
-| Keystroke / Protocol Event                            | Legacy [`VT-100`] / [`xterm`] (Default)         | [`Kitty`] Keyboard Protocol (`CSI u`)        | Technical Reason & Ambiguity                                                            |
-| :---------------------------------------------------- | :---------------------------------------------- | :------------------------------------------- | :-------------------------------------------------------------------------------------- |
-| **Standard Characters (`a-z`, `0-9`, [`UTF-8`])**     | Yes: Supported ([`UTF-8`] bytes)                | Yes: Supported ([`UTF-8`] bytes)             | Unambiguous in both modes.                                                              |
-| **Basic Control Keys (`Ctrl+A` .. `Ctrl+Z`)**         | Yes: Supported (`0x01` .. `0x1A`)               | Yes: Supported                               | Standard [`ASCII`] control characters.                                                  |
-| **Enter / Return**                                    | Yes: Supported (`\r`, `0x0D`)                   | Yes: Supported (`\r` or `CSI 13 u`)          | Standard carriage return.                                                               |
-| **`Shift + Enter`**                                   | No:  **Collides with Enter** (`\r`)             | Yes: **Supported** (`ESC [ 13 ; 2 u`)        | Legacy terminals send identical `0x0D` for both.                                        |
-| **Tab**                                               | Yes: Supported (`\t`, `0x09`)                   | Yes: Supported (`\t` or `CSI 9 u`)           | Standard horizontal tab.                                                                |
-| **`Shift + Tab` (`BackTab`)**                         | Yes: Supported (`ESC [ Z`)                      | Yes: Supported (`ESC [ 9 ; 2 u`)             | Legacy terminals have standard `CSI Z`.                                                 |
-| **`Ctrl + Tab`**                                      | No:  **Collides with Tab** (`\t`)               | Yes: **Supported** (`ESC [ 9 ; 5 u`)         | Legacy terminals send identical `0x09` for both.                                        |
-| **Distinct `Ctrl+I` vs. `Tab`**                       | No:  **Indistinguishable** (`0x09`)             | Yes: **Supported** (distinct codepoints)     | [`ASCII`] `Ctrl+I` is literally `0x09` (`Tab`).                                         |
-| **Distinct `Ctrl+M` vs. `Enter`**                     | No:  **Indistinguishable** (`0x0D`)             | Yes: **Supported** (distinct codepoints)     | [`ASCII`] `Ctrl+M` is literally `0x0D` (`Enter`).                                       |
-| **Standalone `Escape` Key**                           | Yes: Supported (0ms latency)                    | Yes: Supported (`ESC [ 27 u`)                | Legacy uses `MaybeMore::KernelDrained`; [`Kitty`] is unambiguous.                       |
-| **Navigation Keys (Arrows, Home, End, PageUp/Dn)**    | Yes: Supported ([`CSI`] / `SS3`)                | Yes: Supported ([`CSI`] / `CSI u`)           | Standard [`xterm`] / VT220 sequences.                                                   |
-| **Modified Navigation (`Shift+Home`, `Ctrl+Up`)**     | Yes: Supported (`ESC [ 1 ; <m> <final>`)        | Yes: Supported                               | Standard [`xterm`] parameter encoding.                                                  |
-| **Function Keys (`F1` .. `F12`)**                     | Yes: Supported (VT220 `~` / `SS3`)              | Yes: Supported                               | Standard escape encodings.                                                              |
-| **`Alt + Key` (Letters & Digits)**                    | Yes: Supported (`ESC <char>`)                   | Yes: Supported (`ESC [ <codepoint> ; 3 u`)   | Legacy prefixes with `0x1B`.                                                            |
-| **`Alt + ]` ([`OSC`] Prefix Collision)**              | Yes: **Solved in Step 8** (`scan_osc_sequence`) | Yes: **Supported** (`ESC [ 93 ; 3 u`)        | Step 8 rejects non-digits / uses `MaybeMore::KernelDrained`.                            |
-| **`Alt + [` ([`CSI`] Prefix Collision)**              | No:  **Unresolvable in Legacy**                 | Yes: **Solved in Step 9** (`ESC [ 91 ; 3 u`) | Legacy `Alt+[` is byte-for-byte identical to [`CSI`] (`\x1b[`).                         |
-| **Terminal [`OSC`] Query Replies (Theme, Clipboard)** | Yes: **Solved in Step 8** (Framed & Absorbed)   | Yes: Supported (Framed & Absorbed)           | Step 8 frames with `scan_osc_sequence`, prevents text leakage (Linux `direct_to_ansi`). |
-| **[`OSC`] 52 Clipboard Copy (SSH & Headless)**        | Yes: **Solved in Step 10** (`Osc52Clipboard`)   | Yes: Supported (`OscSequence::ClipboardSet`) | Cross-platform fallback when local display server unavailable.                          |
-| **Key Release & Repeat Events**                       | No: Unsupported by [`VT-100`]                   | Yes: Supported (via [`Kitty`] Flag 2)        | Legacy terminals only report key press down events.                                     |
+- **Standard Characters (`a-z`, `0-9`, [`UTF-8`])**:
+  - Legacy: Yes: Supported ([`UTF-8`] bytes).
+  - [`Kitty`]: Yes: Supported ([`UTF-8`] bytes).
+  - Reason: Unambiguous in both modes.
+- **Basic Control Keys (`Ctrl+A` .. `Ctrl+Z`)**:
+  - Legacy: Yes: Supported (`0x01` .. `0x1A`).
+  - [`Kitty`]: Yes: Supported.
+  - Reason: Standard [`ASCII`] control characters.
+- **Enter / Return**:
+  - Legacy: Yes: Supported (`\r`, `0x0D`).
+  - [`Kitty`]: Yes: Supported (`\r` or `CSI 13 u`).
+  - Reason: Standard carriage return.
+- **`Shift + Enter`**:
+  - Legacy: No: **Collides with Enter** (`\r`).
+  - [`Kitty`]: Yes: **Supported** (`ESC [ 13 ; 2 u`).
+  - Reason: Legacy terminals send identical `0x0D` for both.
+- **Tab**:
+  - Legacy: Yes: Supported (`\t`, `0x09`).
+  - [`Kitty`]: Yes: Supported (`\t` or `CSI 9 u`).
+  - Reason: Standard horizontal tab.
+- **`Shift + Tab` (`BackTab`)**:
+  - Legacy: Yes: Supported (`ESC [ Z`).
+  - [`Kitty`]: Yes: Supported (`ESC [ 9 ; 2 u`).
+  - Reason: Legacy terminals have standard `CSI Z`.
+- **`Ctrl + Tab`**:
+  - Legacy: No: **Collides with Tab** (`\t`).
+  - [`Kitty`]: Yes: **Supported** (`ESC [ 9 ; 5 u`).
+  - Reason: Legacy terminals send identical `0x09` for both.
+- **Distinct `Ctrl+I` vs. `Tab`**:
+  - Legacy: No: **Indistinguishable** (`0x09`).
+  - [`Kitty`]: Yes: **Supported** (distinct codepoints).
+  - Reason: [`ASCII`] `Ctrl+I` is literally `0x09` (`Tab`).
+- **Distinct `Ctrl+M` vs. `Enter`**:
+  - Legacy: No: **Indistinguishable** (`0x0D`).
+  - [`Kitty`]: Yes: **Supported** (distinct codepoints).
+  - Reason: [`ASCII`] `Ctrl+M` is literally `0x0D` (`Enter`).
+- **Standalone `Escape` Key**:
+  - Legacy: Yes: Supported (0ms latency).
+  - [`Kitty`]: Yes: Supported (`ESC [ 27 u`).
+  - Reason: Legacy uses `MaybeMore::KernelDrained`; [`Kitty`] is unambiguous.
+- **Navigation Keys (Arrows, Home, End, PageUp/Dn)**:
+  - Legacy: Yes: Supported ([`CSI`] / `SS3`).
+  - [`Kitty`]: Yes: Supported ([`CSI`] / `CSI u`).
+  - Reason: Standard [`xterm`] / VT220 sequences.
+- **Modified Navigation (`Shift+Home`, `Ctrl+Up`)**:
+  - Legacy: Yes: Supported (`ESC [ 1 ; <m> <final>`).
+  - [`Kitty`]: Yes: Supported.
+  - Reason: Standard [`xterm`] parameter encoding.
+- **Function Keys (`F1` .. `F12`)**:
+  - Legacy: Yes: Supported (VT220 `~` / `SS3`).
+  - [`Kitty`]: Yes: Supported.
+  - Reason: Standard escape encodings.
+- **`Alt + Key` (Letters & Digits)**:
+  - Legacy: Yes: Supported (`ESC <char>`).
+  - [`Kitty`]: Yes: Supported (`ESC [ <codepoint> ; 3 u`).
+  - Reason: Legacy prefixes with `0x1B`.
+- **`Alt + ]` ([`OSC`] Prefix Collision)**:
+  - Legacy: Yes: **Solved in Step 8** ([`OscScanResult::scan()`][osc-scan]).
+  - [`Kitty`]: Yes: **Supported** (`ESC [ 93 ; 3 u`).
+  - Reason: Step 8 rejects non-digits / uses `MaybeMore::KernelDrained`.
+- **`Alt + [` ([`CSI`] Prefix Collision)**:
+  - Legacy: No: **Unresolvable in Legacy**.
+  - [`Kitty`]: Yes: **Solved in Step 9** (`ESC [ 91 ; 3 u`).
+  - Reason: Legacy `Alt+[` is byte-for-byte identical to [`CSI`] (`\x1b[`).
+- **Terminal [`OSC`] Query Replies (Theme, Clipboard)**:
+  - Legacy: Yes: **Solved in Step 8** (Framed & Absorbed).
+  - [`Kitty`]: Yes: Supported (Framed & Absorbed).
+  - Reason: Step 8 frames with [`OscScanResult::scan()`][osc-scan], prevents text
+    leakage (Linux `direct_to_ansi`).
+- **[`OSC`] 52 Clipboard Copy (SSH & Headless)**:
+  - Legacy: Yes: **Solved in Step 10** (`Osc52Clipboard`).
+  - [`Kitty`]: Yes: Supported (`OscSequence::ClipboardSet`).
+  - Reason: Cross-platform fallback when local display server unavailable.
+- **Key Release & Repeat Events**:
+  - Legacy: No: Unsupported by [`VT-100`].
+  - [`Kitty`]: Yes: Supported (via [`Kitty`] Flag 2).
+  - Reason: Legacy terminals only report key press down events.
 
 For deeper protocol architecture and parser implementation, see the
 [`vt_100_terminal_input_parser`] module.
-
 
 ### Architecture
 
@@ -2441,8 +2378,9 @@ support, and implementation examples, see [`resilient_reactor_thread`].
 
 ## [`VT-100`]/[`ANSI`] escape sequence handling
 
-The TUI engine includes comprehensive [`VT-100`]/[`ANSI`] escape sequence parsing for both
-terminal input (keyboard, mouse events) and terminal output ([`PTY`] child processes).
+The TUI engine includes comprehensive [`VT-100`]/[`ANSI`] escape sequence parsing for
+both terminal input (keyboard, mouse events) and terminal output ([`PTY`] child
+processes).
 
 ### Input parsing
 
@@ -2475,8 +2413,8 @@ I/O operations, making it easy to test and reuse across different backends.
 
 ### Output parsing
 
-The [`vt_100_pty_output_parser`] module processes [`ANSI`] sequences from [`PTY`] child
-processes (like `bash`, `vim`, etc.) and updates the terminal display state:
+The [`vt_100_pty_output_parser`] module processes [`ANSI`] sequences from [`PTY`]
+child processes (like `bash`, `vim`, etc.) and updates the terminal display state:
 
 ```
 pty_mux (receives child process output)
@@ -2498,8 +2436,8 @@ compatible program running in a [`PTY`].
 ### In-memory terminal emulation
 
 [`OfsBuf`] can function as a **standalone in-memory terminal emulator**. By calling
-[`OfsBufVT100::apply_ansi_bytes()`], you can feed raw [`VT-100`] [`ANSI`] escape sequences
-directly into the buffer — no real terminal or [`PTY`] required:
+[`OfsBufVT100::apply_ansi_bytes()`], you can feed raw [`VT-100`] [`ANSI`] escape
+sequences directly into the buffer — no real terminal or [`PTY`] required:
 
 <!-- It is ok to use ignore here - demonstrates API usage with types not importable
 in doctests -->
@@ -2529,9 +2467,9 @@ buffer.apply_ansi_bytes(b"\x1b[31mRed text\x1b[0m Normal text");
 
 The [`backend_compat_tests`] use in-memory terminal emulation to verify that
 [`crossterm`] and [`direct_to_ansi`] backends produce identical output. Tests spawn
-controlled processes in real PTYs, capture their [`ANSI`] output, apply it to [`OfsBuf`]s,
-and compare the resulting screen state — all without needing to visually inspect
-terminal output.
+controlled processes in real PTYs, capture their [`ANSI`] output, apply it to
+[`OfsBuf`]s, and compare the resulting screen state — all without needing to visually
+inspect terminal output.
 
 This is the same mechanism that powers [`PTYMux`] — each managed process gets its own
 [`OfsBuf`] that continuously receives and renders [`ANSI`] output, enabling instant
@@ -2730,8 +2668,8 @@ cargo test -p r3bl_tui test_pty_keyboard_modifiers -- --nocapture
 cargo test -p r3bl_tui integration_tests -- --nocapture
 ```
 
-**Note**: [`PTY`] tests run with `--nocapture` to see debug output from both controller
-and controlled processes.
+**Note**: [`PTY`] tests run with `--nocapture` to see debug output from both
+controller and controlled processes.
 
 ### [`PTY`] testing examples
 
@@ -2794,7 +2732,8 @@ without allocation or copying:
 - [`ZeroCopyGapBuffer::get_line_content()`]: **0.37 ns** (direct pointer return).
 - Perfect for markdown parsing and text rendering hot paths.
 
-**Efficient [`Unicode`] handling**: All text operations are [`grapheme`]-cluster aware:
+**Efficient [`Unicode`] handling**: All text operations are [`grapheme`]-cluster
+aware:
 - Handles emojis, combining characters, and complex scripts correctly.
 - Insert operations: **88-408 ns** depending on content complexity.
 - Delete operations: **128-559 ns** for various deletion scenarios.
@@ -2981,8 +2920,8 @@ as a complete virtual terminal, enabling:
 
 #### [`VT-100`] [`ANSI`] Parser Implementation
 
-The parser provides comprehensive [`VT-100`] compliance using the [`vte`] crate (same as
-[`Alacritty`]):
+The parser provides comprehensive [`VT-100`] compliance using the [`vte`] crate (same
+as [`Alacritty`]):
 
 **Supported sequences**:
 - **[`CSI`] sequences**: Cursor movement, text styling, scrolling, device control
@@ -3167,11 +3106,10 @@ lolcat.next_color();
 
 This [`crate::Lolcat`] that is returned by `build()` is safe to re-use.
 - The colors it cycles through are "stable" meaning that once constructed via the
-  [builder] (which sets the speed, seed, and delta that
-  determine where the color wheel starts when it is used). For eg, when used in a
-  dialog box component that re-uses the instance, repeated calls to the `render()`
-  function of this component will produce the same generated colors over and over
-  again.
+  [builder] (which sets the speed, seed, and delta that determine where the color
+  wheel starts when it is used). For eg, when used in a dialog box component that
+  re-uses the instance, repeated calls to the `render()` function of this component
+  will produce the same generated colors over and over again.
 - If you want to change where the color wheel "begins", you have to change the speed,
   seed, and delta of this [`crate::Lolcat`] instance.
 
@@ -3181,9 +3119,6 @@ Please report any issues to the [issue tracker]. And if you have any feature req
 feel free to add them there too 👍.
 
 <!-- Type references for documentation links -->
-
-[`graphemes` module
-documentation]: mod@crate::core::graphemes
 
 [`&str`]: prim@str
 [`.as_u16_narrowing()`]: crate::NarrowingCastToU16::as_u16_narrowing
@@ -3201,7 +3136,8 @@ documentation]: mod@crate::core::graphemes
 [`ByteIndex`]: crate::ByteIndex
 [`ByteLength`]: crate::ByteLength
 [`canvas`]: mod@crate::core::coordinates::canvas
-[`CanvasCameraExt::pan_to_keep_coord_in_view`]: crate::CanvasCameraExt::pan_to_keep_coord_in_view
+[`CanvasCameraExt::pan_to_keep_coord_in_view`]:
+    crate::CanvasCameraExt::pan_to_keep_coord_in_view
 [`CBoundingBox`]: crate::CBoundingBox
 [`CCaret::to_viewport_caret`]: crate::CCaret::to_viewport_caret
 [`CCaret`]: crate::CCaret
@@ -3226,25 +3162,32 @@ documentation]: mod@crate::core::graphemes
 [`Deref`]: std::ops::Deref
 [`direct_to_ansi`]: crate::direct_to_ansi
 [`DirectToAnsiInputDevice`]: crate::DirectToAnsiInputDevice
+[`docs/boxes.md`]: https://github.com/r3bl-org/r3bl-open-core/blob/main/docs/boxes.md
 [`EditorBuffer`]: crate::EditorBuffer
 [`EditorEngine::apply_event()`]: crate::apply_event
 [`EditorEngine::render_engine()`]: crate::render_engine
 [`EditorEngine`]: crate::EditorEngine
 [`epoll`]: https://manpages.debian.org/epoll.7
 [`ESC`]: crate::EscSequence
-[`fast_strings`]: mod@crate::core::common::fast_strings#string-allocation-performance-strategy
+[`fast_strings`]:
+    mod@crate::core::common::fast_strings#string-allocation-performance-strategy
 [`FastStringify`]: crate::FastStringify
 [`Flat1DSimd`]: crate::core::Flat1DSimd
 [`Flat2DArray`]: crate::Flat2DArray
 [`format_no_alloc`]: macro@crate::format_no_alloc
 [`FullScreenTuiModeGuard`]: crate::FullScreenTuiModeGuard
-[`generate_impl_display_for_fast_stringify!`]: macro@crate::generate_impl_display_for_fast_stringify
+[`generate_impl_display_for_fast_stringify!`]:
+    macro@crate::generate_impl_display_for_fast_stringify
+[`generate_isolated_process_test!`]: macro@crate::generate_isolated_process_test
 [`generate_pty_test!`]: crate::generate_pty_test
 [`get_row_with_scrollback`]: crate::tui::GrowableBuffer::get_row_with_scrollback
 [`grapheme`]: https://unicode.org/reports/tr29/
+[`graphemes` module documentation]: mod@crate::core::graphemes
 [`GrowableBuffer`]: crate::GrowableBuffer
+[`HermeticExecContext`]: crate::HermeticExecContext
 [`ink`]: https://developerlife.com/2021/11/25/ink-v3-advanced-ui-components/
-[`input_parser_integration_tests`]: mod@crate::vt_100_terminal_input_parser::vt_100_parser_integration_tests
+[`input_parser_integration_tests`]:
+    mod@crate::vt_100_terminal_input_parser::vt_100_parser_integration_tests
 [`InputEvent::TerminalColorReport`]: crate::InputEvent::TerminalColorReport
 [`io_uring`]: https://manpages.debian.org/io_uring.7
 [`Kitty`]: https://sw.kovidgoyal.net/kitty/
@@ -3268,7 +3211,8 @@ documentation]: mod@crate::core::graphemes
 [`OfsBufVT100`]: crate::core::ansi::OfsBufVT100
 [`OSC 52`]: crate::core::ansi::osc::OscSequence::ClipboardSet
 [`OSC`]: crate::core::ansi::osc::OscSequence
-[`OscSender::try_send_color_query`]: crate::core::ansi::osc::OscSender::try_send_color_query
+[`OscSender::try_send_color_query`]:
+    crate::core::ansi::osc::OscSender::try_send_color_query
 [`OscSender`]: crate::core::ansi::osc::OscSender
 [`OscSequence`]: crate::core::ansi::osc::OscSequence
 [`output_device.enter_raw_mode()`]: crate::OutputDevice::enter_raw_mode
@@ -3279,7 +3223,8 @@ documentation]: mod@crate::core::graphemes
 [`paint()`]: fn@crate::paint
 [`paint_impl`]: mod@crate::terminal_lib_backends::ofs_buf::paint_impl
 [`paint`]: mod@crate::paint
-[`pty_mux_example`]: https://github.com/r3bl-org/r3bl-open-core/tree/main/tui/examples/pty_mux_example.rs
+[`pty_mux_example`]:
+    https://github.com/r3bl-org/r3bl-open-core/tree/main/tui/examples/pty_mux_example.rs
 [`pty_mux` module documentation]: mod@crate::core::pty::pty_mux
 [`pty_mux`]: mod@crate::core::pty::pty_mux
 [`pty_pair`]: field@PtyTestContext::pty_pair
@@ -3298,7 +3243,8 @@ documentation]: mod@crate::core::graphemes
 [`RangeBoundsResult`]: crate::RangeBoundsResult
 [`ratatui`]: https://ratatui.rs/
 [`raw_mode_core.rs`]: crate::RawModeGuard
-[`raw_mode_integration_tests`]: mod@crate::terminal_raw_mode::raw_mode_integration_tests
+[`raw_mode_integration_tests`]:
+    mod@crate::terminal_raw_mode::raw_mode_integration_tests
 [`raw_mode_unix`]: crate::terminal_raw_mode::raw_mode_unix
 [`RawModeGuard::drop()`]: crate::RawModeGuard::drop
 [`RawModeGuard`]: crate::RawModeGuard
@@ -3309,7 +3255,8 @@ documentation]: mod@crate::core::graphemes
 [`readline_async`]: crate::readline_async::ReadlineAsyncContext::try_new
 [`Readline`]: crate::Readline
 [`readline`]: https://manpages.debian.org/readline.3
-[`ReadlineAsyncContext::try_new()`]: crate::readline_async::ReadlineAsyncContext::try_new
+[`ReadlineAsyncContext::try_new()`]:
+    crate::readline_async::ReadlineAsyncContext::try_new
 [`render_engine()`]: crate::render_engine
 [`RenderOpCommon`]: crate::tui::RenderOpCommon
 [`RenderOpIRVec`]: crate::tui::RenderOpIRVec
@@ -3335,7 +3282,8 @@ documentation]: mod@crate::core::graphemes
 [`SegIndex`]: crate::SegIndex
 [`SegLength`]: crate::SegLength
 [`SGR`]: crate::SgrCode
-[`Shift+Enter`]: https://docs.anthropic.com/en/docs/agents-and-tools/claude-code/overview#terminal-setup
+[`Shift+Enter`]:
+    https://docs.anthropic.com/en/docs/agents-and-tools/claude-code/overview#terminal-setup
 [`SIGINT`]: https://en.wikipedia.org/wiki/Signal_(IPC)#SIGINT
 [`spinner.rs`]: crate::readline_async::Spinner
 [`Spinner::try_start()`]: crate::readline_async::Spinner::try_start
@@ -3348,15 +3296,18 @@ documentation]: mod@crate::core::graphemes
 [`StorageCoordinate`]: crate::StorageCoordinate
 [`SubscriberGuard`]: crate::SubscriberGuard
 [`syntect`]: syntect
-[`tcp-api-server`]: https://github.com/nazmulidris/rust-scratch/tree/main/tcp-api-server
+[`tcp-api-server`]:
+    https://github.com/nazmulidris/rust-scratch/tree/main/tcp-api-server
 [`TERMINAL_LIB_BACKEND`]: crate::tui::TERMINAL_LIB_BACKEND
 [`terminal_lib_backends`]: crate::terminal_lib_backends
 [`terminal_raw_mode`]: crate::terminal_raw_mode
 [`TerminalModeController`]: crate::TerminalModeController
-[`TerminalWindow::try_main_event_loop()`]: crate::tui::TerminalWindow::try_main_event_loop
+[`TerminalWindow::try_main_event_loop()`]:
+    crate::tui::TerminalWindow::try_main_event_loop
 [`TerminationGuard`]: crate::resilient_reactor_thread::TerminationGuard
 [`termios`]: https://en.wikipedia.org/wiki/Termios
-[`test_pty_input_device`]: mod@crate::vt_100_terminal_input_parser::vt_100_parser_integration_tests::pty_input_device_test
+[`test_pty_input_device`]:
+    mod@crate::vt_100_terminal_input_parser::vt_100_parser_integration_tests::pty_input_device_test
 [`ThreadLifecycleMonitor`]: crate::ThreadLifecycleMonitor
 [`tmux`]: https://github.com/tmux/tmux
 [`tokio`]: tokio
@@ -3383,10 +3334,13 @@ documentation]: mod@crate::core::graphemes
 [`VT-100` spec]: https://vt100.net/docs/vt100-ug/chapter3.html
 [`VT-100` User Guide]: https://vt100.net/docs/vt100-ug/
 [`VT-100`]: https://vt100.net/docs/vt100-ug/chapter3.html
-[`VT100InputEventIR`]: crate::core::ansi::vt_100_terminal_input_parser::VT100InputEventIR
+[`VT100InputEventIR`]:
+    crate::core::ansi::vt_100_terminal_input_parser::VT100InputEventIR
 [`vt_100_pty_output_parser`]: mod@crate::core::ansi::vt_100_pty_output_parser
 [`vt_100_terminal_input_parser`]: crate::vt_100_terminal_input_parser
 [`vte`]: https://docs.rs/vte
+[`why-good-docs-and-tests-matter.md`]:
+    https://github.com/r3bl-org/r3bl-open-core/blob/main/docs/why-good-docs-and-tests-matter.md
 [`WideningCastToU32`]: crate::WideningCastToU32
 [`WideningCastToUsize`]: crate::WideningCastToUsize
 [`write()`]: ScopedMutex::write()
@@ -3397,17 +3351,23 @@ documentation]: mod@crate::core::graphemes
 [`ZeroCopyGapBuffer::as_str()`]: crate::ZeroCopyGapBuffer::as_str
 [`ZeroCopyGapBuffer::get_line_content()`]: crate::ZeroCopyGapBuffer::get_line_content
 [`ZeroCopyGapBuffer`]: crate::ZeroCopyGapBuffer
-[academic research on type safety at scale]: crate::core::coordinates::canvas#academic-research-on-type-safety-at-scale
-[ANSI X3.64 Standard]: https://www.ecma-international.org/wp-content/uploads/ECMA-48_5th_edition_june_1991.pdf
+[academic research on type safety at scale]:
+    crate::core::coordinates::canvas#academic-research-on-type-safety-at-scale
+[ANSI X3.64 Standard]:
+    https://www.ecma-international.org/wp-content/uploads/ECMA-48_5th_edition_june_1991.pdf
 [App]: crate::tui::App
 [Architecture Overview]: crate::resilient_reactor_thread#architecture-overview
 [ArrayBoundsCheck]: crate::core::ArrayBoundsCheck
-[Blog post: Building a Markdown Parser in Rust]: https://developerlife.com/2024/06/28/md-parser-rust-from-r3bl-tui/
-[Build with Naz: async readline]: https://www.youtube.com/playlist?list=PLofhE49PEwmwelPkhfiqdFQ9IXnmGdnSE
-[Build with Naz: TTY playlist]: https://www.youtube.com/playlist?list=PLofhE49PEwmw3MKOU1Kn3xbP4FRQR4Mb3
+[Blog post: Building a Markdown Parser in Rust]:
+    https://developerlife.com/2024/06/28/md-parser-rust-from-r3bl-tui/
+[Build with Naz: async readline]:
+    https://www.youtube.com/playlist?list=PLofhE49PEwmwelPkhfiqdFQ9IXnmGdnSE
+[Build with Naz: TTY playlist]:
+    https://www.youtube.com/playlist?list=PLofhE49PEwmw3MKOU1Kn3xbP4FRQR4Mb3
 [builder]: crate::LolcatBuilder
 [ByteIndex]: crate::ByteIndex
-[changelog]: https://github.com/r3bl-org/r3bl-open-core/blob/main/CHANGELOG.md#r3bl_tui
+[changelog]:
+    https://github.com/r3bl-org/r3bl-open-core/blob/main/CHANGELOG.md#r3bl_tui
 [Component]: crate::Component
 [ComponentRegistry]: crate::ComponentRegistry
 [ComponentRegistryMap]: crate::ComponentRegistryMap
@@ -3427,8 +3387,9 @@ documentation]: mod@crate::core::graphemes
 [empirical benchmarks]: crate::core::coordinates::canvas#empirical-benchmarks
 [EscSequence]: crate::EscSequence
 [EventPropagation]: crate::EventPropagation
+[flexbox]:
+    https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_flexible_box_layout/Basic_concepts_of_flexbox
 [FlexBox]: crate::tui::FlexBox
-[flexbox]: https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_flexible_box_layout/Basic_concepts_of_flexbox
 [FUNARCH 2023 paper]: https://dl.acm.org/doi/epdf/10.1145/3609025.3609477
 [FUNARCH 2026 paper]: https://dl.acm.org/doi/epdf/10.1145/3830438.3830958
 [GCStringOwned]: crate::GCStringOwned
@@ -3436,17 +3397,21 @@ documentation]: mod@crate::core::graphemes
 [HasDialogBuffers]: crate::HasDialogBuffers
 [HasEditorBuffers]: crate::HasEditorBuffers
 [HasFocus]: crate::HasFocus
-[High-Performance Flat 2D Arrays in Rust (SIMD, L1 Cache)]: https://developerlife.com/2026/07/14/build-high-performance-flat-2d-arrays-in-rust/
+[High-Performance Flat 2D Arrays in Rust (SIMD, L1 Cache)]:
+    https://developerlife.com/2026/07/14/build-high-performance-flat-2d-arrays-in-rust/
 [iced-rs]: https://iced.rs/
 [IndexOps]: crate::IndexOps
 [InputDevice]: crate::InputDevice
-[Inter-process communication]: https://en.wikipedia.org/wiki/Inter-process_communication
-[issue tracker]: https://github.com/r3bl-org/r3bl-rs-utils/issues
+[Inter-process communication]:
+    https://en.wikipedia.org/wiki/Inter-process_communication
+[issue tracker]: https://github.com/r3bl-org/r3bl-open-core/issues
 [Kitty keyboard protocol]: https://github.com/vadimdemedes/ink/pull/855
 [Kitty Keyboard Protocol]: https://sw.kovidgoyal.net/kitty/keyboard-protocol/
 [LengthOps]: crate::LengthOps
-[loosely coupled and strongly coherent]: https://developerlife.com/2015/11/05/loosely-coupled-strongly-coherent/
-[Loosely Coupled, Strongly Coherent Architecture]: https://developerlife.com/2015/11/05/loosely-coupled-strongly-coherent/
+[loosely coupled and strongly coherent]:
+    https://developerlife.com/2015/11/05/loosely-coupled-strongly-coherent/
+[Loosely Coupled, Strongly Coherent Architecture]:
+    https://developerlife.com/2015/11/05/loosely-coupled-strongly-coherent/
 [make illegal states unrepresentable]: https://corrode.dev/blog/illegal-state/
 [MdDocument]: crate::MdDocument
 [Message passing]: https://en.wikipedia.org/wiki/Message_passing
@@ -3454,14 +3419,18 @@ documentation]: mod@crate::core::graphemes
 [OfsBuf]: crate::tui::OfsBuf
 [origin story]: https://github.com/r3bl-org/r3bl-open-core#origin-story
 [osc-platform-support]: mod@crate::core::ansi::osc#platform--backend-availability
+[osc-scan]: crate::vt_100_terminal_input_parser::chunk_decoder::OscScanResult::scan
 [OutputDevice]: crate::OutputDevice
 [Parameters]: crate::ScopedMutex#parameters
-[Parse, don't validate]: https://lexi-lambda.github.io/blog/2019/11/05/parse-don-t-validate/
+[Parse, don't validate]:
+    https://lexi-lambda.github.io/blog/2019/11/05/parse-don-t-validate/
 [parse_markdown()]: crate::parse_markdown()
 [parse_smart_list]: crate::parse_smart_list
+[Pedagogical Links for Inclusivity]:
+    https://github.com/r3bl-org/r3bl-code-style-guide-skills/blob/main/skills/write-documentation/SKILL.md#pedagogical-links-for-inclusivity
 [PixelChar]: crate::tui::PixelChar
 [PTYMux]: crate::PTYMux
-[R3BL CMDR]: https://github.com/r3bl-org/r3bl-cmdr
+[R3BL CMDR]: https://github.com/r3bl-org/r3bl-open-core/tree/main/cmdr
 [RAII]: https://en.wikipedia.org/wiki/Resource_acquisition_is_initialization
 [RangeBoundsExt]: crate::RangeBoundsExt
 [RangeConvertExt]: crate::RangeConvertExt
@@ -3470,19 +3439,24 @@ documentation]: mod@crate::core::graphemes
 [README.md]: https://github.com/r3bl-org/r3bl-open-core/blob/main/README.md
 [RenderPipeline]: crate::RenderPipeline
 [repository README]: https://github.com/r3bl-org/r3bl-open-core/blob/main/README.md
-[responsive]: https://developer.mozilla.org/en-US/docs/Learn/CSS/CSS_layout/Responsive_Design
-[Rule of Thumb for 1D vs 2D Memory Iteration]: crate::core::Flat1DSimd#rule-of-thumb-for-1d-vs-2d-memory-iteration
-[Rust, Memory performance & latency]: https://developerlife.com/2025/05/19/rust-mem-latency/
+[responsive]:
+    https://developer.mozilla.org/en-US/docs/Learn/CSS/CSS_layout/Responsive_Design
+[Rule of Thumb for 1D vs 2D Memory Iteration]:
+    crate::core::Flat1DSimd#rule-of-thumb-for-1d-vs-2d-memory-iteration
+[Rust, Memory performance & latency]:
+    https://developerlife.com/2025/05/19/rust-mem-latency/
 [SegIndex]: crate::SegIndex
 [SgrCode]: crate::SgrCode
 [SIMD]: https://en.wikipedia.org/wiki/SIMD
 [site]: https://developerlife.com/
 [Stanford CS 242]: https://stanford-cs242.github.io/f19/
-[subscribing]: https://www.youtube.com/channel/UCMcsxfCwzwDevc3NRqFgfEg?sub_confirmation=1
+[subscribing]:
+    https://www.youtube.com/channel/UCMcsxfCwzwDevc3NRqFgfEg?sub_confirmation=1
 [Surface]: crate::tui::Surface
 [TerminalWindow]: crate::TerminalWindow
 [the repo]: https://github.com/r3bl-org/r3bl-open-core
-[The Typestate Pattern in Rust]: https://willcrichton.net/rust-api-type-patterns/typestate.html
+[The Typestate Pattern in Rust]:
+    https://willcrichton.net/rust-api-type-patterns/typestate.html
 [theoretical foundations]: crate::core::coordinates::canvas#theoretical-foundations
 [try_parse_and_highlight]: crate::try_parse_and_highlight
 [unidirectional data flow]: https://guide.elm-lang.org/architecture/
@@ -3493,6 +3467,8 @@ documentation]: mod@crate::core::graphemes
 [VPRow]: crate::VPRow
 [VPWidth]: crate::VPWidth
 [wgpu]: https://wgpu.rs/
+[write-documentation skill]:
+    https://github.com/r3bl-org/r3bl-code-style-guide-skills/blob/main/skills/write-documentation/SKILL.md
 [XTerm Control Sequences]: https://invisible-island.net/xterm/ctlseqs/ctlseqs.html
 [YT channel]: https://www.youtube.com/@developerlifecom
 [ZeroCopyGapBuffer]: crate::ZeroCopyGapBuffer

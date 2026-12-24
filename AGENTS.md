@@ -857,14 +857,13 @@ skill:
 
 ### CLI Argument Design & Long-Only Flags (Mandatory)
 
-All CLI binaries in this workspace (and in `r3bl-base`) MUST follow the
-**`design-cli-args`** skill (`~/.gemini/antigravity-cli/skills/design-cli-args/SKILL.md`):
-long-only flags only (retain clap's built-in `-h`/`-V`),
-`r3bl_cmdr::assert_no_custom_short_flags(&cmd)` in every `verify_cli_schema()` test,
-`#[command(about = None, long_about = None)]` on flattened `Args` structs, zero `clap`
-derives on library domain types (adapt at the CLI boundary using `CLIArg` /
-`<Topic>CLIArgs` / `CLICommand` / `<Topic>CLIValue`), and deliberate `global = true`
-scoping.
+All CLI binaries in this workspace MUST follow the **`design-cli-args`** skill
+(`~/.gemini/antigravity-cli/skills/design-cli-args/SKILL.md`): long-only flags only
+(retain clap's built-in `-h`/`-V`), `r3bl_cmdr::assert_no_custom_short_flags(&cmd)` in
+every `verify_cli_schema()` test, `#[command(about = None, long_about = None)]` on
+flattened `Args` structs, zero `clap` derives on library domain types (adapt at the CLI
+boundary using `CLIArg` / `<Topic>CLIArgs` / `CLICommand` / `<Topic>CLIValue`), and
+deliberate `global = true` scoping.
 
 ## Git Workflow
 

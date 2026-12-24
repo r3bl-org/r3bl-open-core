@@ -1,68 +1,5 @@
 # Task: Clean Up Library miette::Result
 
-<!-- BEGIN mktoc -->
-
-- [Task: Clean Up Library miette::Result](#task-clean-up-library-mietteresult)
-- [Overview](#overview)
-    - [Rule Being Enforced](#rule-being-enforced)
-    - [Legitimate `miette::Result` Boundaries](#legitimate-mietteresult-boundaries)
-    - [Architecture Overview](#architecture-overview)
-    - [Key Design Decisions](#key-design-decisions)
-    - [Verification Strategy](#verification-strategy)
-        - [Automated Checks](#automated-checks)
-        - [Manual Verification](#manual-verification)
-    - [Target Types & Signatures](#target-types--signatures)
-        - [Phase 1 Types](#phase-1-types)
-        - [Phase 2 Types](#phase-2-types)
-        - [Phase 3 Types](#phase-3-types)
-        - [Phase 4 Types](#phase-4-types)
-        - [Phase 5 Types](#phase-5-types)
-        - [Phase 6 Types](#phase-6-types)
-        - [Phase 7 Types](#phase-7-types)
-        - [Phase 8 Types](#phase-8-types)
-- [Implementation Plan](#implementation-plan)
-    - [Phase 1: HTTP & Manifest Cleanup](#phase-1-http--manifest-cleanup)
-        - [Sub-phase 1.1: cmdr Manifest & Analytics](#sub-phase-11-cmdr-manifest--analytics)
-        - [Sub-phase 1.2: tui Script HTTP & TempDir](#sub-phase-12-tui-script-http--tempdir)
-    - [Phase 2: Remaining Script Helpers](#phase-2-remaining-script-helpers)
-        - [Sub-phase 2.1: Command Runner & Env](#sub-phase-21-command-runner--env)
-        - [Sub-phase 2.2: Env-Source & Git Ops](#sub-phase-22-env-source--git-ops)
-    - [Phase 3: Network I/O & KV Storage](#phase-3-network-io--kv-storage)
-    - [Phase 4: Logging & File I/O](#phase-4-logging--file-io)
-    - [Phase 5: Terminal I/O & Raw Mode](#phase-5-terminal-io--raw-mode)
-        - [Sub-phase 5.1: Raw Mode & Capabilities](#sub-phase-51-raw-mode--capabilities)
-        - [Sub-phase 5.2: Mode Controller, Output & OSC](#sub-phase-52-mode-controller-output--osc)
-    - [Phase 6: VT100, OfsBuf, PTY & RRT](#phase-6-vt100-ofsbuf-pty--rrt)
-        - [Sub-phase 6.1: OfsBuf & VT100 Parser](#sub-phase-61-ofsbuf--vt100-parser)
-        - [Sub-phase 6.2: PTY Engine, Session & Mux](#sub-phase-62-pty-engine-session--mux)
-        - [Sub-phase 6.3: RRT & Mio Poller](#sub-phase-63-rrt--mio-poller)
-    - [Phase 7: TUI Engines, Layout & Readline](#phase-7-tui-engines-layout--readline)
-        - [Sub-phase 7.1: Layout, Color, Style & Focus](#sub-phase-71-layout-color-style--focus)
-        - [Sub-phase 7.2: Readline, Choose & Spinner](#sub-phase-72-readline-choose--spinner)
-        - [Sub-phase 7.3: Gap Buffer, Editor & Dialog](#sub-phase-73-gap-buffer-editor--dialog)
-    - [Phase 8: build-infra & CommonError Removal](#phase-8-build-infra--commonerror-removal)
-        - [Sub-phase 8.1: build-infra Helpers](#sub-phase-81-build-infra-helpers)
-        - [Sub-phase 8.2: Delete CommonError & Audit](#sub-phase-82-delete-commonerror--audit)
-    - [Phase 9: Review Refinements (4-Tier Naming & Explicit `#[source]`)](#phase-9-review-refinements-4-tier-naming--explicit-source)
-    - [Phase 10: Fallible Function `try_` Prefix Standardization](#phase-10-fallible-function-try_-prefix-standardization)
-    - [Phase 11: Eliminate `CommonResult` Type Alias](#phase-11-eliminate-commonresult-type-alias)
-    - [Phase 12: Eliminate Remaining Premature `miette::Result` / `miette::Report` (`TuiAvailability`, `giti`, `edi`)](#phase-12-eliminate-remaining-premature-mietteresult--miettereport-tuiavailability-giti-edi)
-        - [Sub-phase 12.1: Replace `TuiAvailability<T>` & `IntoErr` with Typed `Result<T, E>` in `r3bl_tui`](#sub-phase-121-replace-tuiavailabilityt--intoerr-with-typed-resultt-e-in-r3bl_tui)
-        - [Sub-phase 12.2: Pure Typed Errors Across `cmdr` (`giti` & `edi`) Up to `src/bin/*.rs`](#sub-phase-122-pure-typed-errors-across-cmdr-giti--edi-up-to-srcbinrs)
-    - [Phase 13: Promote Workspace-Wide `report_unrecoverable_error` in `r3bl_tui` (`ExitCode`, Fancy `miette`, `stderr`)](#phase-13-promote-workspace-wide-report_unrecoverable_error-in-r3bl_tui-exitcode-fancy-miette-stderr)
-        - [Architectural Boundaries](#architectural-boundaries)
-        - [Rendered Terminal Output (Before vs. After)](#rendered-terminal-output-before-vs-after)
-        - [Target Signatures & Definitions](#target-signatures--definitions)
-        - [Implementation Checklist](#implementation-checklist)
-    - [Mandatory Manual Review](#mandatory-manual-review)
-        - [Batch 1](#batch-1)
-        - [Batch 2](#batch-2)
-        - [Batch 3](#batch-3)
-        - [Batch 4](#batch-4)
-        - [Batch 5](#batch-5)
-
-<!-- END mktoc -->
-
 ## Overview
 
 Across `r3bl_tui`, `r3bl-cmdr`, and `r3bl-build-infra`, many library and internal helper
@@ -1328,7 +1265,7 @@ unmistakable instead of hidden behind an innocent-looking `CommonResult` alias.
 - [x] Replace all remaining `CommonResult` / `CommonResult<T>` usages with explicit
       `miette::Result<()>` / `miette::Result<T>` across `cmdr/src/`, `tui/src/`,
       `tui/examples/`, `.agents/skills/design-philosophy/{SKILL.md,patterns.md}`, and
-      `docs/release-notes/r3bl_tui/v0.8.0.md`.
+      `docs/release-notes/r3bl_tui/v0_8_0.md`.
 - [x] Remove `pub type CommonResult` from
       `tui/src/core/common/common_result_and_error.rs`, rename the file to
       `tui/src/core/common/into_err.rs` (matching its sole remaining `IntoErr` trait), and
@@ -1638,8 +1575,8 @@ while closing five gaps in the existing binary exit behavior:
    `report_unrecoverable_error(bin_name, maybe_issue_url, error)` lives in `r3bl_tui`
    (re-exported at crate root, 100% brand-agnostic) and takes `bin_name: &str` (passed
    explicitly via `env!("CARGO_BIN_NAME")` at each binary entry point),
-   `maybe_issue_url: Option<&str>` (so external `r3bl_tui` and proprietary `r3bl-base`
-   apps pass their own URL or `None`, while all `r3bl-open-core` binaries pass
+   `maybe_issue_url: Option<&str>` (so external `r3bl_tui` and private R3BL apps pass
+   their own URL or `None`, while all `r3bl-open-core` binaries pass
    `Some(R3BL_OPEN_CORE_ISSUES_URL)` from `r3bl-cmdr`), and
    `error: impl Into<miette::Report>` (supporting both concrete typed `miette::Diagnostic`
    errors and `miette::Report`). `r3bl-build-infra` and `r3bl-rust-analyzer-mcp-server`
@@ -2091,7 +2028,7 @@ preserved rustdoc comments, and zero regressions.
     - [ ] `cmdr/src/giti/branch/branch_command.rs`
     - [ ] `cmdr/src/giti/branch/branch_delete_command.rs`
     - [ ] `cmdr/src/giti/branch/branch_new_command.rs`
-    - [ ] `docs/release-notes/r3bl_tui/v0.8.0.md`
+    - [ ] `docs/release-notes/r3bl_tui/v0_8_0.md`
     - [ ] `tui/examples/spinner.rs`
     - [ ] `tui/examples/tui_apps/ex_app_no_layout/app_main.rs`
     - [ ] `tui/examples/tui_apps/ex_app_no_layout/launcher.rs`
