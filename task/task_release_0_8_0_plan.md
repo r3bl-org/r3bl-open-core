@@ -313,9 +313,9 @@ notes on disk, and push the doc-prep commit to `origin/main` before publishing a
       `smallvec`, and bumping all external deps to latest respecting `min-publish-age`:
       `chrono 0.4.46`, `serde 1.0.230`, `uuid 1.29.3`, `serde_json 1.0.157`) and update
       `r3bl_analytics_schema` version in `cmdr/Cargo.toml`.
-- [x] Update `CHANGELOG.md` (`### v0.0.4 (2026-12-24)`),
+- [x] Update `CHANGELOG.md` (`### v0.0.4 (2026-12-27)`),
       `docs/release-notes/r3bl_analytics_schema/v0_0_4.md` (syncing breaking changes,
-      Rust + nested JSON snippet, and `#v004-2026-12-24` anchor), and
+      Rust + nested JSON snippet, and `#v004-2026-12-27` anchor), and
       `docs/release-guide.md`. Fix pre-existing Phase 1 clippy/doc issues in
       `cmdr/src/env_source/clap_config.rs` and `rust-analyzer-mcp-server/src/lib.rs` /
       `README.md` (narrowing MCP config docs to Google Antigravity + generic MCP agents).
@@ -372,7 +372,7 @@ notes on disk, and push the doc-prep commit to `origin/main` before publishing a
       `CHANGELOG.md` and `docs/release-notes/` in `.agents/skills/release-crate/SKILL.md`
       and `docs/release-guide.md`, migrate any unique details into release notes, and trim
       all 23 `CHANGELOG.md` entries with uniform bi-directional GitHub Release links).
-- [ ] Obtain user publish approval, commit & tag `v0.0.4-analytics_schema`, run
+- [x] Obtain user publish approval, commit & tag `v0.0.4-analytics_schema`, run
       `cargo publish` on a clean tree, push + create GitHub Release, and verify
       `cargo search r3bl_analytics_schema` reports `0.0.4`.
 
