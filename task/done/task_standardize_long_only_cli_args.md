@@ -229,7 +229,7 @@ Separate library domain types in `r3bl_tui` from `clap` CLI boundary adapters, r
 
 ### Phase 9: Quality Checks and Final Verification
 
-- [ ] Run `./check.fish --fmt` and `./check.fish --full` (via subagent with
+- [x] Run `./check.fish --fmt` and `./check.fish --full` (via subagent with
       `BypassSandbox: true`). (Note: `./check.fish --fmt`, `check`, `build`, `tests`,
       `doctests`, `doc`, `windows`, and `lychee` pass; `clippy` has 4 pre-existing
       warnings in untouched `tui/` files.)
@@ -241,12 +241,12 @@ Separate library domain types in `r3bl_tui` from `clap` CLI boundary adapters, r
 Verify every file modified across Phases 1 through 9 before moving this task file to
 `task/done/`:
 
-- [ ] **Policy and skills:**
-    - [ ] `AGENTS.md`
-    - [ ] `.agents/skills/design-cli-args/SKILL.md`
-    - [ ] `.agents/skills/design-philosophy/SKILL.md`
-    - [ ] `.agents/skills/write-structured-tracing/SKILL.md`
-    - [ ] Private repo `AGENTS.md`
+- [x] **Policy and skills:**
+    - [x] `AGENTS.md`
+    - [x] `.agents/skills/design-cli-args/SKILL.md`
+    - [x] `.agents/skills/design-philosophy/SKILL.md`
+    - [x] `.agents/skills/write-structured-tracing/SKILL.md`
+    - [x] Private repo `AGENTS.md`
 - [x] **`tui/`:**
     - [x] `tui/Cargo.toml`
     - [x] `tui/src/core/log/rolling_file_appender_impl.rs`
@@ -254,37 +254,37 @@ Verify every file modified across Phases 1 through 9 before moving this task fil
     - [x] `tui/src/core/script/env_source/formatters/fish.rs`
     - [x] `tui/src/core/script/env_source/formatters/powershell.rs`
     - [x] `tui/src/readline_async/choose_api.rs`
-- [ ] **`cmdr/`:**
+- [x] **`cmdr/`:**
     - [x] `cmdr/src/common/mod.rs`
     - [x] `cmdr/src/common/logging_and_analytics_cli_args.rs` (deleted)
     - [x] `cmdr/src/common/logging_cli_args.rs`
     - [x] `cmdr/src/common/assert_no_custom_short_flags.rs`
     - [x] `cmdr/src/analytics_client/mod.rs`
-    - [ ] `cmdr/src/analytics_client/analytics_cli_arg.rs`
-    - [ ] `cmdr/src/edi/clap_config.rs`
-    - [ ] `cmdr/src/giti/clap_config.rs`
-    - [ ] `cmdr/src/giti/branch/branch_command.rs`
-    - [ ] `cmdr/src/env_source/clap_config.rs`
-    - [ ] `cmdr/src/self_upgrade/config/cli_arg.rs`
-    - [ ] `cmdr/src/bin/edi.rs`
-    - [ ] `cmdr/src/bin/giti.rs`
-    - [ ] `cmdr/src/bin/env-source.rs`
-    - [ ] `cmdr/src/lib.rs`
-    - [ ] `cmdr/README.md`
-- [ ] **`rust-analyzer-mcp-server/`:**
-    - [ ] `rust-analyzer-mcp-server/src/cli_arg.rs`
-    - [ ] `rust-analyzer-mcp-server/src/main.rs`
-    - [ ] `rust-analyzer-mcp-server/README.md`
-- [ ] **`build-infra/`:**
-    - [ ] `build-infra/Cargo.toml`
-    - [ ] `build-infra/src/cargo_rustdoc_fmt/cli_arg.rs`
-    - [ ] `build-infra/src/cargo_rustdoc_fmt/types.rs`
-    - [ ] `build-infra/src/cargo_rustdoc_fmt/processor.rs`
-    - [ ] `build-infra/src/common/run_cargo_fmt.rs`
-    - [ ] `build-infra/src/bin/cargo-rustdoc-fmt.rs`
-    - [ ] `build-infra/src/lib.rs`
-    - [ ] `build-infra/README.md`
-- [ ] **Task files:**
-    - [ ] `task/task_standardize_long_only_cli_args.md`
-    - [ ] `task/task_remove_tokio.md`
-    - [ ] `task/task_prepare_v0_8_0_meta_task.md`
+    - [x] `cmdr/src/analytics_client/analytics_cli_arg.rs`
+    - [x] `cmdr/src/edi/clap_config.rs`
+    - [x] `cmdr/src/giti/clap_config.rs`
+    - [x] `cmdr/src/giti/branch/branch_command.rs`
+    - [x] `cmdr/src/env_source/clap_config.rs`
+    - [x] `cmdr/src/self_upgrade/config/cli_arg.rs`
+    - [x] `cmdr/src/bin/edi.rs`
+    - [x] `cmdr/src/bin/giti.rs`
+    - [x] `cmdr/src/bin/env-source.rs`
+    - [x] `cmdr/src/lib.rs`
+    - [x] `cmdr/README.md`
+- [x] **`rust-analyzer-mcp-server/`:**
+    - [x] `rust-analyzer-mcp-server/src/cli_arg.rs`
+    - [x] `rust-analyzer-mcp-server/src/main.rs`
+    - [x] `rust-analyzer-mcp-server/README.md`
+- [x] **`build-infra/`:**
+    - [x] `build-infra/Cargo.toml`
+    - [x] `build-infra/src/cargo_rustdoc_fmt/cli_arg.rs`
+    - [x] `build-infra/src/cargo_rustdoc_fmt/types.rs`
+    - [x] `build-infra/src/cargo_rustdoc_fmt/processor.rs`
+    - [x] `build-infra/src/common/run_cargo_fmt.rs`
+    - [x] `build-infra/src/bin/cargo-rustdoc-fmt.rs`
+    - [x] `build-infra/src/lib.rs`
+    - [x] `build-infra/README.md`
+- [x] **Task files:**
+    - [x] `task/task_standardize_long_only_cli_args.md`
+    - [x] `task/task_remove_tokio.md`
+    - [x] `task/task_prepare_v0_8_0_meta_task.md`

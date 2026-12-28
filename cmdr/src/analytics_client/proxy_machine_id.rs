@@ -43,7 +43,7 @@ pub fn load_id_from_file_or_generate_and_save_it() -> String {
         match write_to_file::try_write_str_to_file(&id_file_path, &new_id) {
             Ok(()) => {
                 report_analytics::start_task_to_generate_event(
-                    String::new(),
+                    None,
                     AnalyticsAction::MachineIdProxyCreate,
                 );
                 DEBUG_ANALYTICS_CLIENT.then(|| {

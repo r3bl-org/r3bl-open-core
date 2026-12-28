@@ -54,8 +54,8 @@ This task is **Step 2** in the **v0.8.0 Unify Rendering Roadmap** in
   `TuiStyledText` with builder methods so that `choose` and `readline` can emit
   `RenderOps` using ergonomic styling without clunky macros.
 - **The Core Consolidation (This Task)**: Rewrites `choose` and `readline` as standard
-  `Component` / `App` primitives running through
-  [`TerminalWindow::main_event_loop`](file:///home/nazmul/github/roc-binaries/tui/src/tui/terminal_window/main_event_loop.rs).
+  `Component` / `App` primitives running through `TerminalWindow::main_event_loop`
+  (`tui/src/tui/terminal_window/main_event_loop.rs`).
 - **The Downstream Enabler**: Once this task completes, **100% of all UI in `r3bl_tui`
   runs through `TerminalWindow::main_event_loop` and `InputDevice`**. This sets up
   [`task_remove_tokio.md`](task_remove_tokio.md) to make `TerminalWindow` synchronous and
@@ -75,7 +75,9 @@ This task is **Step 2** in the **v0.8.0 Unify Rendering Roadmap** in
   session and returns default/empty selection.
 - **The Illusion**: The list renders on the alternate screen. When the user selects an
   item and presses Enter, the alternate screen is restored, and the selection is printed
-  to standard output in cooked mode.
+  to standard output in cooked mode (honoring per-stream `ColorSupport` and zero-ANSI
+  `NoColor` from `task_fix_degrade_color.md` so piped `stdout` or `NO_COLOR=1` never leaks
+  escape codes).
 
 ### 2. `readline` App & Scrollback Design
 
@@ -83,12 +85,13 @@ This task is **Step 2** in the **v0.8.0 Unify Rendering Roadmap** in
 - **Scrollback Handling**: Virtual scrollback buffer managed within the alternate screen
   using standard `r3bl_tui` viewports and flexbox layout.
 - **The Illusion**: When the user exits the loop, the virtual scrollback history and
-  prompt are dumped to the primary cooked terminal.
+  prompt are dumped to the primary cooked terminal (honoring per-stream `ColorSupport` and
+  zero-ANSI `NoColor` from `task_fix_degrade_color.md`).
 
 ### 3. Full TUI Integration
 
-- Both APIs run as standard Full TUI primitives through
-  [`TerminalWindow::main_event_loop`](file:///home/nazmul/github/roc-binaries/tui/src/tui/terminal_window/main_event_loop.rs).
+- Both APIs run as standard Full TUI primitives through `TerminalWindow::main_event_loop`
+  (`tui/src/tui/terminal_window/main_event_loop.rs`).
 - Legacy inline cursor manipulation code in `tui/src/readline_async/choose_impl/` and
   `tui/src/readline_async/readline_async_impl/` is completely removed.
 
@@ -119,7 +122,8 @@ This task is **Step 2** in the **v0.8.0 Unify Rendering Roadmap** in
 - [ ] **Step 2.2: Implement Alternate-Screen Lifecycle**
     - Initialize alternate screen, execute via `TerminalWindow::main_event_loop`, and tear
       down cleanly.
-    - In cooked mode, `println!` the chosen selection.
+    - In cooked mode, render the chosen selection to `stdout` honoring `Stream::Stdout`
+      `ColorSupport` and zero-ANSI `NoColor` (`task_fix_degrade_color.md`).
 - [ ] **Step 2.3: Fast Local Verification**
     - Run `./check.fish --quick`.
 - [ ] **Mandatory manual review:**
@@ -136,7 +140,8 @@ This task is **Step 2** in the **v0.8.0 Unify Rendering Roadmap** in
 - [ ] **Step 3.2: Integrate `SharedWriter` Signal Queue**
     - Route concurrent `SharedWriter` outputs to `main_thread_channel`.
 - [ ] **Step 3.3: Implement Cooked-Mode Exit Flush**
-    - Dump the virtual scrollback to stdout upon exit.
+    - Dump the virtual scrollback to `stdout` upon exit, honoring `Stream::Stdout`
+      `ColorSupport` and zero-ANSI `NoColor` (`task_fix_degrade_color.md`).
 - [ ] **Step 3.4: Fast Local Verification**
     - Run `./check.fish --quick`.
 - [ ] **Mandatory manual review:**

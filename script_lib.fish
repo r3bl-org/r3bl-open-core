@@ -142,7 +142,7 @@ end
 # Map this to `CpuTopology::p_core_cpu_ids(&self) -> Vec<usize>`. On Linux, parse sysfs cpufreq
 # or fallback to `0..num_cpus`. Use `nix::sched::sched_setaffinity` with `CpuSet` instead of taskset CLI.
 function get_p_core_cpu_ids
-    if test (uname -s) != "Darwin"
+    if test (uname -s) != Darwin
         set -l freq_files /sys/devices/system/cpu/cpu*/cpufreq/cpuinfo_max_freq
         if test -f "$freq_files[1]"
             set -l freqs (cat $freq_files 2>/dev/null | sort -n)
@@ -186,7 +186,7 @@ end
 # sysctl hw.memsize on macOS.
 #
 function get_system_ram_gib -d "Get total physical system RAM in GiB (cross-platform Linux/macOS)"
-    if test (uname -s) = "Darwin"
+    if test (uname -s) = Darwin
         # macOS: sysctl -n hw.memsize returns memory in bytes
         set -l bytes (sysctl -n hw.memsize 2>/dev/null)
         if test -n "$bytes"
@@ -247,10 +247,10 @@ function watch-files
     end
 
     set watcher ""
-    if test (uname) = "Darwin"
-        set watcher "fswatch"
+    if test (uname) = Darwin
+        set watcher fswatch
     else
-        set watcher "inotifywait"
+        set watcher inotifywait
     end
 
     if not command -v $watcher >/dev/null
@@ -261,7 +261,7 @@ function watch-files
     while true
         echo "Watching $dir for changes..."
 
-        if test (uname) = "Darwin"
+        if test (uname) = Darwin
             if not fswatch -r --exclude "target|.git" -1 $dir >/dev/null 2>&1
                 # User pressed Ctrl+C, exit gracefully
                 return
@@ -312,6 +312,24 @@ end
 # This function provides a unified interface for installing cargo tools with
 # automatic detection of cargo-binstall availability for faster installations.
 #
+# Crate Name vs. Installed Binary Name:
+# `$crate_name` is the crates.io package name passed to `cargo binstall` /
+# `cargo install` (just like `r3bl-cmdr` is a crate name on crates.io whose
+# binaries are named `edi`, `giti`, and `env-source` instead of `r3bl-cmdr`).
+#
+# Because `install_cargo_tool` checks `command -v $binary_name` before
+# installing, any crate whose installed binary in `~/.cargo/bin/` does not
+# match its crates.io crate name needs a mapping in the `switch` below:
+#
+# ┌─────────────────┬─────────────────────────┬──────────────────────┐
+# │ crates.io Crate │ Binary in ~/.cargo/bin/ │ What You Run         │
+# ├─────────────────┼─────────────────────────┼──────────────────────┤
+# │ cargo-edit      │ cargo-upgrade           │ cargo upgrade        │
+# │ cargo-update    │ cargo-install-update    │ cargo install-update │
+# │ inferno         │ inferno-flamegraph      │ inferno-flamegraph   │
+# │ typos-cli       │ typos                   │ typos                │
+# └─────────────────┴─────────────────────────┴──────────────────────┘
+#
 # Features:
 # - Uses cargo-binstall when available for faster binary downloads
 # - Falls back to cargo install with --locked flag for reproducible builds
@@ -325,32 +343,37 @@ end
 # Usage:
 #   install_cargo_tool "bacon"
 #   install_cargo_tool "flamegraph"
-function install_cargo_tool --argument-names tool_name binary_name
+function install_cargo_tool --argument-names crate_name binary_name
+    # Map crates.io crate names whose installed binary filename differs.
     if test -z "$binary_name"
-        switch $tool_name
-            case "inferno"
-                set binary_name "inferno-flamegraph"
-            case "typos-cli"
-                set binary_name "typos"
+        switch $crate_name
+            case cargo-edit
+                set binary_name cargo-upgrade
+            case cargo-update
+                set binary_name cargo-install-update
+            case inferno
+                set binary_name inferno-flamegraph
+            case typos-cli
+                set binary_name typos
             case '*'
-                set binary_name $tool_name
+                set binary_name $crate_name
         end
     end
 
     if not command -v $binary_name >/dev/null
-        echo "Installing $tool_name..."
+        echo "Installing $crate_name..."
         if command -v cargo-binstall >/dev/null
             # Use --force because binstall metadata may be stale: the binary
             # was deleted but binstall still thinks it's installed and skips
             # the download. Since we only reach here when command -v fails
             # (binary genuinely missing), --force is safe.
-            cargo binstall -y --force $tool_name
+            cargo binstall -y --force $crate_name
         else
             # Fallback to cargo install with --locked for all tools
-            cargo install $tool_name --locked
+            cargo install $crate_name --locked
         end
     else
-        echo "✓ $tool_name installed"
+        echo "✓ $crate_name installed"
     end
 end
 
@@ -375,7 +398,7 @@ end
 #       bash -c "$pkg_mgr neovim"
 #   end
 function get_package_manager
-    if test (uname) = "Darwin"
+    if test (uname) = Darwin
         echo "brew install"
         return
     end
@@ -413,10 +436,10 @@ function ensure_build_dependencies
     # Check what's missing
     set -l missing_deps
     if not command -v clang >/dev/null
-        set -a missing_deps "clang"
+        set -a missing_deps clang
     end
     if not command -v wild >/dev/null
-        set -a missing_deps "wild"
+        set -a missing_deps wild
     end
 
     # If nothing is missing, we're good
@@ -562,13 +585,13 @@ function run_example
         echo "No example selected."
     else
         set release_flag ""
-        if test "$release" = "true"
-            set release_flag "--release"
+        if test "$release" = true
+            set release_flag --release
         end
 
         set log_flag ""
-        if test "$no_log" = "true"
-            set log_flag "--no-log"
+        if test "$no_log" = true
+            set log_flag --no-log
         end
 
         echo "Running example with options: $options, release: $release, selection: $selection, log: $no_log"
@@ -757,7 +780,7 @@ function run_example_with_flamegraph_profiling_svg
         # Reset kernel parameters (optional but recommended for security)
         echo "Resetting kernel parameters..."
         sudo sysctl -w kernel.perf_event_paranoid=2 # Default paranoid level (often 2)
-        sudo sysctl -w kernel.kptr_restrict=1      # Default restrict level (often 1)
+        sudo sysctl -w kernel.kptr_restrict=1 # Default restrict level (often 1)
         echo "Kernel parameters reset."
     end
 end
@@ -1004,8 +1027,8 @@ function run_example_with_flamegraph_profiling_perf_fold
     set options $argv[1..-2]
 
     # In benchmark mode, use tui_apps by default; otherwise use fzf selection
-    if test "$benchmark_mode" = "true"
-        set selection "tui_apps"
+    if test "$benchmark_mode" = true
+        set selection tui_apps
         echo (set_color cyan --bold)"=== BENCHMARK MODE ===" (set_color normal)
         echo "Using default example: $selection (ex_editor will be auto-selected)"
         echo "Duration: 30 seconds (timeout controlled)"
@@ -1063,7 +1086,7 @@ function run_example_with_flamegraph_profiling_perf_fold
 
         # Run perf record with same options as the SVG version
         # In benchmark mode, use expect for scripted input and timeout for fixed duration
-        if test "$benchmark_mode" = "true"
+        if test "$benchmark_mode" = true
             run_benchmark_with_scripted_input $binary_path
         else
             echo "Running perf record with enhanced symbol resolution..."
@@ -1092,14 +1115,14 @@ function run_example_with_flamegraph_profiling_perf_fold
 
         # Convert perf data to collapsed stacks format using inferno (comes with cargo flamegraph)
         # In benchmark mode, use a different output filename
-        if test "$benchmark_mode" = "true"
+        if test "$benchmark_mode" = true
             set output_file "flamegraph-benchmark.perf-folded"
         else
             set output_file "flamegraph.perf-folded"
         end
 
         echo "Converting to collapsed stacks format..."
-        sudo perf script -f -i perf.data | inferno-collapse-perf > $output_file
+        sudo perf script -f -i perf.data | inferno-collapse-perf >$output_file
 
         # Fix ownership of generated files
         sudo chown "$current_user:$current_user" $output_file
@@ -1220,15 +1243,14 @@ function send_system_notification
 
     # Default to normal urgency if not specified
     if test -z "$urgency"
-        set urgency "normal"
+        set urgency normal
     end
 
-    if test (uname) = "Darwin"
+    if test (uname) = Darwin
         # macOS: Use osascript (AppleScript)
         # osascript is built-in and always available
         # Note: macOS notifications auto-dismiss; no manual expiration control
-        osascript -e "display notification \"$message\" with title \"$title\"" \
-            2>/dev/null &
+        osascript -e "display notification \"$message\" with title \"$title\"" 2>/dev/null &
     else
         # Linux: Use gdbus for reliable auto-dismiss on GNOME
         # GNOME ignores notify-send's --expire-time, so we use gdbus to send
@@ -1275,8 +1297,8 @@ function send_system_notification
             # Fallback to notify-send (expiration may be ignored by some DEs)
             # Map urgency levels for notify-send compatibility
             set -l notify_urgency $urgency
-            if test "$urgency" = "success"
-                set notify_urgency "normal"
+            if test "$urgency" = success
+                set notify_urgency normal
             end
 
             if test -n "$expire_ms"
@@ -1373,7 +1395,7 @@ function set_toolchain_in_toml
     end
 
     # Replace the channel line (cross-platform: macOS uses BSD sed, Linux uses GNU sed)
-    if test (uname) = "Darwin"
+    if test (uname) = Darwin
         # macOS: BSD sed requires -i '' for in-place without backup
         sed -i '' "s/^channel = .*/channel = \"$toolchain\"/" "$toolchain_file"
     else
@@ -1401,7 +1423,7 @@ end
 #   install_windows_target
 #   # Then verify: cargo rustc -p <crate> --target x86_64-pc-windows-gnu -- --emit=metadata
 function install_windows_target
-    set -l target "x86_64-pc-windows-gnu"
+    set -l target x86_64-pc-windows-gnu
 
     if rustup target list --installed | grep -q $target
         echo "✅ $target target already installed"
@@ -1429,7 +1451,7 @@ end
 # Usage:
 #   ensure_windows_build_dependencies || return 1
 function ensure_windows_build_dependencies
-    set -l target "x86_64-pc-windows-gnu"
+    set -l target x86_64-pc-windows-gnu
 
     # 1. Ensure Rust target is installed (non-root / self-healing).
     if not rustup target list --installed | grep -q $target
@@ -1444,10 +1466,10 @@ function ensure_windows_build_dependencies
     # 2. Check for required MinGW binaries.
     set -l missing_tools
     if not command -v x86_64-w64-mingw32-dlltool >/dev/null
-        set -a missing_tools "x86_64-w64-mingw32-dlltool"
+        set -a missing_tools x86_64-w64-mingw32-dlltool
     end
     if not command -v x86_64-w64-mingw32-gcc >/dev/null
-        set -a missing_tools "x86_64-w64-mingw32-gcc"
+        set -a missing_tools x86_64-w64-mingw32-gcc
     end
 
     if test (count $missing_tools) -eq 0
@@ -1572,14 +1594,14 @@ function get_lock_age_seconds
 
     # Check if timestamp file exists
     if not test -f $timestamp_file
-        echo "-1"
+        echo -1
         return
     end
 
     # Read stored timestamp
     set -l stored_time (cat $timestamp_file 2>/dev/null)
     if test -z "$stored_time"
-        echo "-1"
+        echo -1
         return
     end
 
@@ -1622,14 +1644,14 @@ end
 function acquire_toolchain_lock
     set -l lock_dir "./rust-toolchain-script.lock"
     set -l timestamp_file "$lock_dir/timestamp"
-    set -l stale_threshold_seconds 600  # 10 minutes
+    set -l stale_threshold_seconds 600 # 10 minutes
 
     # Try to create lock directory (mkdir is atomic)
     # Only ONE process can successfully create it - all others will fail
     # This is the standard Unix pattern for shell script locking
     if mkdir $lock_dir 2>/dev/null
         # Successfully acquired lock - write timestamp
-        date +%s > $timestamp_file
+        date +%s >$timestamp_file
         echo "✅ Acquired toolchain operation lock" >&2
         return 0
     else
@@ -1648,7 +1670,7 @@ function acquire_toolchain_lock
 
             # Retry lock acquisition once (avoid infinite recursion)
             if mkdir $lock_dir 2>/dev/null
-                date +%s > $timestamp_file
+                date +%s >$timestamp_file
                 echo "✅ Acquired toolchain operation lock after stale lock cleanup" >&2
                 return 0
             else
@@ -1792,12 +1814,12 @@ function check_config_changed
             if test -d "$target_dir"
                 find "$target_dir" -mindepth 1 -delete 2>/dev/null
             end
-            echo $config_hash > $hash_file
+            echo $config_hash >$hash_file
             echo ""
         end
     else
         # No hash file yet - create it (first run or after manual clean)
-        echo $config_hash > $hash_file
+        echo $config_hash >$hash_file
     end
 
     return 0
@@ -2020,7 +2042,6 @@ function has_source_changes_since
     test (count $changed) -gt 0
 end
 
-
 # Waits for file changes using platform-appropriate file watcher.
 #
 # On Linux: Uses inotifywait (efficient kernel-level inotify subsystem)
@@ -2095,7 +2116,7 @@ function wait_for_file_changes
                 # Check if fswatch detected something (wrote to signal file)
                 if test -s $signal_file
                     command rm -f $signal_file
-                    return 0  # Change detected
+                    return 0 # Change detected
                 end
 
                 # Check if fswatch is still running
@@ -2103,10 +2124,10 @@ function wait_for_file_changes
                     # fswatch exited - check if it signaled
                     if test -s $signal_file
                         command rm -f $signal_file
-                        return 0  # Change detected
+                        return 0 # Change detected
                     end
                     command rm -f $signal_file
-                    return 1  # Error - fswatch died unexpectedly
+                    return 1 # Error - fswatch died unexpectedly
                 end
             end
 
@@ -2114,14 +2135,13 @@ function wait_for_file_changes
             kill $fswatch_pid 2>/dev/null
             wait $fswatch_pid 2>/dev/null
             command rm -f $signal_file
-            return 2  # Timeout
+            return 2 # Timeout
         end
     else
         echo "Error: No file watcher available (need inotifywait or fswatch)" >&2
         return 1
     end
 end
-
 
 # ============================================================================
 # Shared Toolchain Script Functions

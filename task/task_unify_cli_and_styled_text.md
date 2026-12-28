@@ -39,6 +39,16 @@ with the ergonomic builder API from the CLI context. This unification acts as th
 bridge allowing `choose` to use `RenderOps` internally without degrading the public
 developer experience.
 
+**Alignment with `task_fix_degrade_color.md` & `task_modernize_cli_arg_help_text.md`**:
+
+- Preserve the zero-ANSI `ColorSupport::NoColor` behavior, centralized `Option<SgrCode>`
+  degradation path, and explicit-`ColorSupport` / per-stream (`Stream::Stdout` vs.
+  `Stream::Stderr`) rendering added to `CliTextInline` and `PixelCharRenderer` in
+  `task_fix_degrade_color.md` when unifying onto `TuiStyledText`.
+- Include the native R3BL CLI engine (`cmdr/src/common/cli/`) and all binary `cli_arg.rs`
+  call sites introduced by `task_modernize_cli_arg_help_text.md` in Step 3's migration
+  sweep.
+
 ### Current State
 
 ```
@@ -653,6 +663,7 @@ cargo build  # Should build with deprecation warnings
 | `tui/examples/choose_interactive.rs`                     | ~20   | Low        |
 | `cmdr/src/giti/branch/branch_delete_command.rs`          | ~15   | Low        |
 | `cmdr/src/common/ui_templates.rs`                        | ~10   | Low        |
+| `cmdr/src/common/cli/` + binary `cli_arg.rs` files       | ~20   | Medium     |
 | `tui/src/core/log/custom_event_formatter.rs`             | ~8    | Low        |
 | `tui/examples/choose_quiz_game.rs`                       | ~10   | Low        |
 | `tui/src/core/color_wheel/color_wheel_impl.rs`           | ~5    | Medium     |
@@ -1220,6 +1231,8 @@ already sufficient, skip.
 - [ ] Constructor functions module created
 - [ ] `styled_text()` function added
 - [ ] `to_pixel_chars()` method works
+- [ ] Explicit-`ColorSupport` / per-stream (`Stdout`/`Stderr`) and zero-ANSI `NoColor`
+      rendering (from `task_fix_degrade_color.md`) preserved on `TuiStyledText`
 - [ ] All tests pass: `cargo test tui_styled_text`
 
 ### Per-File Validation During Phase 3

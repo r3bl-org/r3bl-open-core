@@ -2,7 +2,7 @@
 
 use super::{AnalyticsAction, proxy_machine_id};
 use crate::{DEBUG_ANALYTICS_CLIENT, analytics_endpoint};
-use r3bl_analytics_schema::AnalyticsEvent;
+use r3bl_analytics_schema::ClientAnalyticsEvent;
 use r3bl_tui::{AtomicBoolExt, HttpClientError, create_http_client, inline_string};
 use reqwest::Response;
 use std::sync::atomic::AtomicBool;
@@ -16,9 +16,12 @@ static ANALYTICS_REPORTING_ENABLED: AtomicBool = AtomicBool::new(false);
 /// `--no-analytics` is passed).
 pub fn disable() { ANALYTICS_REPORTING_ENABLED.set(false); }
 
-/// Spawns a background task to serialize and `POST` an anonymized [`AnalyticsEvent`]
-/// when analytics reporting is enabled.
-pub fn start_task_to_generate_event(proxy_user_id: String, action: AnalyticsAction) {
+/// Spawns a background task to serialize and `POST` an anonymized
+/// [`ClientAnalyticsEvent`] when analytics reporting is enabled.
+pub fn start_task_to_generate_event(
+    maybe_proxy_user_id: Option<String>,
+    action: AnalyticsAction,
+) {
     if !ANALYTICS_REPORTING_ENABLED.get() {
         return;
     }
@@ -27,8 +30,11 @@ pub fn start_task_to_generate_event(proxy_user_id: String, action: AnalyticsActi
         let proxy_machine_id =
             proxy_machine_id::load_id_from_file_or_generate_and_save_it();
 
-        let event =
-            AnalyticsEvent::new(proxy_user_id, proxy_machine_id, action.to_string());
+        let event = ClientAnalyticsEvent::new(
+            proxy_machine_id,
+            action.to_string(),
+            maybe_proxy_user_id,
+        );
         let result_event_json = serde_json::to_value(&event);
         match result_event_json {
             Ok(json) => {

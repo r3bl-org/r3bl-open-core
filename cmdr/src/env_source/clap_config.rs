@@ -59,6 +59,7 @@ impl From<OutputFormatCLIValue> for OutputFormat {
 }
 
 mod constants {
+    #[allow(clippy::wildcard_imports)]
     use super::*;
 
     pub const ABOUT: &str = formatcp!(

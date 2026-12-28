@@ -296,22 +296,26 @@ the `smallstr` dependency.
 
 ### Phase 2: Analytics Schema `SmallVec` Removal
 
-Remove `smallvec` from `r3bl_analytics_schema` while preserving 100% `serde_json` wire
-compatibility.
+Remove `smallvec` from `r3bl_analytics_schema`. _(Implemented during
+`r3bl_analytics_schema 0.0.4` release in `task/task_release_0_8_0_plan.md` Phase 2, which
+dropped `AnalyticsRecord`, `TinyVecBackingStore`, `DEFAULT_TINY_VEC_SIZE`, and `smallvec`
+as part of the clean-sheet `ClientAnalyticsEvent` / `ServerEventMetadata` /
+`AnalyticsEvent` redesign.)_
 
-- [ ] Update `analytics_schema/src/lib.rs` and `analytics_schema/README.md`: delete
+- [x] Update `analytics_schema/src/lib.rs` and `analytics_schema/README.md`: delete
       `DEFAULT_TINY_VEC_SIZE` and `TinyVecBackingStore<T>`, and update crate-level rustdoc
       comments.
-- [ ] Update `analytics_schema/src/analytics_data.rs`: change `AnalyticsRecord.events` to
-      `Vec<AnalyticsEvent>` (`Vec::new()`), and update unit tests.
-- [ ] Remove `smallvec` from `analytics_schema/Cargo.toml` and verify compilation with
+- [x] Replace `analytics_schema/src/analytics_data.rs` with `client_event.rs` and
+      `server_event.rs` (dropping `AnalyticsRecord` and `SmallVec`).
+- [x] Remove `smallvec` from `analytics_schema/Cargo.toml` and verify compilation with
       `./check.fish --quick`.
-- [ ] **Mandatory manual review:** Verify every file modified in this phase for correct
+- [x] **Mandatory manual review:** Verify every file modified in this phase for correct
       implementation and ensure no regressions.
-    - [ ] `analytics_schema/Cargo.toml`
-    - [ ] `analytics_schema/README.md`
-    - [ ] `analytics_schema/src/lib.rs`
-    - [ ] `analytics_schema/src/analytics_data.rs`
+    - [x] `analytics_schema/Cargo.toml`
+    - [x] `analytics_schema/README.md`
+    - [x] `analytics_schema/src/lib.rs`
+    - [x] `analytics_schema/src/client_event.rs`
+    - [x] `analytics_schema/src/server_event.rs`
 
 ### Phase 3: List Wrappers & `InlineVec` Removal
 

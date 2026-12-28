@@ -39,7 +39,7 @@ async fn main_impl() -> ExitCode {
 
     upgrade_check::start_task_to_check_if_upgrade_is_needed();
     report_analytics::start_task_to_generate_event(
-        String::new(),
+        None,
         AnalyticsAction::AppStart(env!("CARGO_BIN_NAME")),
     );
 
@@ -48,7 +48,7 @@ async fn main_impl() -> ExitCode {
         // No file argument: open a new buffer.
         [] => {
             report_analytics::start_task_to_generate_event(
-                String::new(),
+                None,
                 AnalyticsAction::EdiFileNew,
             );
             launcher::try_run_app(None).await
@@ -57,7 +57,7 @@ async fn main_impl() -> ExitCode {
         // Single file argument: open it directly.
         [file_path] => {
             report_analytics::start_task_to_generate_event(
-                String::new(),
+                None,
                 AnalyticsAction::EdiFileOpenSingle,
             );
             launcher::try_run_app(Some(file_path)).await
@@ -68,7 +68,7 @@ async fn main_impl() -> ExitCode {
             match ui_templates::handle_multiple_files_not_supported_yet(cli_arg).await {
                 Some(file_path) => {
                     report_analytics::start_task_to_generate_event(
-                        String::new(),
+                        None,
                         AnalyticsAction::EdiFileOpenMultiple,
                     );
                     launcher::try_run_app(Some(&file_path)).await
@@ -86,7 +86,7 @@ async fn main_impl() -> ExitCode {
         }
         Err(error) => {
             report_analytics::start_task_to_generate_event(
-                String::new(),
+                None,
                 AnalyticsAction::AppFailedToRun(env!("CARGO_BIN_NAME")),
             );
             report_unrecoverable_error(

@@ -4,20 +4,25 @@
 
 Build `spawny`, a native Rust systemd-nspawn machine manager and clean-room test harness
 inside `r3bl-build-infra`. `spawny` replaces fragile shell scripts with a type-safe,
-general-purpose CLI tool that manages multi-distro Linux containers (Ubuntu, Fedora, Arch)
-for automated release testing, installer script validation, and interactive debugging.
+general-purpose CLI tool that manages multi-distro Linux containers (Debian Testing,
+Ubuntu, Fedora, Arch) for automated release testing, installer script validation, and
+interactive debugging.
 
-> **Why Ubuntu, Fedora, and Arch?**
+> **Why Debian Testing (`forky`), Ubuntu, Fedora, and Arch?**
 >
-> Together, these three distributions represent the canonical "Big Three" Linux ecosystem
-> archetypes with native, first-class `mkosi` support:
+> Together, these four distributions cover every major Linux packaging and desktop
+> ecosystem archetype with native, first-class `mkosi` support:
 >
-> 1. **Ubuntu (Debian / `apt` family)**: Default environment for GitHub Actions CI
->    (`ubuntu-latest`) and dominant developer desktop base (Pop!\_OS, Mint). Testing on
->    Ubuntu guarantees `.deb`/`apt` compatibility across real-world developer setups.
-> 2. **Fedora (Red Hat / `dnf` family)**: The reference platform for modern `systemd`,
+> 1. **Debian Testing (`forky`, Snap/PPA-free `apt` family)**: Canonical upstream for
+>    TUXEDO OS (`ID_LIKE="debian"`, `VERSION_CODENAME=forky`) and pure Debian `apt`
+>    workstations without Snap, `add-apt-repository`, or `ubuntu-drivers`.
+> 2. **Ubuntu (Ubuntu `apt` + Snap/PPA family)**: Default environment for GitHub Actions
+>    CI (`ubuntu-latest`) and dominant Ubuntu derivative base (Pop!\_OS, Mint). Testing on
+>    Ubuntu guarantees `.deb`/`apt` + Ubuntu-specific tooling compatibility across
+>    real-world developer setups.
+> 3. **Fedora (Red Hat / `dnf5` family)**: The reference platform for modern `systemd`,
 >    `dnf5`, and RPM packaging, upstream of RHEL, CentOS Stream, and Rocky Linux.
-> 3. **Arch Linux (Rolling / `pacman` family)**: Canonical upstream for `pacman` and
+> 4. **Arch Linux (Rolling / `pacman` family)**: Canonical upstream for `pacman` and
 >    bleeding-edge glibc/toolchains. Testing against pure upstream Arch ensures
 >    out-of-the-box `mkosi` compatibility and guarantees software runs on all downstream
 >    derivatives (CachyOS, EndeavourOS, Manjaro) without depending on custom kernel or
@@ -43,8 +48,8 @@ the Zygote pattern to deliver fast, daemon-less container testing:
     - **Persistent (Sandbox Reset)**: Fast single-file Copy-on-Write via
       `cp --reflink=auto` (BTRFS/XFS, `<0.01s`) or sparse copying (ext4, ~1-2s), reverting
       working machine images back to golden zygote state.
-- **Multi-Distro Validation**: Runs tests simultaneously across Ubuntu 24.04, Fedora 41,
-  and Arch Linux.
+- **Multi-Distro Validation**: Runs tests simultaneously across Debian Testing (`forky`),
+  Ubuntu 24.04, Fedora 41, and Arch Linux.
 - **General-Purpose Design**: Built to serve R3BL workspace testing first, then published
   as a reusable tool for any Rust or Linux project.
 
@@ -73,8 +78,8 @@ download scripts with `mkosi` (official systemd project tool):
 - **Modern Rust via Rustup with Network Access**: With `WithNetwork=yes` configured in
   `mkosi.conf`, the Rust toolchain is installed via `rustup` inside
   `mkosi.postinst.chroot` on all distributions, guaranteeing Rust 1.85+ (Rust 2024 edition
-  compatible) across Ubuntu, Fedora, and Arch. Base tools (`fish`, `curl`, `git`, `sudo`,
-  `build-essential` / `base-devel`) are pre-installed in golden images.
+  compatible) across Debian Testing, Ubuntu, Fedora, and Arch. Base tools (`fish`, `curl`,
+  `git`, `sudo`, `build-essential` / `base-devel`) are pre-installed in golden images.
 
 ### Host Network Isolation
 
@@ -92,7 +97,7 @@ network namespace** creates severe reliability and security hazards for the host
    `CAP_NET_ADMIN` or executing outbound-blocking firewall commands inside a container
    that shares the host's network namespace mutates the **host's** live firewall and
    routing tables, risking immediate host SSH and network lockout.
-3. **Parallel Multi-Distro Port Collisions**: Booting Ubuntu, Fedora, and Arch
+3. **Parallel Multi-Distro Port Collisions**: Booting Debian, Ubuntu, Fedora, and Arch
    concurrently (`--distro all`) inside a single shared network namespace causes socket
    collisions on `127.0.0.53:53`, UDP `5353`, and application test ports, while leaving
    containers without distinct IP addresses.
@@ -307,11 +312,11 @@ operate consistently without touching host networking, and commands execute via 
 
 ##### 1. Lifecycle & Image Management
 
-- `spawny setup [--distro <ubuntu|fedora|arch|all>] [--force] [--config-dir <path>]`:
+- `spawny setup [--distro <debian|ubuntu|fedora|arch|all>] [--force] [--config-dir <path>]`:
   Checks/installs host dependencies, extracts embedded `mkosi` configs into an ephemeral
   temporary directory (with `0o755` permissions), builds raw GPT disk images (`.raw`), and
   creates golden zygotes in `/var/lib/spawny/zygotes/`.
-- `spawny teardown [--distro <ubuntu|fedora|arch|all>]`: Stops containers, unmounts active
+- `spawny teardown [--distro <debian|ubuntu|fedora|arch|all>]`: Stops containers, unmounts active
   mounts, unregisters machines, and removes disk images with defensive path checks.
 - `spawny status` / `spawny list [-v|--verbose]`: Displays formatted `r3bl_tui` table of
   all machines, runtime states (Running/Stopped), IPs, and golden zygote status (`-v`
@@ -319,7 +324,7 @@ operate consistently without touching host networking, and commands execute via 
 
 ##### 2. Command & Script Execution
 
-- `spawny run [--ephemeral|-x] [--distro <ubuntu|fedora|arch|all>] "<command>" [--offline] [--bind <h:c>] [--bind-ro <h:c>] [--env <K=V>] [--user <user>] [-w <dir>] [--timeout <sec>] [--cap <cap>]`:
+- `spawny run [--ephemeral|-x] [--distro <debian|ubuntu|fedora|arch|all>] "<command>" [--offline] [--bind <h:c>] [--bind-ro <h:c>] [--env <K=V>] [--user <user>] [-w <dir>] [--timeout <sec>] [--cap <cap>]`:
   Executes an arbitrary shell command inside container(s).
     - With `--ephemeral` (`-x`): Auto-boots an ephemeral container with a unique machine
       ID and RAII supervisor guard, executes command via `nsenter` (UID 1000 `tester` by
@@ -332,7 +337,7 @@ operate consistently without touching host networking, and commands execute via 
       runs; `ip link set host0 down`/`up` via `nsenter` for persistent sandboxes),
       allowing offline test execution (e.g. backup restoration) without touching host
       firewall rules.
-- `spawny script [--ephemeral|-x] [--distro <ubuntu|fedora|arch|all>] <test_script_path> [--offline] [--bind <h:c>] [--bind-ro <h:c>] [--env <K=V>] [--user <user>] [-w <dir>] [--timeout <sec>] [--cap <cap>]`:
+- `spawny script [--ephemeral|-x] [--distro <debian|ubuntu|fedora|arch|all>] <test_script_path> [--offline] [--bind <h:c>] [--bind-ro <h:c>] [--env <K=V>] [--user <user>] [-w <dir>] [--timeout <sec>] [--cap <cap>]`:
   Mounts script and required parent directories into container(s), runs test suite, and
   captures report (with `--ephemeral` for clean-room testing or persistent for stateful
   debugging). Supports `--offline` for network-isolated test suites.
@@ -504,6 +509,7 @@ operate consistently without touching host networking, and commands execute via 
 │                                                                              │
 │   • Batch Commands (`run`, `script`, `setup`, `teardown`, `reset`, `clean`): │
 │     ┌ Select Target Distribution(s) (Space: toggle, Enter: confirm) ──┐      │
+│     │ [x] Debian Testing (forky)                                      │      │
 │     │ [x] Ubuntu 24.04 LTS (Noble)                                    │      │
 │     │ [x] Fedora 41                                                   │      │
 │     │ [ ] Arch Linux (Rolling)                                        │      │
@@ -511,9 +517,10 @@ operate consistently without touching host networking, and commands execute via 
 │                                                                              │
 │   • Single-Machine (`shell`):                                                │
 │     ┌ Select Target Container for Interactive Shell ──────────────────┐      │
-│     │ > 1. Ubuntu 24.04 LTS (Noble)                                   │      │
-│     │   2. Fedora 41                                                  │      │
-│     │   3. Arch Linux (Rolling)                                       │      │
+│     │ > 1. Debian Testing (forky)                                     │      │
+│     │   2. Ubuntu 24.04 LTS (Noble)                                   │      │
+│     │   3. Fedora 41                                                  │      │
+│     │   4. Arch Linux (Rolling)                                       │      │
 │     └─────────────────────────────────────────────────────────────────┘      │
 │                                                                              │
 │   • Bare `spawny` (no command): Action Launcher Menu                         │
@@ -526,12 +533,15 @@ operate consistently without touching host networking, and commands execute via 
 
 **Declarative OS Image Definitions in `build-infra/mkosi/` (Embedded in Binary)**:
 
-- `mkosi.conf`: Shared base configuration specifying `Format=disk` (raw GPT disk image),
+- `mkosi.conf`: Shared base configuration specifying `Format=disk` (raw GPT disk image,
+  directly reusable by v3 `Bootable=yes` / `mkosi vm` KVM smoke tests),
   `WithNetwork=yes` (network access enabled for chroot toolchain installation), and
   virtual disk capacity `OutputSize=15G`. Annotated with an explanatory comment
-  referencing the host runtime disk space check `MIN_HOST_FREE_DISK_BYTES` (20 GB) in
+  referencing the host runtime disk space check `MIN_HOST_FREE_DISK_BYTES` (25 GB) in
   `build-infra/src/spawny/constants.rs`.
 - `mkosi.profiles/`:
+    - `debian/mkosi.conf`: Debian Testing (`forky`) package list and mirror configuration
+      (Snap-free, PPA-free upstream baseline for TUXEDO OS).
     - `ubuntu/mkosi.conf`: Ubuntu 24.04 LTS (Noble) package list and mirror configuration.
     - `fedora/mkosi.conf`: Fedora 41 package list and repository configuration.
     - `arch/mkosi.conf`: Arch Linux rolling release package list and pacman keyring
@@ -542,7 +552,7 @@ operate consistently without touching host networking, and commands execute via 
       with host mDNS even in fallback scenarios.
     - `etc/systemd/network/80-spawny-host0.network`: Configures `[Match] Name=host0` and
       `[Network] DHCP=yes` so guest `systemd-networkd` acquires an IP automatically over
-      the `spawny0` bridge on Ubuntu, Fedora, and Arch.
+      the `spawny0` bridge on Debian, Ubuntu, Fedora, and Arch.
 - `mkosi.postinst.chroot`: Hermetic post-installation script executed inside container
   chroot namespaces:
     - Creates user `tester` (UID 1000, shell `/usr/bin/fish`) explicitly via `useradd -m`.
@@ -578,17 +588,17 @@ operate consistently without touching host networking, and commands execute via 
       (`DEFAULT_WORKDIR = "/home/tester"`), and default interactive shell
       (`DEFAULT_SHELL = "/bin/bash"`).
     - `host_defaults`: Minimum required host physical free disk space
-      (`MIN_HOST_FREE_DISK_BYTES: u64 = 20 * 1024 * 1024 * 1024`, 20 GB). Its rustdoc
+      (`MIN_HOST_FREE_DISK_BYTES: u64 = 25 * 1024 * 1024 * 1024`, 25 GB). Its rustdoc
       explicitly cross-references the container virtual capacity (`OutputSize=15G`)
       configured in `build-infra/mkosi/mkosi.conf`, explaining that while each container
       image has a 15 GB virtual ceiling, raw GPT images are sparse files (~2.5-3.0 GB
-      initial physical footprint), and the host requires 20 GB of physical free space to
-      safely build all three distro templates simultaneously without risking host disk
+      initial physical footprint), and the host requires 25 GB of physical free space to
+      safely build all four distro templates simultaneously without risking host disk
       exhaustion.
     - `host_paths`: Host filesystem locations (`ZYGOTES_DIR = "/var/lib/spawny/zygotes"`,
       `MACHINES_DIR = "/var/lib/machines"`, `EPHEMERAL_CONFIG_PREFIX = "spawny-mkosi-"`,
       `BRIDGE_NAME = "spawny0"`).
-- `distro.rs`: Distro enumeration (`Ubuntu`, `Fedora`, `Arch`), paths
+- `distro.rs`: Distro enumeration (`Debian`, `Ubuntu`, `Fedora`, `Arch`), paths
   (`/var/lib/spawny/zygotes/<distro>.raw` and `/var/lib/machines/spawny-<distro>.raw`),
   and container metadata. Generates unique machine IDs for ephemeral runs
   (`spawny-ephemeral-<distro>-<uuid>`) and persistent machine names (`spawny-<distro>`)
@@ -617,7 +627,7 @@ operate consistently without touching host networking, and commands execute via 
       (~3 GB RAM and 2 cores per container, reserving 4 GB RAM and 1 core for the host,
       minimum floor of 1).
     - Host free disk space validation: Queries physical filesystem free space via
-      `statvfs` on `/var/lib` and verifies it meets `MIN_HOST_FREE_DISK_BYTES` (20 GB).
+      `statvfs` on `/var/lib` and verifies it meets `MIN_HOST_FREE_DISK_BYTES` (25 GB).
     - Host `systemd` version detection: Parses the host `systemd` major release number
       (`systemd_version: u32`, e.g., `262` from `systemctl --version`) so
       `ConsoleBackend::resolve_for_host()` can inspect host capability.
@@ -628,8 +638,9 @@ operate consistently without touching host networking, and commands execute via 
       `mkosi`.
     - Uses `HostDistroFamily` to distinguish **host package managers** (`pacman`, `apt`,
       `dnf`) and generate install commands.
-    - Distinguishes host package managers from **guest bootstrapping tools** (`apt` and
-      `ubuntu-keyring` for Ubuntu, `dnf5` for Fedora, `pacman` for Arch).
+    - Distinguishes host package managers from **guest bootstrapping tools** (`apt` +
+      `debian-archive-keyring` for Debian Testing, `apt` + `ubuntu-keyring` for Ubuntu,
+      `dnf5` for Fedora, `pacman` for Arch).
     - Includes comprehensive rustdoc explaining why `apt` and `dnf5` are required on the
       host by `mkosi`: they act purely as cross-installation unpackers targeting the raw
       disk image (`-o RootDir=...`, `--installroot=...`), never touch host system
@@ -749,12 +760,13 @@ spawny
 
 **Global Options**:
 
-- `--distro <ubuntu|fedora|arch|all>`: Target Linux distribution(s).
+- `--distro <debian|ubuntu|fedora|arch|all>`: Target Linux distribution(s).
     - If omitted in interactive mode:
         - For batch commands (`run`, `script`, `setup`, `teardown`, `reset`, `clean`,
           `start`, `stop`): launches `r3bl_tui::choose()` with `HowToChoose::Multiple`
-          presenting checkboxes for the 3 supported distros (`Ubuntu 24.04 LTS`,
-          `Fedora 41`, `Arch Linux`), omitting any redundant "all" items.
+          presenting checkboxes for the 4 supported distros (`Debian Testing (forky)`,
+          `Ubuntu 24.04 LTS`, `Fedora 41`, `Arch Linux`), omitting any redundant "all"
+          items.
         - For single-machine commands (`shell`): launches `r3bl_tui::choose()` with
           `HowToChoose::Single` to select exactly one container.
     - If omitted in non-interactive mode (CI, automated scripts, pipes): Fails fast
@@ -849,12 +861,14 @@ spawny
     - If non-interactive (CI, pipes, scripts): Disables spinners, prints sequential
       timestamped log lines, and fails fast if sudo or required arguments are missing.
 - **Unified Multi-Distro Spinner**: A single coordinator `Spinner` tracking status across
-  all active containers (e.g., `[Ubuntu: running, Fedora: completed, Arch: running]`),
-  preventing raw mode collisions from multiple concurrent spinners.
+  all active containers (e.g.,
+  `[Debian: running, Ubuntu: running, Fedora: completed, Arch: running]`), preventing raw
+  mode collisions from multiple concurrent spinners.
 - **Interactive Selection**: Contextual `r3bl_tui::choose()` menus:
     - Multiselect via `HowToChoose::Multiple` for batch commands (`run`, `script`,
       `setup`, `teardown`, `reset`, `clean`, `start`, `stop`), presenting checkboxes for
-      the 3 distributions (`Ubuntu`, `Fedora`, `Arch`) without redundant "all" items.
+      the 4 distributions (`Debian`, `Ubuntu`, `Fedora`, `Arch`) without redundant "all"
+      items.
     - Single-select via `HowToChoose::Single` for `shell` container selection.
     - Action launcher menu when `spawny` is invoked with no arguments.
 - **Formatted Status Tables**: Renders styled machine status, IP addresses, and zygote
@@ -956,7 +970,7 @@ validation**:
       organized into namespaced modules (`container_defaults` for `DEFAULT_UID`,
       `DEFAULT_UID_STR`, `DEFAULT_GID`, `DEFAULT_GID_STR`, `DEFAULT_USER`, `DEFAULT_HOME`,
       `DEFAULT_WORKDIR`, `DEFAULT_SHELL`; `host_defaults` for `MIN_HOST_FREE_DISK_BYTES`
-      set to 20 GB, with rustdocs cross-referencing `OutputSize=15G` in `mkosi.conf`;
+      set to 25 GB, with rustdocs cross-referencing `OutputSize=15G` in `mkosi.conf`;
       `host_paths` for `ZYGOTES_DIR`, `MACHINES_DIR`, `UNIX_EXPORT_DIR`,
       `EPHEMERAL_CONFIG_PREFIX`, `CONTAINER_NAME_PREFIX`, `BRIDGE_NAME` (`"spawny0"`), and
       `FORBIDDEN_DELETION_PATHS` array, with rustdocs on `UNIX_EXPORT_DIR` explaining the
@@ -964,9 +978,12 @@ validation**:
       container termination). Eliminates magic numbers/strings and avoids runtime string
       allocations.
 - [ ] Create `build-infra/mkosi/mkosi.conf` with shared base configuration specifying
-      `Format=disk` (raw GPT disk image), `WithNetwork=yes` (network access enabled for
-      chroot toolchain installation), and `OutputSize=15G` (preceded by a comment
-      referencing `MIN_HOST_FREE_DISK_BYTES` in `constants.rs`).
+      `Format=disk` (raw GPT disk image, reusable with v3 `Bootable=yes` / `mkosi vm`),
+      `WithNetwork=yes` (network access enabled for chroot toolchain installation), and
+      `OutputSize=15G` (preceded by a comment referencing `MIN_HOST_FREE_DISK_BYTES` in
+      `constants.rs`).
+- [ ] Create `build-infra/mkosi/mkosi.profiles/debian/mkosi.conf` for Debian Testing
+      (`forky`, Snap/PPA-free upstream baseline for TUXEDO OS).
 - [ ] Create `build-infra/mkosi/mkosi.profiles/ubuntu/mkosi.conf` for Ubuntu 24.04 LTS.
 - [ ] Create `build-infra/mkosi/mkosi.profiles/fedora/mkosi.conf` for Fedora 41.
 - [ ] Create `build-infra/mkosi/mkosi.profiles/arch/mkosi.conf` for Arch Linux rolling.
@@ -976,7 +993,7 @@ validation**:
       `systemd-resolved` never binds UDP `5353`/`5355`.
 - [ ] Create `build-infra/mkosi/mkosi.extra/etc/systemd/network/80-spawny-host0.network`
       configuring `[Match] Name=host0` / `[Network] DHCP=yes` so guest `systemd-networkd`
-      brings up `host0` on the `spawny0` bridge across Ubuntu, Fedora, and Arch.
+      brings up `host0` on the `spawny0` bridge across Debian, Ubuntu, Fedora, and Arch.
 - [ ] Create `build-infra/mkosi/mkosi.postinst.chroot` for hermetic setup: Creates user
       `tester` explicitly with home directory
       (`useradd -m -s /usr/bin/fish -u 1000 -U tester`). Configures passwordless sudo in
@@ -997,20 +1014,20 @@ validation**:
       `systemctl --version` for `ConsoleBackend::resolve_for_host()`. Hardware capacity
       deduction (RAM from `/proc/meminfo`, cores from `available_parallelism`). Free disk
       space validation: queries `/var/lib` via `statvfs` against
-      `MIN_HOST_FREE_DISK_BYTES` (20 GB).
+      `MIN_HOST_FREE_DISK_BYTES` (25 GB).
 - [ ] Implement `build-infra/src/spawny/nspawn/prereqs.rs`: Validates core host utilities:
       `systemd-nspawn`, `systemd-run`, `machinectl`, and `mkosi`. Uses `HostDistroFamily`
       to distinguish host package managers (`pacman`, `apt`, `dnf`) and generate install
       commands. Distinguishes host package managers from guest bootstrapping tools (`apt`
-      and `ubuntu-keyring` for Ubuntu, `dnf5` for Fedora, `pacman` for Arch). Includes
-      comprehensive rustdocs explaining why `apt` + `ubuntu-keyring` and `dnf5` are
-      required on non-Debian/non-Fedora hosts (e.g. CachyOS): `mkosi` invokes them as
-      cross-installation unpackers (`-o RootDir=...`, `--installroot=...`) to assemble
-      target `.raw` images without touching host packages, and they are strictly
-      build-time prerequisites (only invoked during `spawny setup`). Validates terminal
-      interactivity. Checks/provisions the dedicated `spawny0` host NAT bridge
-      (`10.88.0.1/24` + UFW forwarding rule if host UFW is active) during `setup` and
-      cleans it up during `teardown`.
+      + `debian-archive-keyring` for Debian Testing, `apt` + `ubuntu-keyring` for Ubuntu,
+      `dnf5` for Fedora, `pacman` for Arch). Includes comprehensive rustdocs explaining
+      why `apt` + keyrings and `dnf5` are required on non-Debian/non-Fedora hosts (e.g.
+      CachyOS): `mkosi` invokes them as cross-installation unpackers (`-o RootDir=...`,
+      `--installroot=...`) to assemble target `.raw` images without touching host
+      packages, and they are strictly build-time prerequisites (only invoked during
+      `spawny setup`). Validates terminal interactivity. Checks/provisions the dedicated
+      `spawny0` host NAT bridge (`10.88.0.1/24` + UFW forwarding rule if host UFW is
+      active) during `setup` and cleans it up during `teardown`.
 - [ ] **Mandatory manual review:** Verify every file modified in this phase for correct
       implementation and ensure no regressions.
     - [ ] `build-infra/Cargo.toml`
@@ -1020,6 +1037,7 @@ validation**:
     - [ ] `build-infra/mkosi/mkosi.conf`
     - [ ] `build-infra/mkosi/mkosi.extra/etc/systemd/resolved.conf.d/99-spawny-disable-mdns.conf`
     - [ ] `build-infra/mkosi/mkosi.extra/etc/systemd/network/80-spawny-host0.network`
+    - [ ] `build-infra/mkosi/mkosi.profiles/debian/mkosi.conf`
     - [ ] `build-infra/mkosi/mkosi.profiles/ubuntu/mkosi.conf`
     - [ ] `build-infra/mkosi/mkosi.profiles/fedora/mkosi.conf`
     - [ ] `build-infra/mkosi/mkosi.profiles/arch/mkosi.conf`
@@ -1127,9 +1145,10 @@ validation**:
       interactive mode, delegates to `choose_menu`.
 - [ ] Implement `build-infra/src/spawny/tui/choose_menu.rs` wrapping `r3bl_tui::choose()`:
       `choose_distros_multiselect()` using `HowToChoose::Multiple` presenting checkboxes
-      for the 3 distributions (`Ubuntu 24.04 LTS`, `Fedora 41`, `Arch Linux`) without
-      redundant "all" items for batch commands; `choose_distro_single()` using
-      `HowToChoose::Single` for `shell`; and action launcher menu for bare `spawny`.
+      for the 4 distributions (`Debian Testing (forky)`, `Ubuntu 24.04 LTS`, `Fedora 41`,
+      `Arch Linux`) without redundant "all" items for batch commands;
+      `choose_distro_single()` using `HowToChoose::Single` for `shell`; and action
+      launcher menu for bare `spawny`.
 - [ ] Implement `build-infra/src/spawny/tui/status_table.rs` formatting machine and zygote
       state tables.
 - [ ] Implement `build-infra/src/spawny/tui/progress.rs` rendering live parallel
@@ -1233,9 +1252,9 @@ validation**:
 
 **Comprehensive validation of spawny across distros before legacy retirement**:
 
-- [ ] Run `spawny setup --distro all` and verify `mkosi` builds Arch, Ubuntu, and Fedora
-      raw images (`.raw`) with pre-baked `rustup` toolchains and provisions the `spawny0`
-      bridge.
+- [ ] Run `spawny setup --distro all` and verify `mkosi` builds Debian Testing (`forky`),
+      Ubuntu, Fedora, and Arch raw images (`.raw`) with pre-baked `rustup` toolchains and
+      provisions the `spawny0` bridge.
 - [ ] Run `spawny status` and verify all machines and zygotes are registered (with
       distinct per-container bridge IPs when booted).
 - [ ] Run `spawny run ubuntu "echo hello"` and verify auto-boot and state persistence.
@@ -1311,15 +1330,16 @@ validation**:
 
 ### Distro Coverage Matrix
 
-| Distribution   | Version / Release | Backend Tool       | Default User | Package Manager | Zygote Path                          |
-| :------------- | :---------------- | :----------------- | :----------- | :-------------- | :----------------------------------- |
-| **Ubuntu**     | 24.04 LTS (Noble) | `mkosi` + `apt`    | `tester`     | `apt`           | `/var/lib/spawny/zygotes/ubuntu.raw` |
-| **Fedora**     | 41                | `mkosi` + `dnf5`   | `tester`     | `dnf`           | `/var/lib/spawny/zygotes/fedora.raw` |
-| **Arch Linux** | Rolling           | `mkosi` + `pacman` | `tester`     | `pacman`        | `/var/lib/spawny/zygotes/arch.raw`   |
+| Distribution       | Version / Release | Backend Tool       | Default User | Package Manager | Zygote Path                          |
+| :----------------- | :---------------- | :----------------- | :----------- | :-------------- | :----------------------------------- |
+| **Debian Testing** | `forky`           | `mkosi` + `apt`    | `tester`     | `apt`           | `/var/lib/spawny/zygotes/debian.raw` |
+| **Ubuntu**         | 24.04 LTS (Noble) | `mkosi` + `apt`    | `tester`     | `apt`           | `/var/lib/spawny/zygotes/ubuntu.raw` |
+| **Fedora**         | 41                | `mkosi` + `dnf5`   | `tester`     | `dnf`           | `/var/lib/spawny/zygotes/fedora.raw` |
+| **Arch Linux**     | Rolling           | `mkosi` + `pacman` | `tester`     | `pacman`        | `/var/lib/spawny/zygotes/arch.raw`   |
 
 ### Command Verification Checklist
 
-- [ ] `spawny setup`: Builds all 3 distros using `mkosi` and creates golden `.raw` images.
+- [ ] `spawny setup`: Builds all 4 distros using `mkosi` and creates golden `.raw` images.
 - [ ] `spawny teardown`: Stops running containers and removes images with defensive path
       checks.
 - [ ] `spawny run --ephemeral "<command>"`: Clean-room command runner across all distros
@@ -1388,8 +1408,10 @@ clean contract without leaking unsupported semantics across tiers.
   Introduce a `MachineBackend` trait/enum (`Nspawn` | `MicroVm`) so full multi-distro
   Linux testing works identically across Linux, macOS, and Windows:
     - **Linux:** `systemd-nspawn` remains the fast default; an optional **KVM MicroVM**
-      backend booting the exact same `mkosi` `.raw` images (`Bootable=yes` / `mkosi vm`)
-      unlocks kernel, initramfs, bootloader, LUKS/`cryptsetup`, and strong-isolation tests
+      backend booting the exact same `mkosi` `.raw` images (`Bootable=yes` / `mkosi vm`
+      or `libvirt`) unlocks real-kernel, initramfs/bootloader rebuild (`mkinitcpio`,
+      `dracut`, `update-initramfs`), `systemd-udevd`, `nftables`/UFW, `NetworkManager`,
+      LUKS/`cryptsetup`, and strong-isolation smoke tests (e.g., `setup-buddy` Phase 5)
       that shared-kernel `nspawn` cannot perform.
     - **macOS:** Apple **`Virtualization.framework`** MicroVM (via `vfkit`, `Lima`, or a
       thin VF bridge — preferred over single-app `libkrun` for full `systemd` PID 1 `.raw`
@@ -1438,9 +1460,9 @@ Rust Library OS; v0.2.0 as of Dec 2026, APIs still evolving toward stability):
    `spawny setup`. Those hosts must download checksum-verified prebuilt golden
    `<distro>-<arch>.raw.zst` zygotes (built in Linux CI / GitHub Releases) or bootstrap
    from official cloud images.
-2. **Apple Silicon is `aarch64`:** Ubuntu ARM64 and Fedora ARM64 run natively at full
-   speed on Apple Silicon, whereas upstream Arch Linux is `x86_64`-only and requires
-   either Arch Linux ARM or Rosetta/QEMU `x86_64` emulation.
+2. **Apple Silicon is `aarch64`:** Debian ARM64, Ubuntu ARM64, and Fedora ARM64 run
+   natively at full speed on Apple Silicon, whereas upstream Arch Linux is `x86_64`-only
+   and requires either Arch Linux ARM or Rosetta/QEMU `x86_64` emulation.
 3. **Transport Abstraction:** `nspawn` executes via `nsenter` + `machinectl`; MicroVMs
    execute via a lightweight guest agent over `vsock` (or SSH) and share host paths via
    `virtiofs`.

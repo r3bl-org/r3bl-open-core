@@ -24,7 +24,7 @@ pub async fn try_handle_branch_delete_command(
     maybe_branch_name: Option<String>,
 ) -> Result<CommandRunReport<CommandRunDetails>, GitiBranchError> {
     report_analytics::start_task_to_generate_event(
-        String::new(),
+        None,
         AnalyticsAction::GitiBranchDelete,
     );
 

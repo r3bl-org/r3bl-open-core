@@ -4,7 +4,7 @@
 
 //! Model Context Protocol (MCP) server for [`rust-analyzer`]. Built with Rust standard
 //! library threads to provide fast AST navigation, hover, definitions, code actions, and
-//! compiler diagnostics for AI / LLM coding agents (Claude, Antigravity, Cursor, etc.).
+//! compiler diagnostics for AI / LLM coding agents (such as Google Antigravity).
 //!
 //! # Why Yet Another rust-analyzer MCP Server?
 //!
@@ -51,11 +51,12 @@
 //! Node.js and `npx` are only required if running integration tests with
 //! `@modelcontextprotocol/inspector`.
 //!
-//! # Configuration Examples
+//! # Configuration
 //!
 //! This server implements standard Model Context Protocol [`stdio`] transport and has
 //! been verified for live pair-programming workflows with **Google Antigravity (`agy` CLI
-//! & IDE)**, **OpenCode**, and **Claude Code**.
+//! & IDE)**. Any other MCP-compatible LLM coding agent can register the
+//! `rust-analyzer-mcp-server` command using its own `stdio` MCP configuration.
 //!
 //! ## Google Antigravity (CLI & IDE)
 //!
@@ -70,29 +71,6 @@
 //!         }
 //!     }
 //! }
-//! ```
-//!
-//! ## OpenCode
-//!
-//! Add to project config (`opencode.json`) or global config
-//! (`~/.config/opencode/opencode.json`):
-//!
-//! ```json
-//! {
-//!     "mcpServers": {
-//!         "rust-analyzer": {
-//!             "command": "rust-analyzer-mcp-server"
-//!         }
-//!     }
-//! }
-//! ```
-//!
-//! ## Claude Code
-//!
-//! Add directly using the Claude CLI:
-//!
-//! ```bash
-//! claude mcp add rust-analyzer -- rust-analyzer-mcp-server
 //! ```
 //!
 //! # CLI Options
@@ -154,8 +132,8 @@
 //! The complete interaction workflow consists of five distinct steps:
 //!
 //! 1. **User Launches Agent**
-//!     - The user starts their AI / LLM coding agent (such as Google Antigravity `agy`,
-//!       Claude Code, Cursor, or VS Code) in a local folder containing a Rust project.
+//!     - The user starts their AI / LLM coding agent (such as Google Antigravity `agy` or
+//!       VS Code) in a local folder containing a Rust project.
 //! 2. **Agent Configuration**
 //!     - The user configures the agent to register `rust-analyzer-mcp-server` as a local
 //!       tool provider (via its MCP settings or configuration file).
@@ -173,7 +151,7 @@
 //! ```text
 //! ┌────────────────────────────────────────────────────────┐
 //! │          HOST PROCESS: AI / LLM CODING AGENT           │
-//! │            (Antigravity / VSCode / Claude)             │
+//! │             (Google Antigravity / VS Code)             │
 //! └───────────────────────────┬────────────────────────────┘
 //!                             │
 //!         [Launches rust-analyzer-mcp-server binary]
@@ -432,12 +410,12 @@
 //!    single-threaded line reader with no lock contention. Each MCP request is consumed,
 //!    translated into an LSP request, synchronously resolved against [`rust-analyzer`],
 //!    and the response is written back to [`stdout`] before the next line is read.
-//!    - This doesn't add perceptible latency in agent loops. LLM inference (e.g. Claude,
-//!      Gemini, etc.) may take 500 ms to 3,000 ms+ per conversational turn to reason and
-//!      generate tokens. A tool execution latency of 1 to 10 ms represents less than 1%
-//!      of that turn latency. Even if an agent issues a batch of 3 sequential tool calls
-//!      (3 × 5 ms = 15 ms total), the execution time is completely imperceptible compared
-//!      to the seconds spent in LLM network inference.
+//!    - This doesn't add perceptible latency in agent loops. LLM inference (e.g., Gemini)
+//!      may take 500 ms to 3,000 ms+ per conversational turn to reason and generate
+//!      tokens. A tool execution latency of 1 to 10 ms represents less than 1% of that
+//!      turn latency. Even if an agent issues a batch of 3 sequential tool calls (3 × 5
+//!      ms = 15 ms total), the execution time is completely imperceptible compared to the
+//!      seconds spent in LLM network inference.
 //!
 //! # Threading Model
 //!
@@ -548,20 +526,26 @@
 //! [`McpServerError`]: crate::error::McpServerError
 //! [`rust-analyzer`]: https://rust-analyzer.github.io/
 //! [`RustAnalyzerClient::try_start`]: crate::lsp::RustAnalyzerClient::try_start
-//! [`RustAnalyzerMCPServer::try_enter_main_event_loop`]: crate::mcp::RustAnalyzerMCPServer::try_enter_main_event_loop
+//! [`RustAnalyzerMCPServer::try_enter_main_event_loop`]:
+//!     crate::mcp::RustAnalyzerMCPServer::try_enter_main_event_loop
 //! [`serde_json::Value`]: https://docs.rs/serde_json/latest/serde_json/enum.Value.html
 //! [`ServerReadinessMonitor`]: crate::lsp::ServerReadinessMonitor
-//! [`spawn_stderr_reader_thread`]: crate::lsp::RustAnalyzerClient::spawn_stderr_reader_thread
-//! [`spawn_stdout_reader_thread`]: crate::lsp::RustAnalyzerClient::spawn_stdout_reader_thread
+//! [`spawn_stderr_reader_thread`]:
+//!     crate::lsp::RustAnalyzerClient::spawn_stderr_reader_thread
+//! [`spawn_stdout_reader_thread`]:
+//!     crate::lsp::RustAnalyzerClient::spawn_stdout_reader_thread
 //! [`stderr`]: https://doc.rust-lang.org/std/io/fn.stderr.html
 //! [`stdin`]: https://doc.rust-lang.org/std/io/fn.stdin.html
 //! [`stdio`]: https://doc.rust-lang.org/std/io/index.html
 //! [`stdout`]: https://doc.rust-lang.org/std/io/fn.stdout.html
 //! [`sync_channel(1)`]: https://doc.rust-lang.org/std/sync/mpsc/fn.sync_channel.html
 //! [`value_ext`]: crate::value_ext
-//! [article]: https://developerlife.com/2026/08/22/to-async-or-not-to-async-rust-mcp-server/
-//! [lsp-pos]: https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#position
-//! [lsp-spec]: https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/
+//! [article]:
+//!     https://developerlife.com/2026/08/22/to-async-or-not-to-async-rust-mcp-server/
+//! [lsp-pos]:
+//!     https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#position
+//! [lsp-spec]:
+//!     https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/
 //! [R3BL]: https://r3bl.com
 
 // Attach modules.

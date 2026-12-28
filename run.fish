@@ -279,6 +279,7 @@ end
 # - cargo-workspaces: Multi-crate workspace management
 # - cargo-cache: Cargo cache management
 # - cargo-outdated: Dependency version checker
+# - cargo-edit: Upgrade dependency versions in Cargo.toml (`cargo upgrade`)
 # - cargo-update: Update installed binaries
 # - cargo-deny: Supply chain security auditing
 # - cargo-unmaintained: Check for unmaintained dependencies
@@ -311,6 +312,7 @@ function install-cargo-tools
         "cargo-workspaces" \
         "cargo-cache" \
         "cargo-outdated" \
+        "cargo-edit" \
         "cargo-update" \
         "cargo-deny" \
         "cargo-unmaintained" \
@@ -787,14 +789,16 @@ function serve-docs
     serve target/doc
 end
 
+# Upgrades dependencies across the entire workspace to the latest versions
+# (including breaking major releases via `--incompatible`), then refreshes
+# `Cargo.lock` (honoring Cargo's `min-publish-age` cooldown).
 function upgrade-deps
-    for folder in $workspace_folders
-        cd $folder
-        echo (set_color magenta)"≡ Upgrading $folder .. ≡"(set_color normal)
-        cargo outdated --workspace --verbose
-        cargo upgrade --verbose
-        cd ..
-    end
+    echo (set_color magenta)"≡ Checking outdated workspace dependencies .. ≡"(set_color normal)
+    cargo outdated --workspace --verbose
+    echo (set_color magenta)"≡ Upgrading workspace dependencies (--incompatible) .. ≡"(set_color normal)
+    cargo upgrade --incompatible --verbose
+    echo (set_color magenta)"≡ Updating Cargo.lock .. ≡"(set_color normal)
+    cargo update
 end
 
 # Updates all installed cargo development tools to their latest versions.

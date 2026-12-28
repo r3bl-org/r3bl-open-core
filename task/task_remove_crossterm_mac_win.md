@@ -78,7 +78,10 @@ validation before `crossterm` removal.
 
 - [ ] Verify zero remaining `crossterm` usages in the codebase.
 - [ ] Remove `crossterm` dependency from `tui/Cargo.toml`.
-- [ ] Remove `TerminalLibBackend::Crossterm` and `crossterm_backend/`.
+- [ ] Remove `TerminalLibBackend::Crossterm`, `crossterm_backend/`, and
+      `tui/src/core/tui_style/crossterm_color_converter.rs` (leaving `PixelCharRenderer`
+      and the single centralized `Option<SgrCode>` sink from `task_fix_degrade_color.md`
+      as the sole color-rendering path in `r3bl_tui`).
 - [ ] Update documentation and crate architecture diagrams.
 - [ ] Final validation across all platforms (`/test-cross-platform` +
       `./check.fish --full`).

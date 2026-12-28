@@ -112,7 +112,7 @@ _Meta Task: Prepare v0.8.0 Release_
 - [ ] [task_binaries_self_upgrade_support.md](task_binaries_self_upgrade_support.md)
 - [ ] [task_http_testing_in_roc.md](task_http_testing_in_roc.md)
 - [ ] [task_cleanup_miette_error_sloppiness.md](task_cleanup_miette_error_sloppiness.md)
-- [ ] [task_standardize_long_only_cli_args.md](task_standardize_long_only_cli_args.md)
+- [x] [task_standardize_long_only_cli_args.md](done/task_standardize_long_only_cli_args.md)
 - [ ] [task_fix_cross_platform_tests.md](task_fix_cross_platform_tests.md)
 - [ ] [task_harden_exec_file_etxtbsy.md](task_harden_exec_file_etxtbsy.md)
 - [ ] [task_remove_smallvec_and_smallstr.md](task_remove_smallvec_and_smallstr.md)
@@ -157,6 +157,9 @@ _Meta Task: Prepare v0.8.0 Release_
 - [ ] [remove tokio from tui](task_remove_tokio.md)
     - With all UI consolidated on `TerminalWindow`, convert `TerminalWindow` &
       `InputDevice` to sync and drop Tokio completely from `tui`
+- [ ] [remove crossterm on macOS & Windows](task_remove_crossterm_mac_win.md)
+    - Implement native macOS & Windows `DirectToAnsi` input/raw-mode drivers and drop
+      `crossterm`, `crossterm_backend/`, and `crossterm_color_converter.rs` completely
 
 # [TODO] Enhance editor & edi
 

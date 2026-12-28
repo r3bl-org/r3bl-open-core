@@ -38,7 +38,7 @@ async fn main_impl() -> ExitCode {
 
     upgrade_check::start_task_to_check_if_upgrade_is_needed();
     report_analytics::start_task_to_generate_event(
-        String::new(),
+        None,
         AnalyticsAction::AppStart(env!("CARGO_BIN_NAME")),
     );
 
@@ -72,7 +72,7 @@ pub async fn launch_giti(cli_arg: CLIArg) -> ExitCode {
         // This branch is for strange errors like terminal not interactive.
         Err(error) => {
             report_analytics::start_task_to_generate_event(
-                String::new(),
+                None,
                 AnalyticsAction::AppFailedToRun(env!("CARGO_BIN_NAME")),
             );
             report_unrecoverable_error(

@@ -127,7 +127,7 @@ pub mod file_utils {
 
         tokio::spawn(async move {
             report_analytics::start_task_to_generate_event(
-                String::new(),
+                None,
                 AnalyticsAction::EdiFileSave,
             );
             let result_file_write = std::fs::write(&*file_path, &content);

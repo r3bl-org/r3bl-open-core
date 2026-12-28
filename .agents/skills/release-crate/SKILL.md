@@ -144,27 +144,59 @@ canonical examples.
 - Identify whether the crate is a **binary crate** (`cmdr`, `build-infra`,
   `rust-analyzer-mcp-server`) or **library crate** (`analytics_schema`, `tui`).
 
-### Step 2. Bump Version in `<crate>/Cargo.toml`
+### Step 2. Bump Version and Dependencies in `<crate>/Cargo.toml`
 
 - Update the `version` field to the new version.
 - Update any dependent workspace crates' `Cargo.toml` version pins if releasing in a wave
   (e.g., `r3bl_tui = { path = "../tui", version = "X.Y.Z" }`).
+- Upgrade external dependencies in `<crate>/Cargo.toml` to the **latest versions
+  (including breaking major releases)** and refresh `Cargo.lock`:
+    - Run `cargo upgrade --dry-run --incompatible --verbose` (from `cargo-edit`, installed
+      via `fish run.fish install-cargo-tools`) from the workspace root to inspect each
+      crate's `old req | compatible | latest` table without modifying other workspace
+      members. _(Note: `cargo upgrade` always scans the entire workspace — even when run
+      inside `<crate>/` or with `--manifest-path` — and `-p <PKGID>` upgrades that
+      **dependency** crate across the entire workspace, not a single workspace member.
+      Without `--incompatible`, `cargo upgrade` only bumps SemVer-compatible versions; we
+      want `--incompatible` / `latest` so releases ship on the newest dependency versions
+      and adapt our code to any breaking API changes.)_
+    - Update `<crate>/Cargo.toml` to the latest versions from the `latest` column (or run
+      `cargo upgrade --incompatible --verbose` when intentionally upgrading the entire
+      workspace at once), and adapt code to any breaking dependency changes.
+    - Refresh `Cargo.lock` with `cargo update -p <dep1> -p <dep2> ...` (or `cargo update`
+      for the entire lockfile) plus `cargo update --workspace`. Because `cargo upgrade`
+      queries the raw crates.io index and ignores Cargo's `min-publish-age` cooldown,
+      `cargo update` is what enforces it — if a brand-new release is rejected for being
+      inside the cooldown window, dial that requirement back in `<crate>/Cargo.toml` to
+      Cargo's suggested version and re-run `cargo update`.
 
-### Step 3. Update `CHANGELOG.md` with Bi-Directional Link
+### Step 3. Update `CHANGELOG.md` (Concise Overview + GitHub Release Link)
+
+**Single-Source-of-Truth Policy:** `docs/release-notes/<crate>/vX_Y_Z.md` (published as
+the GitHub Release) is the **canonical detailed record**. `CHANGELOG.md` is a **scannable
+executive index** for people browsing on GitHub — never copy-paste full release-note
+prose, sub-bullets, code snippets, or GIFs into `CHANGELOG.md`.
 
 - Add the new version entry under the crate's section in `CHANGELOG.md` (before existing
   entries).
-- Add the bi-directional link callout below the version header pointing to the GitHub
-  Release page:
+- Add the bi-directional link callout immediately below the version header pointing to the
+  GitHub Release page
+  (`https://github.com/r3bl-org/r3bl-open-core/releases/tag/vX.Y.Z-<crate>`), using a
+  reference-style link defined at the bottom of `CHANGELOG.md`:
 
 ```markdown
 ### vX.Y.Z (YYYY-MM-DD)
 
-> 🔗 **Release Notes & Migration Guide**:
-> [vX.Y.Z-<crate>](https://github.com/r3bl-org/r3bl-open-core/releases/tag/vX.Y.Z-<crate>)
+> 🔗 **Release Notes**: [vX.Y.Z-<crate>]
 ```
 
-- Document Breaking Changes, Added, Changed, Fixed, and Performance sections.
+_(Use `> 🔗 **Release Notes & Migration Guide**: [vX.Y.Z-<crate>]` for major breaking
+releases that include a migration guide.)_
+
+- Keep the entry body brief and scannable: a 1–2 sentence overview or 2–5 terse 1-line
+  highlights across `Breaking Changes`, `Added`, `Changed`, and `Fixed`. Put all full
+  explanations, migration snippets, exact dependency tables, and benchmarks in Step 4's
+  standalone release notes file instead.
 - Pin any repo file/asset links inside `CHANGELOG.md` to a release tag (`vX.Y.Z-<crate>`)
   or commit SHA rather than `main`.
 - Format `CHANGELOG.md`:
@@ -175,6 +207,9 @@ prettier --write CHANGELOG.md
 
 ### Step 4. Create Standalone Release Notes in `docs/release-notes/<crate>/vX_Y_Z.md`
 
+This file is the **Single Source of Truth** for the release's full details (published
+verbatim as the GitHub Release via `--notes-file`).
+
 - Use **underscores** in the Markdown filename (`vX_Y_Z.md`) so VS Code tab titles render
   cleanly, while keeping SemVer dots in git tags and GitHub Release titles
   (`vX.Y.Z-<crate>`).
@@ -182,8 +217,8 @@ prettier --write CHANGELOG.md
 - Create `docs/release-notes/<crate>/vX_Y_Z.md` containing:
     1. Standardized Discoverability Intro block (from above, with nightly notice where
        applicable).
-    2. Motivation, highlights, and Breaking Changes / Migration Guide (with before/after
-       snippets for breaking releases).
+    2. Full motivation, highlights, dependency bumps, and Breaking Changes / Migration
+       Guide (with before/after code or wire-shape snippets for breaking releases).
     3. Performance & benchmark highlights (with deep-dive links if applicable).
     4. **Tag-Pinned Repo Links**: Always pin repository file/asset URLs (`blob/`, `tree/`,
        `raw.githubusercontent.com/`) to this crate's release tag (`vX.Y.Z-<crate>`) rather
@@ -310,11 +345,16 @@ cargo install --path <crate> --force
 
 ## Checklist Summary
 
-1. [ ] Version bumped in `<crate>/Cargo.toml` (and workspace dependency versions updated)
-2. [ ] `CHANGELOG.md` updated (entry with release notes link +
-       `prettier --write CHANGELOG.md`)
-3. [ ] `docs/release-notes/<crate>/vX_Y_Z.md` created with intro, highlights, tag-pinned
-       repo links, and `CHANGELOG.md` anchor link
+1. [ ] Version and external dependencies bumped to latest (including breaking major
+       releases via `cargo upgrade --dry-run --incompatible --verbose`) in
+       `<crate>/Cargo.toml`, code adapted if needed, workspace consumer pins updated, and
+       `Cargo.lock` refreshed via `cargo update` honoring `min-publish-age`
+2. [ ] `CHANGELOG.md` updated with a concise, scannable overview + GitHub Release link (no
+       verbatim duplication of release notes) and formatted via
+       `prettier --write CHANGELOG.md`
+3. [ ] `docs/release-notes/<crate>/vX_Y_Z.md` created as the canonical release record with
+       intro, full highlights/migration/dep bumps, tag-pinned repo links, and
+       `CHANGELOG.md` anchor link
 4. [ ] `docs/release-guide.md` updated
 5. [ ] `cargo update --workspace`, `./check.fish --fmt`, and `cargo readme > README.md`
        completed

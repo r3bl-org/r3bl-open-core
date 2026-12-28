@@ -111,12 +111,19 @@ Level 2:  r3bl-build-infra      r3bl-rust-analyzer-mcp-server
 Once Phase 1B aligns `.agents/skills/release-crate/SKILL.md`, Phases 2–6 follow `/release`
 directly with these wave-specific rules:
 
-1. **Format → README → Validate order:** Run `cargo update --workspace` and
-   `./check.fish --fmt`, regenerate `README.md` via `cargo readme` uniformly across all 5
-   crates, _then_ run remaining checks (`--clippy`, `--quick-doc`, `--test` as separate
-   invocations since `check.fish` only parses `$argv[1]`, plus `cargo test --doc -q`).
-   Phase 3 (`r3bl_tui`) runs `./check.fish --full` (which already includes doctests) and
-   `/test-cross-platform`.
+1. **Upgrade deps → Format → README → Validate order:** Before finalizing each crate,
+   inspect upgradable external dependencies from the workspace root via
+   `cargo upgrade --dry-run --incompatible --verbose` (from `cargo-edit`; note that
+   `cargo upgrade` always scans the whole workspace and `-p <PKGID>` upgrades that
+   _dependency_ crate across the entire workspace rather than a single workspace member),
+   bump `<crate>/Cargo.toml` to the **latest versions including breaking major releases**
+   (`--incompatible` / `latest` column) and adapt our code for any breaking API changes,
+   refresh `Cargo.lock` with `cargo update -p <deps...>` / `cargo update --workspace`
+   (honoring Cargo's `min-publish-age` cooldown), sync any version numbers cited in
+   `CHANGELOG.md` / release notes, run `./check.fish --fmt`, regenerate `README.md` via
+   `cargo readme` uniformly across all 5 crates, _then_ run `/check-code-quality`
+   (`./check.fish --full`, which covers clippy, docs, tests, doctests, and lychee; Phase 3
+   `r3bl_tui` also runs `/test-cross-platform`).
 2. **Review before irreversible actions:** Run `cargo package --list --allow-dirty` +
    `cargo publish --dry-run --allow-dirty` (without `--no-verify`), audit `git diff`,
    review every file in the phase's Mandatory Manual Review list, and get explicit user
@@ -286,37 +293,98 @@ notes on disk, and push the doc-prep commit to `origin/main` before publishing a
 
 ## Phase 2: Release `r3bl_analytics_schema` `0.0.4`
 
-- [ ] Finish `analytics_schema/src/lib.rs` doc updates before `cargo readme`: add a brief
-      link to `docs/why-good-docs-and-tests-matter.md`, and replace bare intra-doc links
-      (`AnalyticsRecord`, `AnalyticsEvent`, `AnalyticsEventNoTimestamp`) with explicit
-      `https://docs.rs/r3bl_analytics_schema/latest/r3bl_analytics_schema/struct.<Name>.html`
-      URLs or plain backticks (never `crate::...` ref-defs, which `cargo readme` emits as
-      broken non-URLs in `README.md`).
-- [ ] Bump `version = "0.0.4"` in `analytics_schema/Cargo.toml` (adding `authors`,
-      `keywords`, and `categories` for crates.io metadata parity with the other 4 crates)
-      and update `r3bl_analytics_schema` version in `cmdr/Cargo.toml`.
-- [ ] Verify `CHANGELOG.md` (`### v0.0.4 (2026-12-24)`) and
-      `docs/release-notes/r3bl_analytics_schema/v0_0_4.md` bottom anchor match the actual
-      publish date (only update if published after `2026-12-24`), and update
-      `docs/release-guide.md`.
-- [ ] Run `/release` prep & verification per `Wave-Specific Protocol Deltas`.
-- [ ] **Mandatory manual review (before commit, tag & publish):**
-    - [ ] `analytics_schema/src/lib.rs`
-    - [ ] `analytics_schema/Cargo.toml`
-    - [ ] `analytics_schema/README.md`
-    - [ ] `cmdr/Cargo.toml`
-    - [ ] `Cargo.lock`
-    - [ ] `CHANGELOG.md` _(if publish date changed)_
-    - [ ] `docs/release-notes/r3bl_analytics_schema/v0_0_4.md` _(if publish date changed)_
-    - [ ] `docs/release-guide.md`
+- [x] Redesign `r3bl_analytics_schema` as a clean-sheet 2-domain schema: replace
+      `analytics_data.rs` (`AnalyticsRecord`, `AnalyticsEventNoTimestamp`,
+      `TinyVecBackingStore`, `DEFAULT_TINY_VEC_SIZE`, `smallvec`) with private modules
+      `client_event.rs` (`ClientAnalyticsEvent` with
+      `maybe_proxy_user_id: Option<String>`) and `server_event.rs` (`ServerEventMetadata`
+      with `chrono::DateTime<Utc>` + synced `UUIDv7` `event_id`, composed into nested-JSON
+      `AnalyticsEvent { client, server }`), barrel re-exported from `lib.rs` alongside
+      `chrono::{DateTime, Utc}` and `uuid::Uuid`. Update `cmdr` analytics call sites to
+      `ClientAnalyticsEvent::new(...)` and `None`, and mark Phase 2 done in
+      `task/task_remove_smallvec_and_smallstr.md`.
+- [x] Finish `analytics_schema/src/lib.rs` doc updates before `cargo readme`: reorder
+      sections (`# Why R3BL?` → `# Introduction` / `Core Types` / `Features` / `Usage`
+      with Nightly Rust callout → `# Changelog` → `# Learn how these crates are built`
+      with `docs/why-good-docs-and-tests-matter.md`), using plain backticks for the new
+      crate types so `cargo readme` emits zero broken links in `README.md`.
+- [x] Bump `version = "0.0.4"` in `analytics_schema/Cargo.toml` (adding `authors`,
+      `keywords`, `categories`, and `chrono`, switching `uuid` to `v7` + `serde`, dropping
+      `smallvec`, and bumping all external deps to latest respecting `min-publish-age`:
+      `chrono 0.4.46`, `serde 1.0.230`, `uuid 1.29.3`, `serde_json 1.0.157`) and update
+      `r3bl_analytics_schema` version in `cmdr/Cargo.toml`.
+- [x] Update `CHANGELOG.md` (`### v0.0.4 (2026-12-24)`),
+      `docs/release-notes/r3bl_analytics_schema/v0_0_4.md` (syncing breaking changes,
+      Rust + nested JSON snippet, and `#v004-2026-12-24` anchor), and
+      `docs/release-guide.md`. Fix pre-existing Phase 1 clippy/doc issues in
+      `cmdr/src/env_source/clap_config.rs` and `rust-analyzer-mcp-server/src/lib.rs` /
+      `README.md` (narrowing MCP config docs to Google Antigravity + generic MCP agents).
+- [x] Update release tooling & scripts for latest-dependency upgrades: document the
+      `cargo upgrade --dry-run --incompatible --verbose` + `cargo update`
+      (`min-publish-age`) workflow in `.agents/skills/release-crate/SKILL.md` and
+      `docs/release-guide.md`, add `cargo-edit` to `install-cargo-tools` and simplify
+      `upgrade-deps` in `run.fish` (single workspace pass with `--incompatible` +
+      `cargo update`), map `cargo-edit` → `cargo-upgrade` and `cargo-update` →
+      `cargo-install-update` in `script_lib.fish`, and verify
+      `fish run.fish install-cargo-tools`.
+- [x] Run `/release` prep & verification per `Wave-Specific Protocol Deltas`
+      (`./check.fish --full`, `cargo package --list`, and `cargo publish --dry-run`).
+- [x] **Mandatory manual review (before commit, tag & publish):**
+    - [x] `analytics_schema/src/lib.rs`
+    - [x] `analytics_schema/src/client_event.rs` _(added)_
+    - [x] `analytics_schema/src/server_event.rs` _(added)_
+    - [x] `analytics_schema/src/analytics_data.rs` _(deleted)_
+    - [x] `analytics_schema/Cargo.toml` _(re-review: external deps bumped to latest
+          respecting `min-publish-age`)_
+    - [x] `analytics_schema/README.md`
+    - [x] `cmdr/Cargo.toml`
+    - [x] `cmdr/src/analytics_client/report_analytics.rs`
+    - [x] `cmdr/src/analytics_client/proxy_machine_id.rs`
+    - [x] `cmdr/src/bin/giti.rs`
+    - [x] `cmdr/src/bin/edi.rs`
+    - [x] `cmdr/src/edi/state.rs`
+    - [x] `cmdr/src/giti/branch/branch_delete_command.rs`
+    - [x] `Cargo.lock` _(re-review: bumped `analytics_schema` deps)_
+    - [x] `CHANGELOG.md` _(re-review: 23 entries trimmed + GH Release links per
+          `task/task_fix_changelog.md`)_
+    - [x] `docs/release-notes/r3bl_analytics_schema/v0_0_4.md` _(re-review: synced bumped
+          dep versions + `shuttle.rs` bullet)_
+    - [x] `docs/release-notes/r3bl_tui/v0_8_0.md` _(migrated unique bug fixes +
+          `copypasta`/`emacs` note from `CHANGELOG.md`)_
+    - [x] `docs/release-notes/r3bl-build-infra/v0_0_6.md` _(migrated 3 unique Fixed
+          bullets from `CHANGELOG.md`)_
+    - [x] `docs/release-guide.md` _(re-review: latest-dep + single-source-of-truth
+          policy)_
+    - [x] `.agents/skills/release-crate/SKILL.md` _(latest-dep + single-source-of-truth
+          policy)_
+    - [x] `run.fish` _(`cargo-edit` in `install-cargo-tools`, single-pass `upgrade-deps`)_
+    - [x] `script_lib.fish` _(`cargo-edit` / `cargo-update` binary name mappings)_
+    - [x] `.github/assets/star-history.svg` _(updated by `./check.fish --full`)_
+    - [x] `task/task_remove_smallvec_and_smallstr.md`
+    - [x] `task/task_cmdr_notify_binary.md` _(added — Phase 4 plan)_
+    - [x] `task/task_fix_changelog.md` _(added — Phase 2 changelog deduplication plan)_
+    - [x] `task/task_release_0_8_0_plan.md` _(updated Phase 2 + Phases 3–6 dep-bump
+          protocol)_
+    - [x] `cmdr/src/env_source/clap_config.rs` _(Phase 1 clippy fix)_
+    - [x] `rust-analyzer-mcp-server/src/lib.rs` _(Phase 1 clippy/doc cleanup)_
+    - [x] `rust-analyzer-mcp-server/README.md` _(regenerated)_
+- [x] Complete `task/task_fix_changelog.md` (codify Single-Source-of-Truth split between
+      `CHANGELOG.md` and `docs/release-notes/` in `.agents/skills/release-crate/SKILL.md`
+      and `docs/release-guide.md`, migrate any unique details into release notes, and trim
+      all 23 `CHANGELOG.md` entries with uniform bi-directional GitHub Release links).
 - [ ] Obtain user publish approval, commit & tag `v0.0.4-analytics_schema`, run
       `cargo publish` on a clean tree, push + create GitHub Release, and verify
       `cargo search r3bl_analytics_schema` reports `0.0.4`.
 
 ## Phase 3: Release `r3bl_tui` `0.8.0`
 
-- [ ] Bump `version = "0.8.0"` + `[package] exclude` in `tui/Cargo.toml`, and update
-      `r3bl_tui` version in `cmdr/Cargo.toml`, `build-infra/Cargo.toml`, and
+- [ ] Complete `task/task_fix_degrade_color.md` (change `degrade_color()` to return
+      `Option<TuiColor>`, centralize SGR color emission, zero-ANSI `ColorSupport::NoColor`
+      rendering across `PixelCharRenderer` / `CliTextInline` / `CliStyle` / `DirectToAnsi`
+      / `Crossterm`, and cached per-stream `Stdout` / `Stderr` color detection).
+- [ ] Bump `version = "0.8.0"`, `[package] exclude`, and external dependencies in
+      `tui/Cargo.toml` (plus refresh `Cargo.lock`), and update `r3bl_tui` version in
+      `cmdr/Cargo.toml`, `build-infra/Cargo.toml`, and
       `rust-analyzer-mcp-server/Cargo.toml`.
 - [ ] Update `tui/src/lib.rs` and root `README.md`: bump `r3bl_tui = "0.7.8"` → `"0.8.0"`,
       add the nightly-Rust toolchain requirement notice, and update all
@@ -350,9 +418,19 @@ notes on disk, and push the doc-prep commit to `origin/main` before publishing a
 
 Execute after `r3bl_analytics_schema 0.0.4` and `r3bl_tui 0.8.0` are live on crates.io.
 
-- [ ] Bump `version = "0.0.27"` + `[package] exclude` in `cmdr/Cargo.toml` (verifying
-      `r3bl_analytics_schema = "0.0.4"` and `r3bl_tui = "0.8.0"`), and update `r3bl-cmdr`
-      version in `build-infra/Cargo.toml` and `rust-analyzer-mcp-server/Cargo.toml`.
+- [ ] Complete `task/task_modernize_cli_arg_help_text.md` (purge `clap` across the
+      workspace with a native zero-dep R3BL CLI engine in `cmdr/src/common/cli/`,
+      cross-referenced `r3bl_tui` ANSI-256 help styling + mandatory trailing `Examples:`,
+      `giti` stub cleanup, and global `design-cli-args` skill rewrite).
+- [ ] Complete `task/task_cmdr_notify_binary.md` (implement, cross-platform test, and
+      manually review the new `notify` binary in `r3bl-cmdr` along with its `run.fish`,
+      `systemd-nspawn`, `cmdr/src/lib.rs`, `README.md`, `CHANGELOG.md`,
+      `docs/release-notes/r3bl-cmdr/v0_0_27.md`, and `docs/release-guide.md` updates) so
+      `v0.0.27` ships with `giti`, `edi`, `env-source`, and `notify`.
+- [ ] Bump `version = "0.0.27"`, `[package] exclude`, and external dependencies in
+      `cmdr/Cargo.toml` (verifying `r3bl_analytics_schema = "0.0.4"` and
+      `r3bl_tui = "0.8.0"`, plus refresh `Cargo.lock`), and update `r3bl-cmdr` version in
+      `build-infra/Cargo.toml` and `rust-analyzer-mcp-server/Cargo.toml`.
 - [ ] Update nightly install instructions and links across `r3bl-cmdr` touchpoints:
     - `cmdr/src/lib.rs`: update fenced and inline `cargo install r3bl-cmdr` instructions
       to `cargo +nightly install r3bl-cmdr --force` (with nightly toolchain note), add a
@@ -388,9 +466,10 @@ Execute after `r3bl_analytics_schema 0.0.4` and `r3bl_tui 0.8.0` are live on cra
 
 Execute after `r3bl-cmdr 0.0.27` is live on crates.io.
 
-- [ ] Bump `version = "0.0.6"` + `[package] exclude` in `build-infra/Cargo.toml`
-      (verifying `r3bl_tui = "0.8.0"` and `r3bl-cmdr = "0.0.27"`), and remove stale
-      lockfile (`git rm build-infra/Cargo.lock`).
+- [ ] Bump `version = "0.0.6"`, `[package] exclude`, and external dependencies in
+      `build-infra/Cargo.toml` (verifying `r3bl_tui = "0.8.0"` and `r3bl-cmdr = "0.0.27"`,
+      plus refresh `Cargo.lock`), and remove stale lockfile
+      (`git rm build-infra/Cargo.lock`).
 - [ ] Update `build-infra/src/lib.rs` and root `README.md`: fix `FileChunk::NonDoc` →
       `FileChunk::Code` drift in `build-infra/src/lib.rs`, add a brief link to
       `docs/why-good-docs-and-tests-matter.md`, and update `r3bl-build-infra` install
@@ -420,9 +499,10 @@ Execute after `r3bl-cmdr 0.0.27` is live on crates.io.
 
 Execute after `r3bl-cmdr 0.0.27` is live on crates.io.
 
-- [ ] Bump `version = "1.2.0"` + `[package] exclude` in
+- [ ] Bump `version = "1.2.0"`, `[package] exclude`, and external dependencies in
       `rust-analyzer-mcp-server/Cargo.toml` (verifying `r3bl_tui = "0.8.0"` and
-      `r3bl-cmdr = "0.0.27"`).
+      `r3bl-cmdr = "0.0.27"`, refreshing `Cargo.lock`, and scrubbing any remaining
+      `Claude`/`Cursor` mentions in `Cargo.toml` and `v1_2_0.md` to match `lib.rs`).
 - [ ] Update `rust-analyzer-mcp-server/src/lib.rs` install instructions to
       `cargo +nightly install r3bl-rust-analyzer-mcp-server --force` (with nightly
       toolchain note) and add a brief link to `docs/why-good-docs-and-tests-matter.md`,

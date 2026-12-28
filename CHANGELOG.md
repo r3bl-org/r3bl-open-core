@@ -49,6 +49,10 @@ alongside the standalone `r3bl-code-style-guide-skills` pack and the in-workspac
   Windows compatibility improvements across fish scripts, removed stale `rc` binary
   references from `run.fish`, standardized all 5 workspace crates uniformly on Rust
   nightly and `cargo readme > README.md`, and removed manual TOCs across the repository.
+- **Workspace Dependency Upgrades (`run.fish` & `script_lib.fish`)**: Added `cargo-edit`
+  to `install-cargo-tools` (with `cargo-upgrade` / `cargo-install-update` binary-name
+  mappings in `script_lib.fish`) and simplified `upgrade-deps` to a single workspace-wide
+  `cargo upgrade --incompatible --verbose` + `cargo update` pass.
 
 ### Rust Development Power Tools (2026-01-23)
 
@@ -242,324 +246,91 @@ This [PR][PR370] contains the details for the following:
 
 > 🔗 **Release Notes & Migration Guide**: [v0.8.0-tui]
 
-This major milestone release introduces mathematically and empirically validated zero-cost
-type safety across the coordinate hierarchy, massive cache-locality and throughput
-breakthroughs with `Flat2DArray`, a complete in-memory VT100 PTY multiplexing engine
-(`pty_mux`), 0ms zero-latency ESC disambiguation, Kitty Keyboard Protocol progressive
-enhancements, bidirectional OSC color querying, typed errors with `try_*` API
-normalization, and a Nightly Rust toolchain requirement.
-
-**Breaking Changes:**
-
-- **Nightly Rust Toolchain Required**: Requires Rust nightly (`adt_const_params`,
-  `custom_inner_attributes`, `associated_type_defaults`; tested on `nightly-2026-12-20`).
-- **Typed Error Hierarchy & `try_*` Normalization**: Replaced `miette::Result` across
-  library APIs with typed `thiserror::Error` + `miette::Diagnostic` errors, renamed
-  fallible methods to follow `try_*` conventions (e.g., `try_setup_full_screen_tui()`,
-  `OscSender::try_send_*`), and added `r3bl_tui::report_unrecoverable_error`.
-- **OSC Subsystem Reorganization**: Moved `core::osc` into `core::ansi::osc` (items
-  re-exported at `r3bl_tui::*` and `r3bl_tui::core::ansi::*`).
-- Renamed `Pos` and `Size` to `VPPos` and `VPSize`.
-- Renamed `RowIndex`, `ColIndex`, `RowHeight`, and `ColWidth` to `VPRow`, `VPCol`,
-  `VPHeight`, and `VPWidth`.
-- Renamed `App::app_init` to `App::app_init_components`.
-- Changed `App::app_render` signature to return `CommonResult`.
-- Added `App::app_start_background_services` lifecycle hook.
-- Removed 10 mode variants from `RenderOpCommon` (moved to `TerminalModeController`).
-- Made `PtySession` synchronous and added `AsyncPtySession`.
-- Replaced `copypasta-ext` with `copypasta`; removed default `emacs` feature.
-
-**Changed:**
-
-- **Type Safety at Scale (Zero-Cost Coordinate System Redesign)**:
-    - Rooted in programming language research: Will Crichton ([Stanford CS 242], [FUNARCH
-      2023 paper]) and Alexis King ([Parse, don't validate]).
-    - Empirical validation by Leon Heuer, Falk Woldmann Lu, and Jan Haase ([FUNARCH 2026
-      paper]) demonstrating zero runtime overhead (+/- 2% noise margin on Criterion).
-    - Separation of `Canvas` (`CPos`, `CCaret`, `CCol`, `CRow`, `CWidth`, `CHeight`) and
-      `Viewport` (`VPPos`, `VPCaret`, `VPCol`, `VPRow`, `VPWidth`, `VPHeight`) coordinate
-      spaces, making off-by-one errors and coordinate space mismatches unrepresentable at
-      compile time.
-    - Strict `ScreenCoordinate` (`u16`) vs `StorageCoordinate` (`usize`) trait hierarchy.
-    - Complete elimination of raw primitive `as` casts in favor of `WideningCastTo` and
-      `NarrowingCastTo`.
-- **Documentation & Real-Code Testing Infrastructure**:
-    - Consolidated documentation and real-code testing principles in
-      `docs/why-good-docs-and-tests-matter.md`, backed by 4,100+ passing tests (3,740+
-      unit and integration tests plus 360+ compiled doctests).
-    - Added `[package.metadata.docs.rs]` with `--document-private-items` and
-      Linux/macOS/Windows multi-target doc builds.
-
-**Added:**
-
-- **VT100 PTY Multiplexer (`pty_mux`)**: Complete multiplexing engine with mouse
-  forwarding, alternate screen buffer, and DA1 response generation.
-- **`Flat2DArray` Backing Store**: SIMD-friendly, 2D-indexed contiguous backing store for
-  `OfsBuf` ([Build with Naz: High-Performance Flat 2D Arrays in Rust]).
-- **`fast_strings` Engine**: Zero-allocation ANSI escape sequence generation engine.
-- **`MaybeMore` Stream State Machine**: Disambiguation state machine enabling 0ms
-  zero-latency ESC key handling.
-- **Bidirectional OSC Subsystem & Color Querying (`OscSender` & `OscScanResult::scan`)**:
-  Outbound OSC 10/11/12 color querying across platforms, inbound
-  `InputEvent::TerminalColorReport` decoding on Linux (`DirectToAnsiInputDevice`),
-  machine-level sequence absorption (including OSC 52), and the `osc_diagnostics.rs`
-  interactive demo (16 total examples).
-- **Kitty Keyboard Protocol Progressive Enhancement**: Decodes `CSI u` sequences,
-  resolving `Alt+[`, `Shift+Enter`, `Ctrl+Tab`, and `Alt+Escape`.
-- **Sans-IO Byte Stream Architecture & Headless Testing Harnesses**: Pure functional byte
-  stream parser (`OfsBufVT100`), plus public-API real-code testing harnesses
-  (`generate_pty_test!`, `generate_isolated_process_test!`, `HermeticExecContext`).
-- **`FullScreenTuiModeGuard`**: RAII guard ensuring panic-safe terminal mode restoration.
-
-**Fixed:**
-
-- Linux `Shift+Home`, `Ctrl+Home`, `Shift+End`, and unrecognized CSI input freeze fix.
-- Linux epoll edge-triggered stdin drain and `yield_now` slowdown fix.
-- `Readline` deadlock fix via strict lock hierarchy.
-- Deadlock-free `PtyPair` orchestration and watchdog timeouts.
-- Windows ConPTY EOF and terminal restoration fixes.
-
-**Performance:**
-
-- **`Flat2DArray` Contiguous Backing Store**: Replaced pointer indirection and vector
-  layouts in `OfsBuf` with a contiguous SIMD-friendly 2D array ([Build with Naz:
-  High-Performance Flat 2D Arrays in Rust]), delivering 2.3x rendering speedup, 1.8x
-  traversal speedup, up to 60,000x screen clear speedup, and eliminating frame-time
-  jitter.
-- **Zero-Allocation ANSI Generation (`fast_strings`)**: Eliminated heap allocations and
-  Formatter state-machine overhead during screen compositing and escape sequence
-  generation.
-- **`ZeroCopyGapBuffer` Memory Tuning**: Optimized initial buffer capacities and
-  allocation strategies for responsive large document editing.
+- **Breaking:**
+    - Requires Rust nightly (`nightly-2026-12-20`).
+    - Zero-cost Canvas/Viewport coordinate split (`VPPos`/`VPSize` vs `CPos`/`CSize`).
+    - Typed `thiserror` + `miette` errors with `try_*` method renames.
+    - `App` lifecycle updates (`app_init_components`, `app_start_background_services`).
+    - `TerminalModeController` RAII guards replacing 10 `RenderOpCommon` mode variants.
+    - Synchronous `PtySession` + Tokio `AsyncPtySession`.
+    - Moved `core::osc` into `core::ansi::osc` (re-exported at crate root).
+    - Switched from `copypasta-ext` to `copypasta` and removed default `emacs` feature.
+- **Added:**
+    - In-memory VT100 PTY multiplexer (`pty_mux`).
+    - SIMD-friendly `Flat2DArray` backing store for `OfsBuf`.
+    - Zero-allocation `fast_strings` ANSI escape sequence engine.
+    - 0ms ESC disambiguation (`MaybeMore`).
+    - Bidirectional OSC 10/11/12 color querying and Kitty Keyboard Protocol decoding.
+    - Sans-IO `OfsBufVT100` parser and public headless PTY/subprocess test harnesses.
+- **Fixed:**
+    - Linux CSI input freezes (`Shift+Home`, `Ctrl+Home`, `Shift+End`, unrecognized CSI).
+    - Linux `epoll` edge-triggered stdin draining and `yield_now` slowdown.
+    - `Readline` lock-order deadlocks and `PtyPair` teardown/watchdog hangs.
+    - Windows ConPTY EOF and terminal restoration.
 
 ### v0.7.8 (2026-01-23)
 
-**Fixed:**
+> 🔗 **Release Notes**: [v0.7.8-tui]
 
-- **VSCode terminal color rendering:** Changed ANSI escape sequence format from
-  colon-separated (`ESC[38:2:r:g:bm`) to semicolon-separated (`ESC[38;2;r;g;bm`) for
-  universal terminal compatibility. The colon format (ITU-T T.416) is technically correct
-  but not supported by VSCode's xterm.js terminal emulator and many other terminals. The
-  semicolon format (xterm de-facto standard) works everywhere. Our VT100 parser still
-  accepts both formats for maximum compatibility when parsing output from other
-  applications.
-
-- **Glyph font compatibility:** Replaced exotic Unicode glyphs with more
-  universally-supported characters that render correctly across more terminal fonts.
-  Affected glyphs: check marks, fail indicator, pointer, game character, and terminal
-  icon.
+- **Fixed:**
+    - Switched ANSI truecolor sequences from colon to semicolon syntax for VSCode
+      (`xterm.js`) compatibility.
+    - Replaced exotic Unicode glyphs with widely supported characters.
 
 ### v0.7.7 (2026-01-23)
 
-This release introduces major architectural additions including the DirectToAnsi backend
-for Linux-native terminal I/O, the Resilient Reactor Thread (RRT) pattern for blocking I/O
-handling, comprehensive VT100 parser upgrades enabling in-memory terminal emulation, and
-PTY-based integration testing infrastructure. It also includes a PTY multiplexer with
-terminal multiplexing functionality similar to tmux.
+> 🔗 **Release Notes**: [v0.7.7-tui]
 
-**Major Infrastructure Additions:**
-
-- **DirectToAnsi Backend (Linux-Native):** A custom terminal I/O implementation bypassing
-  Crossterm on Linux for lower latency and reduced overhead. See the
-  [DirectToAnsiInputDevice docs] for architecture details.
-    - Direct ANSI escape sequence handling with full VT100 compliance
-    - Input device using `mio` (epoll) for async I/O multiplexing
-    - Output device with `PixelCharRenderer` and smart attribute diffing (~30% output
-      reduction)
-    - Zero-latency ESC key detection and full keyboard modifier support
-    - Mouse event handling with bracketed paste support
-    - SIGWINCH signal integration for terminal resize
-    - Crossterm still used on macOS/Windows where platform APIs differ
-
-- **Resilient Reactor Thread (RRT) Pattern:** A reusable pattern for bridging blocking I/O
-  with async Rust—spawn a dedicated thread, broadcast events to async consumers, and
-  handle graceful shutdown automatically. The [module documentation][rrt_module_doc]
-  provides a comprehensive architecture overview.
-    - `ThreadSafeGlobalState<W, E>` - Thread-safe singleton pattern for RRT instances
-    - `ThreadLiveness` - Running state + generation tracking for safe thread reuse
-    - `SubscriberGuard<W, E>` - Manages subscriber lifecycle with waker access
-    - Broadcasts events to async consumers via broadcast channels
-    - Handles graceful shutdown when all consumers disconnect
-
-- **VT100/ANSI Output Parser & In-Memory Terminal Emulation:** Complete VT100 ANSI
-  implementation enabling snapshot testing. See the [ansi module] for the parser and
-  [`OffscreenBuffer`] for the in-memory terminal.
-    - VTE parser integration with custom `Performer` implementation
-    - Full support for cursor movement, erase operations, scroll regions, SGR
-      (colors/styles)
-    - Enables snapshot testing: compare expected vs actual terminal state without a real
-      terminal
-
-- **PTY Testing Infrastructure:** Real-world testing in pseudoterminals instead of mocks.
-  See the [`generate_pty_test!`] macro documentation for usage and the
-  Controller/Controlled pattern.
-    - Controller/Controlled pattern for test isolation
-    - `generate_pty_test!` macro for single-feature tests
-    - `spawn_controlled_in_pty` for multi-backend comparison tests
-    - Backend compatibility tests verifying DirectToAnsi vs Crossterm produce identical
-      results
-    - Test coverage: bracketed paste, keyboard modifiers, mouse events, SIGWINCH, UTF-8
-
-- **Enhanced readline_async API:** Expanded keyboard support makes building CLI apps
-  easier—Tab completion, arrow key navigation, and function keys now work out of the box.
-  See the [readline_async module] for the full API.
-    - Tab and BackTab (Shift+Tab) key support
-    - Navigation keys support (arrow keys, Home, End, PageUp, PageDown)
-    - FnKey support (F1-F12)
-    - Type-safe editor state methods via `ReadlineAsyncContext`
-    - Extended `ReadlineEvent` enum with new variants
-
-- **PTY Multiplexer:** Terminal multiplexing functionality similar to tmux. See the
-  [pty_mux module] for the complete API.
-    - Enhanced support for truecolor and TUI apps that frequently re-render their UI
-    - `pty_mux_example.rs` demonstrating multiplexer capabilities with multiple TUI
-      processes
-    - Support for spawning and switching between multiple TUI processes using Ctrl+1
-      through Ctrl+9
-    - Live status bar showing process states (🟢 running, 🔴 stopped) and keyboard
-      shortcuts
-    - OSC sequence integration for dynamic terminal title updates
-    - Fake resize technique for proper TUI app repainting when switching processes
-    - Support for configurable TUI processes: less, htop, claude, gitui
-    - `pty_simple_example.rs` for basic PTY functionality demonstration
-    - `pty_rw_echo_example.rs` for PTY echo testing and validation
-    - `ansi/terminal_output.rs` module with high-level terminal operations
-    - PTY integration tests that spawn real TUI apps (eg: htop) to validate VT100 parsing
-
-**Internal Improvements:**
-
-- Changed:
-    - Refactored mio_poller module for improved clarity and thread reuse semantics
-    - Reduced DirectToAnsi input device complexity
-    - Thread liveness tracking integrated with mio_poller for restart capability
-    - Enhanced PTY read-write session with comprehensive cursor mode support
-    - Improved PTY input/output event handling with extensive terminal input event mapping
-    - Enhanced color conversion in `crossterm_color_converter.rs`
-    - Improved styling in readline components (`apply_style_macro.rs`)
-    - Enhanced spinner rendering with better visual feedback (`spinner_render.rs`)
-    - Improved crossterm backend rendering operations (`render_op_impl.rs`)
-    - Integrated with r3bl_tui's TuiColor system for consistent styling
-    - Cleaned up read-only session to remove read-write specific code
+- **Added:**
+    - Linux-native `DirectToAnsi` backend (`mio`/`epoll`).
+    - Resilient Reactor Thread (RRT) pattern.
+    - VT100/ANSI output parser with in-memory `OffscreenBuffer` emulation.
+    - PTY integration test harness (`generate_pty_test!`).
+    - Expanded `readline_async` keyboard support and initial `pty_mux` multiplexer.
+- **Changed:** Internal `mio_poller`, PTY session, color conversion, and rendering
+  refactors.
 
 ### v0.7.6 (2025-08-16)
 
-Refactor and reorganize the `pty` module to improve ergonomics and usability.
+> 🔗 **Release Notes**: [v0.7.6-tui]
 
-- Changed:
-    - Refactor the `pty` module to be more ergonomic.
-    - Move the `osc_seq.rs` into a top level `osc` module.
+- **Changed:** Refactored the `pty` module ergonomics and moved `osc_seq.rs` into a
+  top-level `osc` module.
 
 ### v0.7.5 (2025-08-15)
 
-Fixed Windows compatibility issues with PTY exit status handling.
+> 🔗 **Release Notes**: [v0.7.5-tui]
 
-- Fixed:
-    - Windows compatibility for PTY exit status handling by properly using
-      Windows-specific exit code encoding instead of Unix signal-based encoding
+- **Fixed:** Windows compatibility for PTY exit status handling using Windows exit code
+  encoding.
 
 ### v0.7.4 (2025-08-15)
 
-This release introduces a comprehensive PTY (pseudoterminal) module with full process
-control capabilities, enhanced spinner messaging, and complete OSC 8 hyperlink support for
-modern terminal interactions.
+> 🔗 **Release Notes**: [v0.7.4-tui]
 
-- Added PTY module:
-    - New comprehensive PTY (pseudoterminal) module with both read_only and read_write
-      APIs
-    - Support for spawning and controlling child processes in pseudoterminals
-    - Multiple examples demonstrating PTY functionality including `spawn_pty_read_only.rs`
-      and `spawn_pty_read_write.rs`
-- Added OSC support:
-    - Support for parsing OSC (Operating System Command) terminal control sequences
-    - Complete implementation of OSC 8 escape sequences for creating clickable hyperlinks
-      in terminals
-    - Helper functions for formatting file paths as clickable links
-    - Smart terminal capability detection with blacklist-based approach for modern
-      terminals
-- Enhanced Spinner functionality:
-    - Dynamic `interval_message` support allowing real-time message updates during
-      execution
-    - Integrated Spinner with PTY module for real-time progress reporting during
-      long-running operations
-- Improved testing and documentation:
-    - Enhanced PTY test coverage and fixed test failures
-    - Comprehensive PTY module documentation with usage examples
+- **Added:**
+    - Initial `pty` module (read-only & read-write APIs) with examples and docs.
+    - OSC 8 clickable hyperlink support with terminal capability detection.
+    - Dynamic spinner `interval_message` updates.
 
 ### v0.7.3 (2025-08-04)
 
-Major performance optimization release with complete architectural overhaul of the gap
-buffer implementation. Eliminated memory-intensive `SmallVec<GCStringOwned>` operations
-that were materializing to `String` on every render in the main event loop, achieving
-zero-copy performance through the new `ZeroCopyGapBuffer` implementation.
+> 🔗 **Release Notes**: [v0.7.3-tui]
 
-- Added:
-    - Comprehensive documentation for three index types: `ByteIndex`, `SegIndex`,
-      `ColIndex`
-    - New hierarchical organization of the graphemes module
-    - Common iterator extraction for graphemes processing
-    - `GCString` segment logic extracted into `segment_builder.rs`
-
-- Changed:
-    - Complete rewrite of gap buffer implementation (in 5 phases) for zero-copy operations
-    - Refactored `GCString` into trait-based design with separate owned and reference
-      implementations
-    - Restructured entire graphemes folder into hierarchical organization
-    - Full migration to `ZeroCopyGapBuffer` architecture
-
-- Performance improvements:
-    - 2-3x overall application performance improvement
-    - Complete elimination of major bottlenecks (100% reduction each)
-    - 27-89% reduction in other bottlenecks
-    - 50-90x faster append operations with zero-copy access
-    - ~88.64% of total execution time eliminated from top 5 bottlenecks
-    - Enhanced parser performance, editor responsiveness, and memory usage
+- **Performance & Changed:**
+    - Rewrote the gap buffer into `ZeroCopyGapBuffer` (2–3x overall and 50–90x append
+      speedups).
+    - Reorganized graphemes with typed indices (`ByteIndex`, `SegIndex`, `ColIndex`).
 
 ### v0.7.2 (2025-07-23)
 
-Major performance optimization release with significant architectural improvements to the
-TUI engine. The markdown parser has been completely overhauled for massive performance
-gains, and the rendering pipeline has been optimized to reduce CPU usage and memory
-allocations. This release also includes extensive code quality improvements and Windows
-compatibility fixes. Issue: [issue397]. PR: [PR430].
+> 🔗 **Release Notes**: [v0.7.2-tui]
 
-- Added:
-    - LRU cache infrastructure for dialog border rendering optimization
-    - Comprehensive snapshot testing framework for markdown parser
-    - Benchmarking infrastructure for parser performance analysis
-    - Enhanced profiling support with `.perf-folded` integration
-    - Memory size caching with `GetMemSize` trait
-    - Efficient `Display` traits for telemetry logging
-
-- Changed:
-    - Optimized markdown parser performance by 600-5,000x using hybrid approach
-    - Made `SyntaxSet` & `Theme` global resources to reduce allocations
-    - Reorganized `md_parser` module structure for improved clarity
-    - Flattened module structure by removing `tui_core`
-    - Made `PixelChar` `Copy` by storing single char instead of string
-    - Refactored undo/redo history with comprehensive test coverage
-    - Migrated all tests from `test_editor.rs` to their respective modules
-    - Improved ANSI output performance by avoiding `write!` macro
-    - Optimized `ColorWheel` cache implementation
-    - Enhanced `Pos` API to remove ambiguity
-
-- Fixed:
-    - Eliminated syntax highlighting bottleneck in markdown parser
-    - Resolved paste performance issues for both clipboard and bracketed paste
-    - Fixed Windows terminal compatibility problems
-    - Corrected doctests that couldn't run in test environment
-    - Fixed telemetry bugs in `main_event_loop.rs`
-    - Addressed Rust 2024 if-let-else rescope changes
-    - Resolved extensive clippy warnings and pedantic lints
-    - Fixed Unicode handling in `find_substring()` optimization
-    - Added language name mapping for syntax highlighting to support both language names
-      (e.g., "rust") and file extensions (e.g., "rs") in markdown code blocks
-
-- Performance:
-    - 13.6% CPU reduction through optimized grapheme segmentation and dialog border
-      colorization
-    - Optimized string truncation with ASCII fast path
-    - Improved tracing performance with `record_str` for Display formatting
-    - Enhanced color support detection with proper memoization
+- **Performance & Fixed:**
+    - Overhauled the Markdown parser (600–5,000x faster) and added snapshot/benchmark
+      harnesses.
+    - Flattened `tui_core` and made `PixelChar` `Copy`.
+    - Fixed paste performance and Windows terminal bugs ([issue397], [PR430]).
 
 ### v0.7.1 (2025-05-10)
 
@@ -1087,168 +858,65 @@ exhaustively tested and is able to handle many more corner cases.
 
 > 🔗 **Release Notes**: [v0.0.27-cmdr]
 
-**Breaking Changes:**
-
-- **Nightly Rust Toolchain Required**: Installing or building `r3bl-cmdr` from source now
-  requires Rust nightly (`cargo +nightly install r3bl-cmdr --force`; tested on
-  `nightly-2026-12-20`).
-- **Removed `rc` Binary**: Removed the legacy `rc` binary and `default-run = "rc"` in
-  favor of `env-source`.
-- **Uniform Long-Only CLI Flags**: Standardized `edi`, `giti`, and `env-source` on
-  long-only CLI flags enforced by schema tests (`assert_no_custom_short_flags`):
-    - Removed custom short flags (`-l`, `-n`, and short flag aliases).
-    - Split shared logging and analytics arguments into reusable `LoggingCLIArgs`
-      (`--enable-logging`, `--log-file <PATH>` requiring `--enable-logging`) and
-      `AnalyticsCLIArgs` (`--no-analytics`).
-    - `env-source` uses `--input-file <SCRIPT_FILE>` and
-      `--output-format <fish|powershell|json|dotenv>`.
-
-**Added:**
-
-- **`env-source` (Cross-Platform Environment Script Evaluator)**:
-    - Blazing fast cross-platform environment loader replacing shell initialization
-      bottlenecks across Unix and Windows.
-    - **100x Faster Replacement for Fish `bass` on Unix**: Direct drop-in replacement for
-      [`bass`] (`bass.py`) on Linux and macOS (~1.8 ms vs ~221 ms), evaluating Bash/POSIX
-      scripts directly into Fish without Python runtime overhead or temporary files.
-    - **PowerShell `.bat` / `.cmd` Evaluation on Windows**: Native execution of legacy
-      Windows batch files (`vcvarsall.bat`, virtualenv activation scripts) via `cmd.exe`
-      subshell with case-insensitive environment deduplication and direct `$env:`
-      emission.
-    - Supports POSIX `sh`, Bash, Fish, PowerShell, and `cmd.exe`, with output formatters
-      for Fish (`set -gx`), PowerShell (`$env:`), JSON, and Dotenv (`.env`).
-
-**Changed:**
-
-- **`edi` (Terminal Markdown Editor)**:
-    - Migrated to `r3bl_tui 0.8.0` with `Flat2DArray` offscreen rendering and type-safe
-      coordinate system (`VPPos`/`VPSize` vs `CPos`/`CSize`).
-    - Optimized memory layout and initial allocations for `ZeroCopyGapBuffer` for
-      responsive large file editing.
-    - Benefited from 0ms zero-latency ESC key handling and Kitty Keyboard Protocol
-      support.
-- **`giti` (Interactive Git CLI)**:
-    - Migrated to `r3bl_tui 0.8.0` with enhanced keyboard handling (including modified
-      navigation keys like `Shift+Home` and `Shift+End`).
-    - Clean terminal mode restorations ensuring clean exits on all platforms.
-- **Unified XDG Config/Cache Paths & Error Reporting**:
-    - Consolidated `~/.config/r3bl/` and `~/.cache/r3bl/` path helpers into
-      `r3bl_cmdr::r3bl_file_paths` (removing legacy `config_folder.rs`).
-    - Updated binary entry points to return `ExitCode` via `run_in_main_with_safe_stack!`
-      and route fatal errors through `r3bl_tui::report_unrecoverable_error`.
-    - Replaced legacy analytics HTTP plumbing with deterministic `mockito`-tested helpers
-      and atomic opt-out state (`--no-analytics`).
-- **Documentation & Workspace Dependencies**:
-    - Added `[package.metadata.docs.rs]` with `--document-private-items` and
-      Linux/macOS/Windows multi-target doc builds.
-    - Updated workspace dependencies to `r3bl_analytics_schema = "0.0.4"` and
-      `r3bl_tui = "0.8.0"`.
-
-**Fixed:**
-
-- **Windows ConPTY EOF**: Resolved process termination and EOF detection issues in Windows
-  PTY integration.
+- **Breaking:**
+    - Requires Rust nightly (`cargo +nightly install r3bl-cmdr --force`).
+    - Removed legacy `rc` binary.
+    - Standardized `edi`, `giti`, and `env-source` on long-only CLI flags with shared
+      `LoggingCLIArgs` and `AnalyticsCLIArgs`.
+- **Added:**
+    - `env-source` cross-platform environment loader (100x faster Fish `bass` replacement
+      on Unix and native `.bat`/`.cmd` evaluator for PowerShell on Windows).
+- **Changed & Fixed:**
+    - Migrated `edi` and `giti` to `r3bl_tui 0.8.0` and `r3bl_analytics_schema 0.0.4`.
+    - Unified XDG path helpers (`r3bl_file_paths`), added `ExitCode` error reporting, and
+      added `docs.rs` parity.
+    - Fixed Windows ConPTY EOF detection.
 
 ### v0.0.26 (2026-01-23)
 
-**Fixed:**
+> 🔗 **Release Notes**: [v0.0.26-cmdr]
 
-- **VSCode terminal color rendering:** Colors now display correctly in VSCode's integrated
-  terminal (via updated r3bl_tui v0.7.8 dependency). Previously, colors appeared washed
-  out or missing because VSCode's xterm.js terminal emulator doesn't support the
-  colon-separated ANSI escape sequence format.
+- **Fixed:** VSCode integrated terminal color rendering via updated `r3bl_tui v0.7.8`.
 
 ### v0.0.25 (2026-01-23)
 
-Streamlined the crate by removing the experimental `ch` binary to focus on the core tools:
-`giti` (interactive git) and `edi` (markdown editor).
+> 🔗 **Release Notes**: [v0.0.25-cmdr]
 
-- Removed:
-    - `ch` binary and all associated code (Claude Code prompt history recall tool)
-    - `ch` module from library exports
-
-- Changed:
-    - Updated documentation to reflect only `giti` and `edi` as the main binaries
+- **Removed:** Experimental `ch` binary and module exports to focus on `giti` and `edi`.
 
 ### v0.0.24 (2025-08-16)
 
-Documentation update for the `ch` command.
+> 🔗 **Release Notes**: [v0.0.24-cmdr]
 
-- Added:
-    - Documentation for the `ch` command and its features, including usage examples and
-      configuration options in the `README.md` file and `lib.rs` (for `docs.rs`).
-    - ![ch video][ch_video_preview]
+- **Added:** Documentation, usage examples, and configuration options for the `ch`
+  command.
 
 ### v0.0.23 (2025-08-15)
 
-Refactored `ch` command type system and enhanced user experience with improved output
-formatting.
+> 🔗 **Release Notes**: [v0.0.23-cmdr]
 
-- Changed:
-    - Refactored `ch` command result type to `ChResult` for improved type clarity and
-      better output formatting
-    - Enhanced output messages for better user experience
-    - ![ch video][ch_video_preview]
+- **Changed:** Refactored `ch` result type to `ChResult` and improved output formatting.
 
 ### v0.0.22 (2025-08-15)
 
-Major feature release introducing the new `ch` binary for Claude Code prompt history
-management and significant upgrade experience improvements. The new `ch` command provides
-a TUI interface for browsing and copying previous Claude Code prompts, while the upgrade
-command now uses PTY for resilient real-time feedback during the update process.
+> 🔗 **Release Notes**: [v0.0.22-cmdr]
 
-- Added new `ch` binary:
-    - Claude Code prompt history recall and clipboard management tool
-    - TUI selection interface using `choose()` function for browsing previous prompts
-    - Cross-platform support for Linux, macOS, and Windows with automatic configuration
-      detection
-    - Clipboard integration for copying selected prompts to system clipboard
-    - Image handling with automatic saving to `~/Downloads` directory using friendly
-      filenames
-    - Smart project matching that finds Claude projects from current or parent directories
-    - Interactive terminal detection with graceful error handling for non-interactive
-      environments
-    - ![ch video][ch_video_preview]
-- Enhanced upgrade experience:
-    - Complete overhaul of upgrade command using PTY for resilient and rich user
-      experience
-    - Real-time feedback showing live progress from rustup and cargo install messages
-    - Eliminated timeout appearance issues - upgrade process shows continuous progress
-    - Improved error handling and recovery mechanisms during upgrade process
-    - Added OSC 8 hyperlink support to make saved image file paths clickable in compatible
-      terminals
-    - Implemented blacklist-based terminal capability detection for OSC 8 hyperlinks
-    - Enhanced user experience with rich feedback instead of misleading timeout screens
-    - ![giti-upgrade video][giti_upgrade_video]
+- **Added:** Initial `ch` binary (Claude Code prompt history TUI with clipboard, image
+  saving, and OSC 8 hyperlinks) and PTY-backed real-time feedback for `giti` upgrades.
 
 ### v0.0.21 (2025-08-04)
 
-Performance optimization release benefiting from major infrastructure improvements across
-the codebase, particularly the zero-copy gap buffer architecture. While there are no new
-features in this release, the underlying performance gains significantly improve the
-overall user experience.
+> 🔗 **Release Notes**: [v0.0.21-cmdr]
 
-- Performance improvements:
-    - 2-3x overall application performance improvement
-    - Complete elimination of major bottlenecks (100% reduction each)
-    - 27-89% reduction in other bottlenecks
-    - 50-90x faster append operations with zero-copy access
-    - ~88.64% of total execution time eliminated from top 5 bottlenecks
-    - Enhanced parser performance, editor responsiveness, memory usage, and large document
-      handling
+- **Performance:** 2–3x overall and 50–90x append speedups via `r3bl_tui`'s zero-copy gap
+  buffer architecture.
 
 ### v0.0.20 (2025-07-23)
 
-Minor release focusing on `edi` bug fixes, code quality improvements and documentation.
-Issue: [issue 397][issue397]. PR: [PR 430][PR430].
+> 🔗 **Release Notes**: [v0.0.20-cmdr]
 
-- Fixed:
-    - Clippy warnings about missing error documentation across the crate
-    - Improved error handling documentation consistency
-    - Fixed paste bug in `edi` where pasting was extremely slow, and many other long
-      standing bugs
-    - Huge performance improvements for `edi` making it super responsive, and much faster
-      than before; see the PR for details
+- **Fixed:** Slow paste bug and performance bottlenecks in `edi`, plus clippy error
+  documentation warnings ([issue397], [PR430]).
 
 ### v0.0.19 (2025-05-10)
 
@@ -1425,124 +1093,38 @@ in a text editor.
 
 > 🔗 **Release Notes**: [v0.0.6-build-infra]
 
-**Breaking Changes:**
-
-- **Nightly Rust Toolchain Required**: Installing or building `r3bl-build-infra` from
-  source now requires Rust nightly (`cargo +nightly install r3bl-build-infra --force`;
-  tested on `nightly-2026-12-20`).
-- **Uniform Long-Only CLI Flags**: Standardized `cargo-rustdoc-fmt` on long-only flags
-  enforced by schema tests (`assert_no_custom_short_flags`):
-    - Removed short flags `-c`, `-w`, `-d`, and `-v` (use `--check`, `--workspace`, and
-      `--dry-run`).
-    - Removed `--verbose` / `-v` and the `Verbosity` enum in favor of shared
-      `LoggingCLIArgs` (`--enable-logging`, `--log-file <PATH>`) and `AnalyticsCLIArgs`
-      (`--no-analytics`) from `r3bl-cmdr`.
-- **Typed Error Hierarchy & Library Surface**:
-    - Replaced `miette::Result` across internal library APIs with typed
-      `thiserror::Error` + `miette::Diagnostic` errors (`CliValidationError`, formatter
-      and `cargo fmt` runner errors in `run_cargo_fmt.rs`, replacing
-      `cargo_fmt_runner.rs`).
-    - Binary entry point returns `ExitCode` and formats fatal errors through
-      `r3bl_tui::report_unrecoverable_error`.
-
-**Added:**
-
-- **`cargo-rustdoc-fmt` Ground-Up Rewrite: Lossless CST Engine & Zero-Regex Scanners**:
-    - Rebuilt `cargo-rustdoc-fmt` around a lossless two-level Concrete Syntax Tree
-      (`SourceFileCst` / `DocBlockCst` / `DocNode`) in `cst/` and modular formatters in
-      `formatters/` (`table.rs`, `link.rs`, `code_fence.rs`, `technical_term/`) using
-      direct byte/slice scanners with zero regex dependencies, replacing the legacy
-      `extractor.rs`, `RustdocBlock`, and `ContentProtector` sentinel placeholder
-      pipeline.
-    - Guarantees 100% byte-for-byte preservation of `FileChunk::Code` and unmodified
-      `DocNode`s (`FormatStatus::Unchanged`), preserving exact `LineEndings` (`Unix` LF vs
-      `Windows` CRLF) and `TrailingNewline` (`Present` vs `Absent`).
-    - Integrated `r3bl_tui` type-safe coordinate primitives (`CRow`, `CCol`, `CWidth`,
-      `RangeOverlapResult`, `ArrayBoundsCheck::overflows`) and 1-based `EditorLineNum`
-      boundary parsing ("Parse, don't validate"), and replaced raw booleans in
-      `FormatOptions` / `ProcessingResult` with domain witness enums (`PassPolicy`,
-      `ExecutionMode`, `FormatStatus`).
-- **`cargo-rustdoc-fmt` Surgical Line-Range Formatting (`--lines-force` / `--lines`)**:
-    - Added `--lines-force <RANGE>` (with `--lines` alias) supporting 1-indexed inclusive
-      range syntax (`10:20`, `10..20`, `10..=20`, `10-20`, or single line `42`) to
-      surgically format only CST nodes overlapping the target range while keeping
-      reference definition aggregation doc-block-wide.
-    - Automatic `// rustdoc-fmt: skip` bypass when `--lines-force` / `--lines` is
-      supplied.
-    - Decoupled `#![rustfmt::skip]` from `cargo-rustdoc-fmt` (`cargo-rustdoc-fmt` only
-      checks `// rustdoc-fmt: skip`, while `cargo fmt` natively handles
-      `#![rustfmt::skip]`).
-    - Strict single-file target validation via `CLIArg::try_validate()`
-      (`paths.len() == 1`, `.rs` extension, no `--workspace`).
-- **`cargo-rustdoc-fmt` Code Fence Normalization (`--fences-only`)**:
-    - Strips redundant `rust` language tags from opening code fences in rustdoc comments
-      (` ```rust ` → ` ``` ` and ` ```rust,<attr> ` → ` ```<attr> `, such as
-      ` ```rust,no_run ` → ` ```no_run ` and ` ```rust,ignore ` → ` ```ignore `) since
-      rustdoc treats unlabeled code fences as Rust by default.
-- **`cargo-rustdoc-fmt` Technical Term Auto-Linker (`--terms-only` & `--terms-file`)**:
-    - Net-new since `v0.0.5`: CST-based technical term auto-linker with 5 focused
-      submodules under `formatters/technical_term/` and an embedded flat JSONC registry
-      (`known_technical_term_link_dictionary.jsonc`) containing 54 canonical terms across
-      terminal/wire protocols, stdlib I/O and OS primitives, crate dependencies, and
-      Unicode/terminal emulators.
-    - Added qualified path guards (`std::io::stdout()`, `crossterm::event::read()`,
-      `mio::Poll::new()`) to prevent corrupting already-qualified symbol references, and
-      added `--terms-file <PATH>` to support custom seed dictionary overrides.
-- **New CLI Flags & Standalone Crate Discovery**:
-    - `--skip-folder-matches <PATTERN>` argument (comma-separated, defaults to
-      `test_data`) to configure excluded folder substrings during file discovery.
-    - `--fences-only`, `--terms-only`, `--terms-file <PATH>`, `--enable-logging`,
-      `--log-file <PATH>`, and `--no-analytics` CLI flags.
-    - Added standalone `[package]` root fallback in `workspace_utils::get_workspace_root`.
-
-**Fixed:**
-
-- **Link Converter & Table Formatter Fixes**:
-    - Fixed an issue where the term linker deleted multi-line plain reference definitions.
-    - Fixed shortcut reference link clobbering.
-    - Space-padded Markdown table separator rows (`| --- |`) and preserved code block /
-      HTML comment boundaries inside doc blocks.
-    - Removed `--include-lib-rs` and dropped redundant workspace scans for faster
-      formatting runs.
-
-**Changed:**
-
-- **Dependency Changes, `docs.rs` Parity & ~50x Test Suite Speedup**:
-    - Dropped 5 legacy dependencies: `pulldown-cmark`, `pulldown-cmark-to-cmark`, `regex`,
-      `pretty_assertions`, and `tempfile` (migrated tests to `r3bl_tui::TempDir`).
-    - Added `r3bl-cmdr = "0.0.27"` (shared CLI flags), `thiserror`, `tracing`, `json5`
-      (JSONC dictionary), and `similar` (`[dev-dependencies]`); updated `r3bl_tui` to
-      `0.8.0`.
-    - Added `[package.metadata.docs.rs]` with `--document-private-items` and
-      Linux/macOS/Windows multi-target doc builds.
-    - Centralized syntax delimiters and UI strings in `constants.rs` and `ui_str.rs`.
-    - Consolidated end-to-end golden-file fixtures under
-      `validation_tests/test_data/complete_file/`, reducing crate test suite execution
-      time by ~50x (from ~3.6s to ~0.07s).
+- **Breaking:**
+    - Requires Rust nightly (`cargo +nightly install r3bl-build-infra --force`).
+    - Standardized `cargo-rustdoc-fmt` on long-only CLI flags (sharing `LoggingCLIArgs` /
+      `AnalyticsCLIArgs` from `r3bl-cmdr`).
+    - Migrated internal APIs to typed `thiserror` + `miette` errors and `ExitCode`
+      reporting.
+- **Added:**
+    - Ground-up lossless two-level CST rewrite (`SourceFileCst` / `DocBlockCst`) with zero
+      regex dependencies.
+    - Surgical line-range formatting (`--lines-force` / `--lines`).
+    - Code fence language tag normalization (`--fences-only`).
+    - 54-term technical term auto-linker (`--terms-only`, `--terms-file`).
+    - `--skip-folder-matches` filter and standalone crate root discovery.
+- **Changed & Fixed:**
+    - Dropped 5 legacy deps (`pulldown-cmark`, `regex`, `tempfile`, etc.) and added
+      `docs.rs` parity.
+    - Consolidated golden-file test fixtures (~50x faster crate tests).
+    - Fixed multi-line/shortcut reference link and table padding bugs.
 
 ### v0.0.5 (2026-02-17)
 
-Handle deleted files gracefully in `cargo rustdoc-fmt`.
+> 🔗 **Release Notes**: [v0.0.5-build-infra]
 
-- Fixed:
-    - Files reported by `git diff` that no longer exist on disk (e.g., deleted or renamed
-      files) caused errors. Now filters them out before processing and reports skipped
-      files to the user.
+- **Fixed:** Gracefully skip deleted or renamed files reported by `git diff` in
+  `cargo rustdoc-fmt`.
 
 ### v0.0.4 (2026-02-16)
 
-Multi-line reference-style link definition support for `cargo rustdoc-fmt`.
+> 🔗 **Release Notes**: [v0.0.4-build-infra]
 
-- Fixed:
-    - Multi-line reference link definitions (where `[name]:` is on one line and the URL on
-      the next) were broken: the label line was extracted as a reference but the URL line
-      was orphaned as content. Added look-ahead parsing in `separate_references()` to
-      recognize multi-line refs as a unit and preserve their two-line format (which
-      rustfmt creates to respect line length limits).
-- Added:
-    - 4 unit tests for multi-line reference handling
-    - Updated `sample_rrt_mod.rs` and `sample_html_comments.rs` real-world test fixtures
-      for multi-line ref preservation
+- **Fixed & Added:** Added multi-line reference-style link definition look-ahead parsing
+  and regression fixtures in `cargo rustdoc-fmt`.
 
 ### v0.0.3 (2026-02-15)
 
@@ -1566,78 +1148,36 @@ matching.
 
 ### v0.0.2 (2026-01-27)
 
-Bug fixes for `cargo rustdoc-fmt` to preserve ASCII diagrams and protected content.
+> 🔗 **Release Notes**: [v0.0.2-build-infra]
 
-- Fixed:
-    - Content protector placeholder corruption: Changed from `___PROTECTED_CONTENT___` to
-      Unicode arrows (`◄◄◄PROTECTED_CONTENT►`) to prevent `pulldown_cmark` from
-      interpreting triple underscores as bold+italic formatting
-    - Link converter ASCII diagram corruption: Rewrote to use regex replacement instead of
-      `pulldown_cmark` parsing, which was destroying ASCII diagrams, numbered lists,
-      indentation, and other formatting
-- Added:
-    - Real-world test case using the Resilient Reactor Thread module (ASCII diagrams that
-      were getting clobbered + extensive intra-doc links)
+- **Fixed & Added:** Prevented ASCII diagram and placeholder corruption in
+  `cargo rustdoc-fmt` and added a real-world RRT regression test fixture.
 
 ### v0.0.1 (2026-01-23)
 
-Initial release with `cargo rustdoc-fmt`—a cargo subcommand that formats markdown tables
-and converts inline links to reference-style in rustdoc comments.
+> 🔗 **Release Notes**: [v0.0.1-build-infra]
 
-- Added:
-    - `cargo-rustdoc-fmt` binary - Cargo subcommand for formatting rustdoc comments
-        - Markdown table alignment in `///` and `//!` doc comments
-        - Inline-to-reference link conversion for cleaner documentation
-        - Workspace-aware processing (specific files, directories, or entire workspace)
-        - Git integration (auto-detect changed files, staged/unstaged, from latest commit)
-        - Check mode for CI verification (`--check` flag)
-        - Selective formatting (tables only, links only, or both)
-    - Modular library API for programmatic use
-
-**Coming Soon 🚀**
-
-- `cargo-monitor` - Unified development workflow automation (Rust port of `check.fish` and
-  `rust-toolchain*.fish`):
-    - Watch mode with continuous compilation, testing, and doc building on file changes
-    - tmpfs target directory for ~2-3x faster builds in RAM
-    - Automated nightly toolchain validation and corruption recovery
-    - ICE (Internal Compiler Error) detection and auto-recovery
-    - Two-stage doc builds (quick blocking + full background)
-    - Cross-platform support (Linux/macOS)
-    - See the [cargo-monitor implementation plan][cargo-monitor-plan] for details
+- **Added:** Initial release of `cargo-rustdoc-fmt` (Markdown table alignment,
+  inline-to-reference link conversion, git/workspace/check modes, and library API).
 
 ## `r3bl_analytics_schema`
 
-### v0.0.4 (2026-12-24)
+### v0.0.4 (2026-12-27)
 
 > 🔗 **Release Notes**: [v0.0.4-analytics_schema]
 
-**Breaking Changes:**
-
-- **Nightly Rust Toolchain**: All `r3bl-open-core` workspace crates uniformly target Rust
-  nightly (tested on `nightly-2026-12-20`).
-
-**Changed:**
-
-- **Documentation & `docs.rs` Parity**:
-    - Added `[package.metadata.docs.rs]` with `--document-private-items` and multi-target
-      builds (`x86_64-unknown-linux-gnu`, `x86_64-apple-darwin`,
-      `x86_64-pc-windows-msvc`).
-    - Fixed the crate's `documentation` URL in `Cargo.toml`
-      (`https://docs.rs/r3bl_analytics_schema`) and fixed the broken `r3bl-cmdr` crates.io
-      link in `src/lib.rs` and `README.md`.
-    - Added comprehensive rustdoc documentation and compiled doctests across
-      `AnalyticsRecord`, `AnalyticsEvent`, and `AnalyticsEventNoTimestamp`.
-- **Ergonomics & Type Cleanups**:
-    - Derived `Debug` on `AnalyticsRecord`, `AnalyticsEvent`, and
-      `AnalyticsEventNoTimestamp`.
-    - Made `AnalyticsEventNoTimestamp::new` a `const fn` and added `#[must_use]` on
-      constructors.
-- **Leaner Dependencies & Workspace Lints**:
-    - Dropped unused `smallstr` dependency and moved `serde_json` from `[dependencies]` to
-      `[dev-dependencies]`.
-    - Updated `serde` (`1.0.228`) and `uuid` (`1.18.1`), and enabled
-      `[lints] workspace = true`.
+- **Breaking:**
+    - Targets Rust nightly (`nightly-2026-12-20`).
+    - After abandoning the free tier of `shuttle.rs`, scrapped the old schema entirely and
+      redesigned it to be backend agnostic.
+    - Split into `ClientAnalyticsEvent` + `ServerEventMetadata` → nested `AnalyticsEvent`
+      with barrel re-exports at the crate root.
+    - Replaced `proxy_user_id: String` with `maybe_proxy_user_id: Option<String>` and
+      `timestamp_ms`/`uuid` with `chrono::DateTime<Utc>` + synced `UUIDv7` `event_id`.
+- **Changed:**
+    - Dropped `smallvec`/`smallstr` and bumped runtime and dev dependencies to latest.
+    - Enabled `[lints] workspace = true` and added `docs.rs` multi-target metadata and
+      compiled doctests.
 
 ### v0.0.3 (2025-05-10)
 
@@ -1662,40 +1202,18 @@ and converts inline links to reference-style in rustdoc comments.
 
 > 🔗 **Release Notes**: [v1.2.0-rust-analyzer-mcp-server]
 
-**Breaking Changes:**
-
-- **Nightly Rust Toolchain Required**: Installing or building
-  `r3bl-rust-analyzer-mcp-server` from source now requires Rust nightly
-  (`cargo +nightly install r3bl-rust-analyzer-mcp-server --force`; tested on
-  `nightly-2026-12-20`).
-- **Uniform Long-Only CLI Flags**: Standardized on long-only CLI flags enforced by schema
-  tests (`assert_no_custom_short_flags`), sharing `LoggingCLIArgs` and `AnalyticsCLIArgs`
-  from `r3bl-cmdr`:
-    - Removed short flag `-w` (use `--workspace <PATH>` or positional `[WORKSPACE_PATH]`).
-    - Removed `-l` / `--log-level` and the `LogLevel` enum in favor of `--enable-logging`,
-      `--log-file <PATH>` (requires `--enable-logging`), and `--no-analytics`.
-- **Library API Encapsulation & `try_*` Prefixes**:
-    - Renamed fallible methods to follow `try_*` conventions
-      (`RustAnalyzerMCPServer::try_enter_main_event_loop`,
-      `RustAnalyzerClient::try_start`).
-    - Encapsulated internal fields on `RustAnalyzerMCPServer` and `RustAnalyzerClient` and
-      routed fatal CLI errors through `r3bl_tui::report_unrecoverable_error` → `ExitCode`.
-
-**Added:**
-
-- **MCP Conformance Test Harness**: Added automated `@modelcontextprotocol/inspector` CLI
-  conformance tests (`tests/mcp_conformance.rs`) alongside unit tests.
-
-**Changed:**
-
-- **Workspace Dependency Updates**:
-    - Updated `r3bl_tui` to `0.8.0` and added `r3bl-cmdr = "0.0.27"` for shared CLI
-      logging and analytics arguments.
-    - Inherits core memory efficiencies, typed errors, and stability enhancements from
-      `r3bl_tui 0.8.0`.
-- **Documentation & `docs.rs` Coverage**:
-    - Enabled `--document-private-items` in `[package.metadata.docs.rs]` alongside Linux,
-      macOS, and Windows multi-target doc builds.
+- **Breaking:**
+    - Requires Rust nightly
+      (`cargo +nightly install r3bl-rust-analyzer-mcp-server --force`).
+    - Standardized on long-only CLI flags sharing `LoggingCLIArgs` / `AnalyticsCLIArgs`
+      from `r3bl-cmdr`.
+    - Renamed fallible library methods to `try_*`, encapsulated internal fields, and
+      routed fatal errors to `ExitCode`.
+- **Added & Changed:**
+    - Added automated `@modelcontextprotocol/inspector` conformance tests
+      (`tests/mcp_conformance.rs`).
+    - Updated workspace deps to `r3bl_tui 0.8.0` + `r3bl-cmdr 0.0.27` and enabled
+      `docs.rs` multi-target doc builds.
 
 ### v1.1.4 (2026-08-25)
 
@@ -2997,42 +2515,41 @@ is no longer maintained.
 [v0.0.4-analytics_schema]:
     https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.0.4-analytics_schema
 [v0.8.0-tui]: https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.8.0-tui
+[v0.7.8-tui]: https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.7.8-tui
+[v0.7.7-tui]: https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.7.7-tui
+[v0.7.6-tui]: https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.7.6-tui
+[v0.7.5-tui]: https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.7.5-tui
+[v0.7.4-tui]: https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.7.4-tui
+[v0.7.3-tui]: https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.7.3-tui
+[v0.7.2-tui]: https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.7.2-tui
 [v0.0.27-cmdr]: https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.0.27-cmdr
+[v0.0.26-cmdr]: https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.0.26-cmdr
+[v0.0.25-cmdr]: https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.0.25-cmdr
+[v0.0.24-cmdr]: https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.0.24-cmdr
+[v0.0.23-cmdr]: https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.0.23-cmdr
+[v0.0.22-cmdr]: https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.0.22-cmdr
+[v0.0.21-cmdr]: https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.0.21-cmdr
+[v0.0.20-cmdr]: https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.0.20-cmdr
 [v0.0.6-build-infra]:
     https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.0.6-build-infra
+[v0.0.5-build-infra]:
+    https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.0.5-build-infra
+[v0.0.4-build-infra]:
+    https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.0.4-build-infra
+[v0.0.2-build-infra]:
+    https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.0.2-build-infra
+[v0.0.1-build-infra]:
+    https://github.com/r3bl-org/r3bl-open-core/releases/tag/v0.0.1-build-infra
 [v1.2.0-rust-analyzer-mcp-server]:
     https://github.com/r3bl-org/r3bl-open-core/releases/tag/v1.2.0-rust-analyzer-mcp-server
-[Build with Naz: High-Performance Flat 2D Arrays in Rust]:
-    https://developerlife.com/2026/07/14/build-high-performance-flat-2d-arrays-in-rust/
 [To Async or Not to Async: Building a Rust MCP Server for rust-analyzer]:
     https://developerlife.com/2026/08/22/to-async-or-not-to-async-rust-mcp-server/
 [rust_async_cancellation_safety_tutorial]:
     https://developerlife.com/2024/07/10/rust-async-cancellation-safety-tokio/
-[FUNARCH 2023 paper]: https://dl.acm.org/doi/epdf/10.1145/3609025.3609477
-[FUNARCH 2026 paper]: https://dl.acm.org/doi/epdf/10.1145/3830438.3830958
-[Parse, don't validate]:
-    https://lexi-lambda.github.io/blog/2019/11/05/parse-don-t-validate/
-[Stanford CS 242]: https://stanford-cs242.github.io/f19/
-[DirectToAnsiInputDevice docs]:
-    https://docs.rs/r3bl_tui/0.7.7/r3bl_tui/tui/terminal_lib_backends/direct_to_ansi/input/struct.DirectToAnsiInputDevice.html
-[rrt_module_doc]:
-    https://docs.rs/r3bl_tui/0.7.7/r3bl_tui/core/resilient_reactor_thread/index.html
-[ansi module]: https://docs.rs/r3bl_tui/0.7.7/r3bl_tui/core/ansi/index.html
-[`OffscreenBuffer`]:
-    https://docs.rs/r3bl_tui/0.7.7/r3bl_tui/tui/terminal_lib_backends/offscreen_buffer/struct.OffscreenBuffer.html
-[`generate_pty_test!`]:
-    https://docs.rs/r3bl_tui/0.7.7/r3bl_tui/macro.generate_pty_test.html
-[readline_async module]: https://docs.rs/r3bl_tui/0.7.7/r3bl_tui/readline_async/index.html
-[pty_mux module]: https://docs.rs/r3bl_tui/0.7.7/r3bl_tui/core/pty_mux/index.html
 [cargo-monitor-plan]:
     https://github.com/r3bl-org/r3bl-open-core/blob/v0.7.7-tui/task/pending/build_infra_cargo_monitor.md
-[ch_video_preview]:
-    https://raw.githubusercontent.com/r3bl-org/r3bl-open-core/v0.0.24-cmdr/cmdr/videos/ch.gif?raw=true
-[giti_upgrade_video]:
-    https://raw.githubusercontent.com/r3bl-org/r3bl-open-core/v0.0.25-cmdr/cmdr/videos/giti-upgrade.gif?raw=true
 [`concolor_query`]: https://docs.rs/concolor-query/latest/concolor_query/
 [`nom`]: https://crates.io/crates/nom
-[`bass`]: https://github.com/edc/bass
 [`sled`]: https://docs.rs/sled/latest/sled/
 [`simplelog`]: https://crates.io/crates/simplelog
 [`rust-scratch`]: https://github.com/nazmulidris/rust-scratch/
